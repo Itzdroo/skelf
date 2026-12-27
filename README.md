@@ -211,7 +211,8 @@ A first request on TRON, which needs no RPC key at all:
 - Free tier: the instance sleeps when nobody is using it. The first load can take a minute, and a request may time out while it wakes.
 - The demo banner on the page is not decoration: the instance is shared, analyses are not private, and stored data can be wiped.
 - Cases, watchlists and complaint reports are switched off there. Run it locally to use those.
-- Block ranges are capped at 5 blocks, so pick a window where something happened.
+- Block ranges are capped at 5 blocks on the EVM chains, so pick a window where something happened.
+  TRON keeps its own default of 50,000 blocks, which is a bit under two days at three seconds a block.
 
 ## API
 
