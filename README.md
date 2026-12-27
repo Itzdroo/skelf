@@ -128,7 +128,8 @@ export ETHEREUM_RPC_URL="https://eth-mainnet.g.alchemy.com/v2/YOUR_KEY"
 docker compose up --build
 ```
 
-Settings are environment variables, read at startup:
+Settings are environment variables, read at startup. `.env.example` lists every one of them with a
+note on what it is for; copy it to `.env` and fill in what you have:
 
 | Variable | Default | What it does |
 | --- | --- | --- |
@@ -151,6 +152,37 @@ Settings are environment variables, read at startup:
 | `ETHERSCAN_API_KEY` | unset | Better ABI decoding when set |
 | `PUBLIC_DEMO` | `false` | Locks case, watchlist and complaint endpoints, hides `/docs` |
 | `DATABASE_URL` | unset | Postgres for the optional usage analytics |
+
+### Data providers
+
+History for the risk model comes from three providers, asked in this order:
+
+1. **Blockscout** (`eth.blockscout.com`), the primary, and keyless. Every published figure was measured
+   on its rows.
+2. **Alchemy**, asked only when Blockscout refuses a wallet's read. It is used when `ETHEREUM_RPC_URL`
+   names an Alchemy host, and `ML_HISTORY_ALCHEMY_PAGES` sets its depth.
+3. **Etherscan**, asked when both of those refuse and `ETHERSCAN_HISTORY_API_KEY` is set. A free key
+   allows 5 calls a second, which is enough for this path and not enough to be the primary one.
+
+Both fallbacks are Ethereum-only today. A wallet that every configured source refuses is kept as a
+refusal, not as an empty history, so the case says the wallet was not read instead of scoring it as a
+quiet one. Each row records which provider answered, and a row read from a fallback is marked as one.
+
+Tracing is separate from history. Ethereum needs `ETHEREUM_RPC_URL`, with `ANKR_ETHEREUM_RPC_URL` as a
+backup asked only when the primary refuses a call. TRON needs no key at all. `ETHERSCAN_API_KEY` is for
+decoding contract ABIs, not for history; `ETHERSCAN_HISTORY_API_KEY` is the other way round.
+
+What degrades without each key:
+
+- No `ETHEREUM_RPC_URL`: Ethereum cannot be traced at all, since the default is a local node.
+- No Alchemy host and no `ETHERSCAN_HISTORY_API_KEY`: a wallet Blockscout refuses stays unread, and the
+  case reports it as unread.
+- No `ANKR_ETHEREUM_RPC_URL`: one tracing provider, so a refusal from it ends that trace with an error
+  rather than being retried elsewhere.
+- No `ETHERSCAN_API_KEY`: contract calls show selectors rather than function names.
+- No `TRON_API_KEY`: TronGrid's keyless credit ceiling applies, so TRON cases run slower and can be
+  throttled.
+- No `POLYGON_RPC_URL`, `BSC_RPC_URL`, `ARBITRUM_RPC_URL` or `BASE_RPC_URL`: those chains are disabled.
 
 Run the tests:
 
