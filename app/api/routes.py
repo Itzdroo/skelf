@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import secrets
+import threading
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -200,6 +201,15 @@ async def analyze_post(
     return await _run_analysis(analyzer, request, analytics=analytics, http_request=http_request)
 
 
+# One trace at a time on a shared demo instance. The free instance is one
+# process, and a long TRON trace holds it for minutes; a second visitor used to
+# sit through the proxy's timeout and read a bare 502, which says nothing they
+# can act on. A second request now gets a sentence instead. Off outside demo
+# mode, where a deployment's own concurrency is its own business.
+_demo_trace_slot = threading.Lock()
+DEMO_BUSY_MESSAGE = "The demo is busy with another trace. Try again in a couple of minutes."
+
+
 async def _run_analysis(
     analyzer: FlowAnalyzer,
     request: AnalyzeRequest,
@@ -207,10 +217,22 @@ async def _run_analysis(
     analytics: AnalyticsStore | None = None,
     http_request: Request | None = None,
 ) -> SankeyPayload:
+    settings = getattr(analyzer, "settings", None)
+    guarded = bool(getattr(settings, "public_demo", False))
+    held = guarded and _demo_trace_slot.acquire(blocking=False)
+    if guarded and not held:
+        raise HTTPException(
+            status_code=503,
+            detail={"message": DEMO_BUSY_MESSAGE, "details": {"public_demo": True}},
+            headers={"Retry-After": "120"},
+        )
     try:
         payload = await run_in_threadpool(analyzer.analyze, request)
     except AnalyzerError as exc:
         raise HTTPException(status_code=exc.status_code, detail={"message": exc.message, "details": exc.details}) from exc
+    finally:
+        if held:
+            _demo_trace_slot.release()
     if analytics is not None:
         visitor = None
         if http_request is not None:
