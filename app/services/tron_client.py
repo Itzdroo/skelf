@@ -49,7 +49,7 @@ import requests
 
 from app.core.addressing import TRON_CODEC, hex20_to_tron_address, tron_address_to_hex20
 from app.core.config import Settings
-from app.core.exceptions import RpcConnectionError, RpcQueryError
+from app.core.exceptions import InvalidRangeError, RpcConnectionError, RpcQueryError
 from app.models.schemas import TokenMetadata
 from app.services.backoff import CallsPerSecondLimiter, CreditsPerSecondLimiter, is_retryable_message
 from app.services.web3_client import TRANSFER_TOPIC, normalize_hex
@@ -188,7 +188,7 @@ class TronClient:
         else:
             end_block = int(to_block)
         if end_block < from_block:
-            raise RpcQueryError(
+            raise InvalidRangeError(
                 "to_block must be greater than or equal to from_block",
                 details={"from_block": from_block, "to_block": end_block},
             )

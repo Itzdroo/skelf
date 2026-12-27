@@ -9,7 +9,7 @@ from web3 import Web3
 
 from app.core.addressing import EVM_CODEC
 from app.core.config import Settings
-from app.core.exceptions import RpcConnectionError, RpcQueryError
+from app.core.exceptions import InvalidRangeError, RpcConnectionError, RpcQueryError
 from app.models.schemas import TokenMetadata
 from app.services.backoff import is_retryable_message, retry_with_backoff
 
@@ -217,7 +217,7 @@ class EthereumClient:
         else:
             end_block = int(to_block)
         if end_block < from_block:
-            raise RpcQueryError(
+            raise InvalidRangeError(
                 "to_block must be greater than or equal to from_block",
                 details={"from_block": from_block, "to_block": end_block},
             )
