@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Literal
 
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
@@ -56,21 +55,17 @@ class Settings(BaseModel):
     # How many wallets may get a balance-at-window-start lookup in one trace.
     tron_balance_lookup_limit: int = Field(default=0, ge=0, le=500)
     tron_calls_per_second: int = Field(default=5, ge=1, le=50)
-    # TronGrid rate-limits on credits per second, not on requests. 300 is the
-    # ceiling for requests without a key, so it is the default that is safe for
-    # every deployment; raise it to the account's per-second limit when a key is
-    # configured and the dashboard shows a higher one.
+    # TronGrid rate-limits on credits per second, not on requests. 1,000 is the
+    # shipped default, measured end to end on the documented TRON case: the same
+    # trace took 37.5s at 300 and 16.7s at 1,000. A deployment with no key should
+    # stay near 300, which is what TronGrid allows without one; with a key, set
+    # it to the account's per-second limit.
     tron_credits_per_second: int = Field(default=1000, ge=1, le=100_000)
     database_url: str | None = None
     admin_key: str | None = None
     analytics_db_path: Path = Field(default=APP_DIR.parent / "data" / "analytics.sqlite3")
     ml_history_pages: int = Field(default=2, ge=0, le=10)
     ml_history_wallets: int = Field(default=25, ge=0, le=200)
-    # Kept for deployments that set it, but it no longer picks the primary: the
-    # chain is Blockscout first and Alchemy only when Blockscout refuses a read,
-    # so a healthy day is still the source every published number was measured
-    # on. The fallback uses the RPC URL when that URL names Alchemy.
-    ml_history_provider: Literal["blockscout", "alchemy"] = Field(default="blockscout")
     # Pages per direction when Alchemy is the provider. Its page is 1,000 rows
     # against Blockscout's 50, so the two depths are not the same number.
     #
@@ -128,7 +123,6 @@ class Settings(BaseModel):
             analytics_db_path=Path(os.getenv("ANALYTICS_DB_PATH", str(APP_DIR.parent / "data" / "analytics.sqlite3"))),
             ml_history_pages=int(os.getenv("ML_HISTORY_PAGES", "2")),
             ml_history_wallets=int(os.getenv("ML_HISTORY_WALLETS", "25")),
-            ml_history_provider=os.getenv("ML_HISTORY_PROVIDER", "blockscout").lower(),
             ml_history_alchemy_pages=int(os.getenv("ML_HISTORY_ALCHEMY_PAGES", "2")),
             etherscan_history_api_key=os.getenv("ETHERSCAN_HISTORY_API_KEY") or None,
             etherscan_history_base_url=os.getenv("ETHERSCAN_HISTORY_BASE_URL", "https://api.etherscan.io/v2/api"),
