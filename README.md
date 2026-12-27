@@ -6,7 +6,7 @@ Skelf traces stolen crypto and tells an investigator where it went.
 
 Give it an address and a block range. It pulls every token and NFT transfer in that window, draws the money flow, runs rule checks, ranks the wallets downstream of the theft, and writes a report that a cyber-crime cell, a lawyer or a compliance team can hand to someone else.
 
-Ethereum and TRON are both traced today. TRON is where Indian scam and laundering flow actually moves, as USDT on TRC-20, so it is traced with the same graph, the same exit hop and the same rule checks as Ethereum. The risk ranking is Ethereum-only: the model was fitted on Ethereum behaviour and does not transfer to TRON, so TRON cases are traced and checked but not ranked.
+Ethereum and TRON are both traced today. TRON support exists because the Indian cases we expect to see settle as USDT on TRC-20, and that is an assumption from the market rather than something we have measured on our own data. A TRON case gets the same graph, the same exit hop and the same rule checks as Ethereum. The risk ranking is Ethereum-only: the model was fitted on Ethereum behaviour and does not transfer to TRON, so TRON cases are traced and checked but not ranked.
 
 Live demo: <https://skelf.onrender.com/> (free tier, it sleeps when idle, first load takes about a minute)
 
@@ -78,7 +78,7 @@ Written plainly, because the demo is public and people will check:
 
 TRON is a first-class chain here, not a bolt-on. A trace takes a TRON wallet, a block range and returns the same graph, rule findings and exit hop as an Ethereum case. It does not return a risk ranking: see the last bullet below.
 
-- **What is traced.** TRC-20 token transfers involving the address, in both directions, decoded with the same decoder as the EVM path. USDT is the case that matters: almost all Indian scam flow settles as USDT on TRON.
+- **What is traced.** TRC-20 token transfers involving the address, in both directions, decoded with the same decoder as the EVM path. USDT is the case this was built for, on the assumption that the Indian cases we expect settle as USDT on TRON. That assumption comes from the market, not from our own data.
 - **Addresses stay in their own form.** TRON addresses are base58 (`T...`). They are compared case-insensitively and always displayed exactly as the chain writes them.
 - **Block ranges are wider.** TRON blocks are 3 seconds, so the same wall-clock window is about 4x the block count. `TRON_MAX_BLOCK_RANGE` defaults to 50,000 blocks (about 42 hours) instead of the 5-block EVM cap, because a TRON query is address-scoped and costs the same whatever the range.
 - **The "Window" is a duration, not a block count.** The rule is "did this happen quickly", so the input is seconds: the default 24s is 2 blocks on Ethereum and 8 on TRON. Before this, the same 2-block window asked for 24s on Ethereum and 6s on TRON, and TRON carried a separate 20-block default to compensate. One conversion in `app/core/chains.py` turns the duration into the chain's blocks for every rule and every feature, capped at 60 blocks; when the cap binds, the payload says so.
