@@ -82,3 +82,87 @@ def test_log_fetch_error_message_guides_user(monkeypatch):
     with pytest.raises(RpcQueryError) as excinfo:
         client._get_logs_in_range(start_block=100, end_block=100, topics=[], filter_address=None)
     assert "narrower From/To block window" in excinfo.value.message
+
+
+def test_reversed_range_is_a_caller_error_not_a_gateway_failure():
+    """A range that ends before it starts is the request's mistake.
+
+    It used to carry RpcQueryError, which is a 502, so a reversed range read as
+    the provider failing. Both clients now answer it with InvalidRangeError.
+    """
+
+    from app.core.exceptions import InvalidRangeError
+    from app.services.tron_client import TronClient
+
+    settings = Settings()
+    clients = [EthereumClient(settings), TronClient(settings)]
+    for client in clients:
+        with pytest.raises(InvalidRangeError) as caught:
+            client.resolve_block_range(200, 100)
+        assert caught.value.status_code == 422
+        assert "to_block must be greater than or equal to from_block" in caught.value.message
+        assert caught.value.details == {"from_block": 200, "to_block": 100}
+
+
+def test_an_api_refusal_keeps_the_range_message_and_status():
+    """The 422 survives the route's error mapping, with its message intact."""
+
+    from fastapi.testclient import TestClient
+
+    from app.core.exceptions import InvalidRangeError
+    from app.main import create_app
+
+    class Analyzer:
+        def __init__(self, settings):
+            self.settings = settings
+
+        def analyze(self, request):
+            raise InvalidRangeError(
+                "to_block must be greater than or equal to from_block",
+                details={"from_block": 200, "to_block": 100},
+            )
+
+    app = create_app()
+    with TestClient(app) as http:
+        http.app.state.analyzer = Analyzer(Settings())
+        response = http.get(
+            "/api/analyze",
+            params={"target": ADDR, "from_block": 200, "to_block": 100, "chain": "ethereum"},
+        )
+    assert response.status_code == 422, response.text
+    assert "to_block must be greater than or equal" in response.json()["detail"]["message"]
+    assert response.json()["detail"]["details"] == {"from_block": 200, "to_block": 100}
+
+
+def test_a_second_trace_on_the_demo_gets_a_sentence_not_a_502(monkeypatch, tmp_path):
+    """One trace at a time on the shared demo, and the second visitor is told why."""
+
+    from fastapi.testclient import TestClient
+
+    from app.api import routes
+    from app.main import create_app
+
+    monkeypatch.setenv("PUBLIC_DEMO", "true")
+    monkeypatch.setenv("PERSISTENCE_PATH", str(tmp_path / "demo.sqlite3"))
+
+    class Analyzer:
+        settings = Settings(public_demo=True)
+
+        def analyze(self, request):
+            raise AssertionError("the busy guard should answer before the trace starts")
+
+    app = create_app()
+    assert routes._demo_trace_slot.acquire(blocking=False)
+    try:
+        with TestClient(app) as http:
+            http.app.state.analyzer = Analyzer()
+            response = http.get(
+                "/api/analyze",
+                params={"target": ADDR, "from_block": 100, "to_block": 104, "chain": "ethereum"},
+            )
+    finally:
+        routes._demo_trace_slot.release()
+
+    assert response.status_code == 503, response.text
+    assert response.headers.get("retry-after") == "120"
+    assert response.json()["detail"]["message"] == routes.DEMO_BUSY_MESSAGE
