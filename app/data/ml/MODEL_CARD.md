@@ -84,6 +84,20 @@ times. Forty wallets is too few to read a direction into that gap, and it should
 evidence that fresh rows score better. Reproduction is a property of the stored features, not of the
 chain.
 
+**The same question on all 284 rows, 27 December 2026.** The 40-wallet check above is too small to read a
+direction from, so it was repeated on the whole set. Every uncensored row was re-read through Routescan,
+the keyless second provider, and scored with the deployed artifact. Two hundred and sixty-five of the 284
+came back within 0.2 of their stored score, 153 of them to the exact same number, so the two providers
+agree on most wallets. Nineteen did not: 17 are scam-labelled, and 17 of the 19 scored lower. Those 19
+carry the whole difference. Stored, the sample reads 0.8796 ROC AUC; fresh, 0.8547. Drop the 19 and the
+same rows read 0.8813 against 0.8816. Depth is not the cause: on the 147 rows read at both two and four
+pages the AUC moved by +0.0004 (bootstrap interval 0.0000 to +0.0016), and the nine wallets that moved by
+more than 0.2 scored identically to three decimals at either depth. So the gap between the stored set and
+a fresh read is a disagreement between providers on about one wallet in fifteen, not a decline in the
+sample and not a truncation artefact. Which provider is right on those 19 is unresolved: Blockscout, the
+source the stored features came from, refused every request from the measuring host, so they could not be
+re-read on the provider that produced them.
+
 **Three ways this measurement was flattering itself, all found after the fact.** The evaluation sample
 excluded the busiest wallets, and the excluded rows were 51 ordinary against 7 scam, so the precision it
 reported was an upper bound rather than an estimate. The read path scored a refused read as a wallet
