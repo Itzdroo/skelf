@@ -109,8 +109,10 @@
         <p>
           Skelf reads historical ERC-20 and ERC-721 transfer logs from an EVM RPC provider, or TRC-20
           transfers from TRON's HTTP API, decodes them with an ABI-aware fallback, and builds a
-          wallet-to-wallet graph for the block range you asked for. The block range is capped on the
-          public demo so one request cannot spend a month of quota; a local run raises it deliberately.
+          wallet-to-wallet graph for the block range you asked for. TRON is here because we expect the
+          Indian cases this is built for to settle as USDT on TRC-20, which is an assumption about the
+          market rather than a measurement from our own data. The block range is capped on the public
+          demo so one request cannot spend a month of quota; a local run raises it deliberately.
         </p>
         <p>
           The <strong>exit hop</strong> is the first transfer out of the traced wallet that does not land
