@@ -246,6 +246,40 @@ window.addEventListener("resize", debounce(() => {
   }
 }, 180));
 
+/**
+ * The sentence to show for a failed response.
+ *
+ * `detail` is a string on some endpoints, `{message, details}` on ours, and an
+ * array of `{loc, msg}` objects on a FastAPI validation error, which used to
+ * reach the reader as "[object Object]".
+ */
+function errorMessageFromPayload(data) {
+  const detail = data && typeof data === "object" && "detail" in data ? data.detail : data;
+  if (typeof detail === "string" && detail.trim()) {
+    return detail;
+  }
+  if (Array.isArray(detail)) {
+    const first = detail[0];
+    if (typeof first === "string" && first.trim()) {
+      return first;
+    }
+    if (first && typeof first === "object") {
+      const text = first.msg || first.message;
+      if (typeof text === "string" && text.trim()) {
+        const where = Array.isArray(first.loc)
+          ? first.loc.filter((part) => part !== "body" && part !== "query").join(".")
+          : "";
+        return where ? `${where}: ${text}` : text;
+      }
+    }
+    return "Analysis failed";
+  }
+  if (detail && typeof detail === "object" && typeof detail.message === "string" && detail.message.trim()) {
+    return detail.message;
+  }
+  return "Analysis failed";
+}
+
 async function fetchAnalysis() {
   if (activeRequest) {
     activeRequest.abort();
@@ -265,15 +299,30 @@ async function fetchAnalysis() {
 
   setLoading(true);
   setStatus("Loading");
+  // A TRON trace reads transfers wallet by wallet and can run past two
+  // minutes. Saying so after ten seconds is the difference between "working"
+  // and "hung" for someone watching the status line.
+  const slowStatus = window.setTimeout(() => {
+    if (chainSelect && chainSelect.value === "tron") {
+      setStatus("Reading TRON transfers, this can take two minutes");
+    }
+  }, 10000);
   try {
     const response = await fetch(`/api/analyze?${params.toString()}`, {
       headers: { Accept: "application/json" },
       signal: activeRequest.signal,
     });
+    // A 502 from the platform is an HTML page, not our JSON, so asking it for
+    // JSON printed a parse error at the reader. The content type decides.
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      throw new Error(
+        "The demo server did not answer, it may have been restarting or the trace was too big. Try a smaller block range.",
+      );
+    }
     const data = await response.json();
     if (!response.ok) {
-      const message = data.detail?.message || data.detail || "Analysis failed";
-      throw new Error(message);
+      throw new Error(errorMessageFromPayload(data));
     }
     state.payload = data;
     state.expanded.clear();
@@ -297,6 +346,7 @@ async function fetchAnalysis() {
     chart.className = "chart empty-state";
     chart.textContent = error.message || "Analysis failed";
   } finally {
+    window.clearTimeout(slowStatus);
     activeRequest = null;
     setLoading(false);
     cancelButton.disabled = true;
