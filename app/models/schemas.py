@@ -173,6 +173,9 @@ class GraphLink(BaseModel):
     event_type: str = ""
     token_id: int | None = None
     timestamp: int | None = None
+    # The block the transfer landed in. A freeze request has to name it, and
+    # the sender's own history is not evidence of where the transfer sat.
+    block_number: int | None = Field(default=None, ge=0)
     transfer_count: int = Field(default=1, ge=1)
 
 
