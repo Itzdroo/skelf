@@ -98,6 +98,27 @@ sample and not a truncation artefact. Which provider is right on those 19 is unr
 source the stored features came from, refused every request from the measuring host, so they could not be
 re-read on the provider that produced them.
 
+**The 19 are small wallets, and that is the whole of it.** Stratifying the same 284 rows by how many
+transfers the stored features were built on puts every mover in the thin tail: rows with 0 to 5 transfers
+(124 of them) moved by 0.069 on average and 13 crossed 0.2; rows with 6 to 20 (90) moved by 0.044 and 5
+crossed; rows with 21 to 100 (70) moved by 0.013 and 1 crossed. Above 20 transfers the two providers read
+0.8116 stored against 0.8152 fresh, a difference of +0.0036, which is noise at that sample size. No row in the set has
+more than 100 transfers, because the fetch stops at two pages of 50, so the largest wallets are not in this
+comparison at all.
+
+The reason is arithmetic rather than provider quality. On a wallet with three transfers, features like
+one-off counterparty share, top recipient share and value retention are ratios over one or two rows, so a
+single transfer that one provider lists and another does not moves nearly every feature at once. The
+largest drop in the set is a wallet whose stored features imply three counterparties and two tokens, where
+Routescan returns one transfer and an independent third source, Ethplorer, returns two. Nothing about that
+wallet's score was stable enough to defend, and no provider swap was needed to produce the swing: a
+different page of the same history would have done it.
+
+That is worth saying plainly because it is a limit of the score, not of the re-read: below about twenty
+transfers a wallet's position rests on a handful of rows, and the report does not yet say so on the wallet
+itself. Whether a score on three transfers should be shown, marked, or withheld is a product decision, and
+it is not one this document can make.
+
 **Three ways this measurement was flattering itself, all found after the fact.** The evaluation sample
 excluded the busiest wallets, and the excluded rows were 51 ordinary against 7 scam, so the precision it
 reported was an upper bound rather than an estimate. The read path scored a refused read as a wallet
