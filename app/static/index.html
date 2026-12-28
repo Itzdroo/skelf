@@ -55,6 +55,12 @@
       <section class="query-panel" aria-label="Analysis query">
         <form id="analyze-form" class="query-form">
           <input id="analysis-profile" type="hidden" name="analysis_profile" value="incident_response" />
+          <p class="sample-row">
+            <a class="sample-link" href="/static/skelf-sample-case-file.pdf" target="_blank" rel="noopener">
+              See a sample case file (PDF)
+            </a>
+            <span class="sample-note">A full report for a documented case, printed by this app.</span>
+          </p>
           <section class="feature-selector" aria-label="Analysis workflow">
             <button type="button" class="feature-card" data-profile="defi_audit">
               <i data-lucide="route"></i>
@@ -161,7 +167,7 @@
           <div class="toolbar-actions">
             <select id="export-format" aria-label="Export format">
               <option value="json">JSON</option>
-              <option value="pdf">PDF</option>
+              <option value="pdf">Case file (PDF)</option>
             </select>
             <button type="button" id="export-report" disabled>Export</button>
             <button type="button" id="reset-zoom">Reset View</button>

@@ -618,3 +618,42 @@ html[data-theme="editorial"] .owner-panel {
 .owner-day span:first-child {
   color: var(--ink);
 }
+
+/* ------------------------------------------------------------------ sample */
+
+/* An investigator deciding whether a trace is worth running should be able to
+   read a finished case file first, without asking anyone for one. */
+.sample-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+}
+
+.sample-link {
+  color: var(--accent);
+  font-size: 12px;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+
+.sample-link:hover,
+.sample-link:focus-visible {
+  border-bottom-color: var(--accent);
+}
+
+.sample-note {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+/* Where the freeze request comes from, or why there is none. */
+.freeze-line {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
