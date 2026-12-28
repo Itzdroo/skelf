@@ -2594,12 +2594,11 @@ function buildFreezeRequestHtml(payload, exchanges) {
           </dl>
         </div>
 
-        <p class="fine">This letter is a draft generated from a blockchain trace. It is not a legal order, and it does not
-        claim that a court order, police direction or any other legal authority exists. Every address, amount, block
-        and time above comes from the trace and should be checked against your own records before this is sent.
-        Exchange wallets are matched against address tags published by block explorers${exchangeRegistry.asOf ? `, read on ${escapeHtml(exchangeRegistry.asOf)}` : ""}; a match means the
-        wallet is labelled as belonging to the exchange, not that the exchange controls the receiving account, and an
-        address we do not hold is a gap in our list rather than proof that no exchange was involved.</p>
+        <p class="fine">This letter is a draft generated from a blockchain trace. It is not a legal order, and it does
+        not claim that a court order, police direction or other legal authority exists. Check every address, amount,
+        block and time against your own records before this is sent. Exchange wallets are matched against address tags
+        published by block explorers${exchangeRegistry.asOf ? `, read on ${escapeHtml(exchangeRegistry.asOf)}` : ""}; a match means the
+        wallet is labelled as belonging to the exchange, not that the exchange controls the receiving account.</p>
       </section>`;
     })
     .join("");
@@ -2638,11 +2637,11 @@ function buildFreezeRequestHtml(payload, exchanges) {
       p { margin: 0 0 10px; max-width: 68ch; }
       .to p { margin: 0 0 4px; }
       .addr, .num { font-family: ui-monospace, "SF Mono", Menlo, monospace; word-break: break-all; }
-      table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9.5px; }
+      table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9px; }
       th { text-align: left; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 8px;
         letter-spacing: 0.14em; text-transform: uppercase; color: #6f6a5f; font-weight: 500;
-        padding: 0 6px 5px 0; border-bottom: 1px solid #d6cfc1; }
-      td { padding: 5px 6px 5px 0; border-bottom: 1px solid #e6e0d5; vertical-align: top; }
+        padding: 0 6px 4px 0; border-bottom: 1px solid #d6cfc1; }
+      td { padding: 3px 6px 3px 0; border-bottom: 1px solid #e6e0d5; vertical-align: top; }
       tr { break-inside: avoid; page-break-inside: avoid; }
       .tx { display: block; font-size: 8px; color: #6f6a5f; margin-top: 2px; }
       .fill { break-inside: avoid; page-break-inside: avoid; }
@@ -2651,8 +2650,8 @@ function buildFreezeRequestHtml(payload, exchanges) {
         border-bottom: 1px solid #e6e0d5; }
       dt { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9px; color: #6f6a5f; }
       dd { margin: 0; min-height: 13px; border-bottom: 1px dotted #9a9388; }
-      .fine { margin-top: 14px; padding-top: 10px; border-top: 1px solid #d6cfc1;
-        font-size: 9px; color: #6f6a5f; }
+      .fine { margin-top: 12px; padding-top: 8px; border-top: 1px solid #d6cfc1;
+        font-size: 8.5px; color: #6f6a5f; break-inside: avoid; page-break-inside: avoid; }
       @media print { body { background: #fff; padding: 0; } }
     </style>
   </head>
