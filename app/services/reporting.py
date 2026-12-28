@@ -39,6 +39,7 @@ class UseCaseReportBuilder:
         partial_wallets: frozenset[str] = frozenset(),
         coverage: Any | None = None,
         ranking_available: bool = True,
+        exchange_addresses: frozenset[str] = frozenset(),
     ) -> UseCaseReport:
         # The traced address is an input, not a discovered role. Incident
         # response treats it as the victim, so it is excluded there; the audit
@@ -51,9 +52,13 @@ class UseCaseReportBuilder:
         self.annotate_graph(graph, protocol_roles, anomalies)
 
         if profile == "defi_audit":
-            return self._defi_audit_report(graph, events, anomalies, protocol_roles)
+            return self._defi_audit_report(
+                graph, events, anomalies, protocol_roles, exchange_addresses=exchange_addresses
+            )
         if profile == "compliance_reporting":
-            return self._compliance_report(graph, events, anomalies, protocol_roles)
+            return self._compliance_report(
+                graph, events, anomalies, protocol_roles, exchange_addresses=exchange_addresses
+            )
         return self._incident_response_report(
             graph,
             events,
@@ -63,6 +68,33 @@ class UseCaseReportBuilder:
             partial_wallets=partial_wallets,
             coverage=coverage,
             ranking_available=ranking_available,
+            exchange_addresses=exchange_addresses,
+        )
+
+    @staticmethod
+    def _exchange_tag_line(
+        exchange_roles: list[ProtocolRoleFinding], exchange_addresses: frozenset[str]
+    ) -> str:
+        """What an exchange candidate is, said plainly.
+
+        The role is behavioural: a wallet that takes in and pays out across many
+        counterparties looks like an exchange whether or not anyone has named it.
+        Only a registry entry turns that into a compliance team to write to, and
+        a line that counts exchange candidates beside a line that says no
+        exchange was identified reads as a contradiction unless it says so.
+        """
+
+        tagged = count(len(exchange_roles), "wallet")
+        verb = agree(len(exchange_roles), "carries", "carry")
+        named = [r for r in exchange_roles if r.address.lower() in exchange_addresses]
+        if not named:
+            return (
+                f"{tagged} {verb} an exchange-like tag. The tag is behavioural: none of them is a named "
+                "exchange in our list, so no freeze letter is addressed to one."
+            )
+        return (
+            f"{tagged} {verb} an exchange-like tag, and {count(len(named), 'named exchange')} "
+            f"{agree(len(named), 'is', 'are')} in our list; the freeze request is addressed from there."
         )
 
     def detect_protocol_roles(
@@ -434,6 +466,8 @@ class UseCaseReportBuilder:
         events: list[DecodedTransferEvent],
         anomalies: list[AnomalyFinding],
         roles: list[ProtocolRoleFinding],
+        *,
+        exchange_addresses: frozenset[str] = frozenset(),
     ) -> UseCaseReport:
         defi_roles = [role for role in roles if role.role in {"swap_router_candidate", "liquidity_pool_candidate"}]
         exchange_roles = [role for role in roles if role.role == "exchange_candidate"]
@@ -445,7 +479,7 @@ class UseCaseReportBuilder:
             narrative,
         ]
         if exchange_roles:
-            highlights.append(f"{len(exchange_roles)} exchange candidate wallets flagged for verification.")
+            highlights.append(self._exchange_tag_line(exchange_roles, exchange_addresses))
         bridge_roles = [role for role in roles if role.role == "bridge_candidate"]
         if bridge_roles:
             highlights.append(f"{len(bridge_roles)} bridge candidate touchpoints detected for cross-chain review.")
@@ -483,6 +517,7 @@ class UseCaseReportBuilder:
         partial_wallets: frozenset[str] = frozenset(),
         coverage: Any | None = None,
         ranking_available: bool = True,
+        exchange_addresses: frozenset[str] = frozenset(),
     ) -> UseCaseReport:
         dispersal_roles = [role for role in roles if role.role in {"dispersal_hub", "collector_wallet"}]
         exchange_roles = [role for role in roles if role.role == "exchange_candidate"]
@@ -508,7 +543,7 @@ class UseCaseReportBuilder:
                 else f"Transfer activity spans blocks {first_block} through {last_block}."
             )
         if exchange_roles:
-            highlights.append(f"{len(exchange_roles)} exchange candidate wallets detected in the response path.")
+            highlights.append(self._exchange_tag_line(exchange_roles, exchange_addresses))
         if bridge_roles:
             highlights.append(f"{len(bridge_roles)} bridge candidate wallets detected in the response path.")
         return UseCaseReport(
@@ -543,6 +578,8 @@ class UseCaseReportBuilder:
         events: list[DecodedTransferEvent],
         anomalies: list[AnomalyFinding],
         roles: list[ProtocolRoleFinding],
+        *,
+        exchange_addresses: frozenset[str] = frozenset(),
     ) -> UseCaseReport:
         total_value = sum(event.amount for event in events)
         token_counter = Counter(event.token_symbol for event in events)
@@ -557,7 +594,7 @@ class UseCaseReportBuilder:
             narrative,
         ]
         if exchange_roles:
-            highlights.append(f"{len(exchange_roles)} exchange candidate wallets were flagged in the evidence set.")
+            highlights.append(self._exchange_tag_line(exchange_roles, exchange_addresses))
         if bridge_roles:
             highlights.append(f"{len(bridge_roles)} bridge candidate wallets were flagged in the evidence set.")
         return UseCaseReport(
