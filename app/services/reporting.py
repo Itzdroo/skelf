@@ -335,7 +335,7 @@ class UseCaseReportBuilder:
         parts: list[str] = []
         if not_queried:
             parts.append(
-                f"{not_queried} of {count(discovered, 'wallet')} were seen but never fetched"
+                f"{not_queried:,} of {count(discovered, 'wallet')} were seen but never fetched"
                 if discovered
                 else f"{count(not_queried, 'wallet')} were seen but never fetched"
             )
