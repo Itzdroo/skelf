@@ -35,6 +35,11 @@ class ExchangeRegistry:
 
     def __init__(self, path: Path | None) -> None:
         self._names: dict[tuple[str, str], str] = {}
+        # The address as the file writes it, so a letter can print a TRON
+        # address in its own case rather than the lowercased key.
+        self._display: dict[tuple[str, str], str] = {}
+        self._labels: dict[tuple[str, str], str] = {}
+        self._as_of: str | None = None
         if path is None or not path.exists():
             return
         try:
@@ -42,16 +47,51 @@ class ExchangeRegistry:
         except (OSError, json.JSONDecodeError) as exc:
             logger.warning("exchange_registry_unreadable", extra={"error": str(exc)})
             return
+        self._as_of = str(data.get("as_of") or "").strip() or None
         for entry in data.get("exchanges", []):
             name = str(entry.get("name", "")).strip()
             chain = str(entry.get("chain", "ethereum")).strip().lower()
             if not name:
                 continue
+            labels = entry.get("labels") or {}
             for address in entry.get("addresses", []):
-                self._names[(chain, str(address).lower())] = name
+                key = (chain, str(address).lower())
+                self._names[key] = name
+                self._display.setdefault(key, str(address))
+                label = labels.get(str(address)) or labels.get(str(address).lower())
+                if label:
+                    self._labels[key] = str(label)
+
+    @property
+    def as_of(self) -> str | None:
+        """The date the file says its addresses were read."""
+        return self._as_of
 
     def name_for(self, chain: str, address: str) -> str | None:
         return self._names.get((chain.lower(), address.lower()))
+
+    def listing(self, chain: str | None = None) -> list[dict[str, str]]:
+        """Every known exchange wallet, so the page can name what a trace touched.
+
+        Read-only and already public: each address is a tag the block explorer
+        published. The browser needs the name to address a freeze request to the
+        right compliance team instead of to "an exchange".
+        """
+        wanted = chain.strip().lower() if chain else None
+        entries: list[dict[str, str]] = []
+        for key, name in sorted(self._names.items(), key=lambda item: (item[1].lower(), item[0][1])):
+            entry_chain, address = key
+            if wanted and entry_chain != wanted:
+                continue
+            entries.append(
+                {
+                    "address": self._display.get(key, address),
+                    "name": name,
+                    "chain": entry_chain,
+                    "label": self._labels.get(key, ""),
+                }
+            )
+        return entries
 
     def addresses(self, chain: str) -> frozenset[str]:
         """Every known exchange wallet on a chain, lowercased."""
