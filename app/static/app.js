@@ -2036,7 +2036,17 @@ function buildReportHtml(payload) {
   const metadata = payload.metadata || {};
   const anomalies = payload.anomalies || [];
   const ml = payload.ml_risk || null;
-  const generated = new Date().toLocaleString();
+  // A case file gets read in another country, and 12/28/2026 is a date half the
+  // world reads as 12 August. The format is fixed rather than the reader's
+  // locale for that reason; the time is the reader's own.
+  const generated = new Date().toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
 
   const hopBlock = ml && ml.exit_hop
     ? `<div class="hop">
@@ -2096,6 +2106,48 @@ function buildReportHtml(payload) {
     : `No wallet is scored on this chain, so this case file carries no ranking. Rule findings are the
       substantiated evidence.`;
 
+  // The highlights and the actions both tell the reader to look at the dispersal
+  // list, so a case file that prints the ranking without it sends them to a list
+  // that is not in the document. Same rows as the screen and the same statement
+  // of what the list is: value order, no score, and not a risk ranking.
+  const candidates = report.ranked_dispersal_candidates || [];
+  const candidateSection = candidates.length
+    ? `<p class="muted">Where the value went, in value order: what each wallet received or routed, how many hops
+        from the traced wallet, and whether it touches an exchange or a bridge. This is a structural list, not a
+        risk ranking.</p>
+      <table class="rank">
+        <thead><tr><th>Wallet</th><th>Hops</th><th>What it did</th></tr></thead>
+        <tbody>${candidates
+          .map(
+            (cand) => `<tr>
+            <td class="addr">${escapeHtml(cand.address)}</td>
+            <td class="num">${escapeHtml(String(cand.hops))}</td>
+            <td class="why">${escapeHtml(cand.justification)}${
+              cand.is_exchange ? " It touches an exchange." : ""
+            }${cand.partial ? " Partial: " + escapeHtml(cand.partial_note || "computed from partial transfer data.") : ""}</td>
+          </tr>`,
+          )
+          .join("")}</tbody>
+      </table>`
+    : "";
+
+  // A findings list that shows one medium finding and nothing else reads as a
+  // window in which five rules found nothing, when what happened is that each
+  // rule looked and stopped at a single condition. The case file carries the
+  // record the screen shows, so a reader can tell those two apart.
+  const outcomes = payload.rule_outcomes || [];
+  const rulesSection = outcomes.length
+    ? `<div class="rule-head"><span>Rule</span><span>Findings</span><span>What it saw</span></div>${outcomes
+        .map(
+          (row) => `<div class="rule-row">
+            <span>${escapeHtml(titleCase(row.rule))}</span>
+            <span class="num">${escapeHtml(String(row.findings))}</span>
+            <span class="why">${escapeHtml(row.note || row.declined_by || "No candidates in this window.")}</span>
+          </div>`,
+        )
+        .join("")}`
+    : "";
+
   const metricCells = Object.entries(report.key_metrics || {})
     .map(([key, value]) => `<div class="metric"><span>${escapeHtml(titleCase(key))}</span>${escapeHtml(String(value))}</div>`)
     .join("");
@@ -2125,26 +2177,26 @@ function buildReportHtml(payload) {
       @page { size: A4; margin: 18mm 16mm; }
       * { box-sizing: border-box; }
       body {
-        margin: 0; padding: 28px 32px 40px;
+        margin: 0; padding: 20px 24px 24px;
         background: #faf8f4; color: #17150f;
         font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
-        font-size: 11.5px; line-height: 1.55;
+        font-size: 11px; line-height: 1.45;
       }
       .masthead { display: flex; justify-content: space-between; align-items: baseline;
         border-bottom: 1px solid #17150f; padding-bottom: 10px; }
       .masthead span { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9px;
         letter-spacing: 0.22em; text-transform: uppercase; color: #6f6a5f; }
       h1 { font-family: "Iowan Old Style", Palatino, Georgia, serif; font-weight: 400;
-        font-size: 30px; letter-spacing: -0.02em; margin: 26px 0 6px; }
-      .lede { margin: 0 0 18px; color: #6f6a5f; max-width: 62ch; }
+        font-size: 30px; letter-spacing: -0.02em; margin: 18px 0 4px; }
+      .lede { margin: 0 0 14px; color: #6f6a5f; max-width: 62ch; }
       .meta { display: flex; flex-wrap: wrap; gap: 18px; padding: 10px 0 14px;
         border-top: 1px solid #d6cfc1; border-bottom: 1px solid #d6cfc1;
         font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px; color: #6f6a5f; }
       .meta b { color: #17150f; font-weight: 500; }
       h2 { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9.5px;
         letter-spacing: 0.22em; text-transform: uppercase; color: #6f6a5f;
-        margin: 26px 0 10px; font-weight: 500; }
-      .hop { border-left: 2px solid #b8471f; padding: 4px 0 4px 14px; margin-bottom: 16px; }
+        margin: 13px 0 6px; font-weight: 500; }
+      .hop { border-left: 2px solid #b8471f; padding: 4px 0 4px 14px; margin-bottom: 12px; }
       .hop-label { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9px;
         letter-spacing: 0.22em; text-transform: uppercase; color: #b8471f; }
       .hop-addr { font-family: "Iowan Old Style", Palatino, Georgia, serif; font-size: 18px;
@@ -2154,19 +2206,33 @@ function buildReportHtml(payload) {
       table.rank th { text-align: left; font-family: ui-monospace, "SF Mono", Menlo, monospace;
         font-size: 8.5px; letter-spacing: 0.16em; text-transform: uppercase; color: #6f6a5f;
         font-weight: 500; padding: 0 8px 6px 0; border-bottom: 1px solid #d6cfc1; }
-      table.rank td { padding: 7px 8px 7px 0; border-bottom: 1px solid #e6e0d5; vertical-align: top; }
+      table.rank td { padding: 4px 8px 4px 0; border-bottom: 1px solid #e6e0d5; vertical-align: top; }
       .num, .addr { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
       .addr { word-break: break-all; }
       .why { color: #6f6a5f; }
       .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: #e6e0d5; }
-      .metric { background: #faf8f4; padding: 8px 10px; }
+      .metric { background: #faf8f4; padding: 6px 10px; }
       .metric span { display: block; font-family: ui-monospace, "SF Mono", Menlo, monospace;
         font-size: 8.5px; letter-spacing: 0.16em; text-transform: uppercase; color: #6f6a5f; }
       ul { margin: 0; padding-left: 16px; }
-      li { margin-bottom: 4px; }
+      li { margin-bottom: 2px; }
       .muted { color: #6f6a5f; }
-      .caveat { margin-top: 26px; padding-top: 10px; border-top: 1px solid #d6cfc1;
+      .caveat { margin-top: 18px; padding-top: 10px; border-top: 1px solid #d6cfc1;
         font-size: 9.5px; color: #6f6a5f; }
+      /* A section heading left at the foot of a page, or a table row split
+         across two, is the difference between a document that reads as a case
+         file and one that reads as a printout. */
+      h2 { break-after: avoid; page-break-after: avoid; }
+      table.rank tr, li, .metrics, .hop, .caveat { break-inside: avoid; page-break-inside: avoid; }
+      /* The rule record is a list of blocks rather than a table: a browser
+         breaks a table row wherever it runs out of page, and a row cut in half
+         is a rule that reads as if it declined for no reason. */
+      .rule-head, .rule-row { display: grid; grid-template-columns: 132px 62px 1fr; gap: 8px; }
+      .rule-head { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 8.5px;
+        letter-spacing: 0.16em; text-transform: uppercase; color: #6f6a5f;
+        padding-bottom: 6px; border-bottom: 1px solid #d6cfc1; }
+      .rule-row { padding: 5px 0; border-bottom: 1px solid #e6e0d5;
+        break-inside: avoid; page-break-inside: avoid; }
       @media print { body { background: #fff; padding: 0; } }
     </style>
   </head>
@@ -2188,6 +2254,9 @@ function buildReportHtml(payload) {
     ${hopBlock}
     ${rankingSection}
 
+    <h2>Dispersal candidates</h2>
+    ${candidateSection || '<p class="muted">No dispersal candidates in this window.</p>'}
+
     <h2>Key metrics</h2>
     <div class="metrics">${metricCells}</div>
 
@@ -2202,6 +2271,9 @@ function buildReportHtml(payload) {
 
     <h2>Findings</h2>
     ${findings.length ? `<ul>${findings.join("")}</ul>` : `<p class="muted">No findings.</p>`}
+
+    <h2>Rules checked</h2>
+    ${rulesSection || '<p class="muted">No rule records for this case.</p>'}
 
     <h2>Warnings</h2>
     ${list(metadata.warnings, "No warnings.")}
