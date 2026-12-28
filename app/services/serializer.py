@@ -52,6 +52,7 @@ class D3PayloadSerializer:
                     event_type=str(data.get("event_type", "")),
                     token_id=data.get("token_id"),
                     timestamp=data.get("timestamp"),
+                    block_number=data.get("block_number"),
                     transfer_count=int(data.get("transfer_count", 1)),
                 )
             )
@@ -110,6 +111,7 @@ def build_cctv_graph(
             event_type=transfer["event_type"],
             token_id=transfer.get("token_id"),
             timestamp=transfer["block_timestamp"],
+            block_number=int(transfer["block_number"]),
             tx_hash=transfer["tx_hash"],
             tx_hashes=[transfer["tx_hash"]],
             transfer_count=1,
@@ -124,6 +126,7 @@ def build_cctv_graph(
             event_type=transfer["event_type"],
             token_id=transfer.get("token_id"),
             timestamp=transfer["block_timestamp"],
+            block_number=int(transfer["block_number"]),
             tx_hash=transfer["tx_hash"],
             tx_hashes=[transfer["tx_hash"]],
             transfer_count=1,

@@ -23,6 +23,7 @@ class GraphConstructionFactory:
                 event_type=event.event_type,
                 token_id=event.token_id,
                 timestamp=event.block_timestamp,
+                block_number=event.block_number,
                 tx_hash=event.tx_hash,
                 tx_hashes=[event.tx_hash],
                 transfer_count=1,
