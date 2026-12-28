@@ -42,6 +42,7 @@ from app.services.ml.exit_hop import resolve_exit_hop
 from app.services.ml.features import build_profiles
 from app.services.ml.model import Driver, RiskModel
 from app.services.wallet_history import HISTORY_PAGE_CAP
+from app.services.plain_text import agree, count, plural
 
 
 MODEL_PATH = APP_DIR / "data" / "ml" / "risk_model.json"
@@ -376,7 +377,7 @@ class MlRiskEngine:
             if more > 0:
                 named_text += f" and {more} more"
             history_fallback_note = (
-                f"{fallbacks} of the {widened} widened wallet(s) were read from a second source because "
+                f"{fallbacks} of the {count(widened, 'widened wallet')} {agree(fallbacks, 'was', 'were')} read from a second source because "
                 f"the first refused: {named_text}. Their scores rest on a different provider than the "
                 "rest of the list, and the order can move with them: a wallet here may sit above or "
                 "below a neighbour it would not sit beside on one source alone. Read the order as this "
@@ -390,14 +391,16 @@ class MlRiskEngine:
             )
             if capped:
                 history_retry_note = (
-                    f"{retried_reads} wallet(s) answered only on a second attempt, and {capped} of them "
-                    "were still cut at the page cap, so their history is partial and their scores rest on "
-                    "a truncated window."
+                    f"{count(retried_reads, 'wallet')} answered only on a second attempt, and {capped} of them "
+                    "were still cut at the page cap, so "
+                    f"{agree(retried_reads, 'its history is', 'their history is')} partial and "
+                    f"{agree(retried_reads, 'its score rests', 'their scores rest')} on a truncated window."
                 )
             else:
                 history_retry_note = (
-                    f"{retried_reads} wallet(s) answered only on a second attempt; their history is "
-                    "complete and their scores are on the same footing as the rest of the list."
+                    f"{count(retried_reads, 'wallet')} answered only on a second attempt; "
+                    f"{agree(retried_reads, 'its history is', 'their history is')} complete and "
+                    f"{agree(retried_reads, 'its score is', 'their scores are')} on the same footing as the rest of the list."
                 )
 
         window_only_note = None
@@ -534,30 +537,33 @@ def _note(
         )
     else:
         parts.append(
-            f"{ranked} wallet(s) ranked downstream of the exit hop. Scores use only the transfer "
+            f"{count(ranked, 'wallet')} ranked downstream of the exit hop. Scores use only the transfer "
             "behaviour of each wallet, and every entry lists the features that drove it."
         )
     if widened:
         parts.append(
-            f"{widened} of the ranked wallet(s) were scored on their wider fetched history rather "
-            "than on this case's block window."
+            f"{widened} of the ranked {plural(ranked, 'wallet')} {agree(widened, 'was', 'were')} scored on a wider fetched history "
+            "than this case's block window."
         )
     if recipients:
         shown = "" if recipients_total <= recipients else f" (the {recipients} largest of {recipients_total})"
         parts.append(
-            f"{recipients_total} wallet(s) received a transfer in this window and did nothing else{shown}, so "
-            "they are listed as recipients without a score. A single receipt carries no behaviour "
+            f"{count(recipients_total, 'wallet')} received a transfer in this window and did nothing else{shown}, so "
+            f"{agree(recipients_total, 'it is listed as a recipient', 'they are listed as recipients')} without a score. "
+            "A single receipt carries no behaviour "
             "to judge: every wallet in that shape has the same features, and scoring it would put "
             "the same low number on all of them."
         )
     if tied:
         groups = "one group" if tie_groups == 1 else f"{tie_groups} groups"
         parts.append(
-            f"{tied} wallet(s), in {groups}, share an identical score, so the order among them is "
-            "alphabetical and not a ranking."
+            f"{count(tied, 'wallet')}, in {groups}, {agree(tied, 'shares', 'share')} an identical score, so the order among "
+            f"{agree(tied, 'it', 'them')} is alphabetical and not a ranking."
         )
     if findings:
-        parts.append(f"{findings} rule finding(s) on this case are reported separately from the score.")
+        parts.append(
+            f"{count(findings, 'rule finding')} on this case {agree(findings, 'is', 'are')} reported separately from the score."
+        )
     if model.caveat:
         parts.append(model.caveat)
     return " ".join(parts)

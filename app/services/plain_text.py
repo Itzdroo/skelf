@@ -6,9 +6,10 @@ numbers carry thousands separators, and a block number is given with its date wh
 timestamp is available, because a date is what a reader can place and a block is what
 an auditor can check.
 
-Nothing calls this yet. The wording pass that adopts it has not run, and the repo-wide sweep in
-``tests/test_plain_text.py`` is the target state for that pass rather than the current one: 45
-generated strings still write "(s)". It is here so the pass has one place to work from.
+The case report and the sentences behind its ranking, findings and warnings are written with it.
+The complaint package and the trail notes have not been through the pass yet: nine generated
+strings there still write "(s)", and the repo-wide sweep in ``tests/test_plain_text.py`` is the
+target state for finishing it.
 """
 
 from __future__ import annotations
@@ -57,3 +58,14 @@ def plural(value: int, noun: str, *, plural: str | None = None) -> str:
     """Just the noun, for sentences that already carry the number."""
 
     return noun if value == 1 else (plural or noun + "s")
+
+
+def agree(value: int, singular: str, plural_form: str) -> str:
+    """The part of a sentence that changes with the count: agree(1, "is", "are").
+
+    A plural noun is only half of it. "1 wallet show more outflow" is as much a
+    machine's sentence as "1 wallet(s)", so the verb and the possessive change
+    with the count too, and they change in ways no suffix rule can produce.
+    """
+
+    return singular if value == 1 else plural_form

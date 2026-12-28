@@ -14,6 +14,7 @@ from app.models.schemas import (
     RankedDispersalCandidate,
     UseCaseReport,
 )
+from app.services.plain_text import agree, count
 
 
 def _format_value(value: float) -> str:
@@ -242,15 +243,15 @@ class UseCaseReportBuilder:
         actions: list[str] = []
         if high:
             actions.append(
-                f"Prioritise the {len(high)} high-severity path(s) for exchange or bridge notification."
+                f"Prioritise the {count(len(high), 'high-severity path')} for exchange or bridge notification."
             )
         elif medium:
             actions.append(
-                f"No high-severity finding fired. Review the {len(medium)} medium-severity finding(s) before treating this window as clean."
+                f"No high-severity finding fired. Review the {count(len(medium), 'medium-severity finding')} before treating this window as clean."
             )
         elif anomalies:
             actions.append(
-                f"Only {len(anomalies)} low-severity finding(s) fired. Widen the block range before treating this wallet as low risk."
+                f"Only {count(len(anomalies), 'low-severity finding')} fired. Widen the block range before treating this wallet as low risk."
             )
         else:
             actions.append(
@@ -262,13 +263,15 @@ class UseCaseReportBuilder:
             # reaches a third party, so it cannot be written with the same
             # confidence on a trace that stopped short of the wallets behind it.
             actions.append(
-                f"{len(exchange_roles)} exchange candidate wallet(s) receive or send the suspicious chain, but the trace is "
+                f"{count(len(exchange_roles), 'exchange candidate wallet')} "
+                f"{agree(len(exchange_roles), 'receives or sends', 'receive or send')} the suspicious chain, but the trace is "
                 f"partial: {gap}. Re-run on the exact wallets before drafting a freeze request, and treat any draft as a "
                 "starting point rather than a filing."
             )
         elif exchange_roles:
             actions.append(
-                f"Escalate the {len(exchange_roles)} exchange candidate wallet(s) that receive or send the suspicious chain, and draft the freeze request from that touchpoint."
+                f"Escalate the {count(len(exchange_roles), 'exchange candidate wallet')} that "
+                f"{agree(len(exchange_roles), 'receives or sends', 'receive or send')} the suspicious chain, and draft the freeze request from that touchpoint."
             )
         else:
             actions.append(
@@ -276,7 +279,7 @@ class UseCaseReportBuilder:
             )
         if bridge_roles:
             actions.append(
-                f"Inspect the {len(bridge_roles)} bridge candidate wallet(s) for a cross-chain exit."
+                f"Inspect the {count(len(bridge_roles), 'bridge candidate wallet')} for a cross-chain exit."
             )
         if ranked_candidates:
             # The list this counts is value order, and calling it a ranking sent
@@ -304,7 +307,8 @@ class UseCaseReportBuilder:
                 else "On this chain the report ranks nothing, so read the rule findings and the exit hop."
             )
             actions.append(
-                f"{len(ranked_candidates)} dispersal candidate(s) are listed in value order, largest transfer first."
+                f"{count(len(ranked_candidates), 'dispersal candidate')} "
+                f"{agree(len(ranked_candidates), 'is', 'are')} listed in value order, largest transfer first."
                 f"{top_up_str} {pointer}"
             )
         actions.append("Export the report payload before widening the block range.")
@@ -331,12 +335,14 @@ class UseCaseReportBuilder:
         parts: list[str] = []
         if not_queried:
             parts.append(
-                f"{not_queried} of {discovered} wallet(s) were seen but never fetched"
+                f"{not_queried} of {count(discovered, 'wallet')} were seen but never fetched"
                 if discovered
-                else f"{not_queried} wallet(s) were seen but never fetched"
+                else f"{count(not_queried, 'wallet')} were seen but never fetched"
             )
         if truncated:
-            parts.append(f"{len(truncated)} wallet(s) had their transfer list cut short")
+            parts.append(
+                f"{count(len(truncated), 'wallet')} {agree(len(truncated), 'had its', 'had their')} transfer list cut short"
+            )
         return "; ".join(parts)
 
     def _defi_actions(
@@ -357,11 +363,11 @@ class UseCaseReportBuilder:
         actions: list[str] = []
         if pools:
             actions.append(
-                f"Review the {len(pools)} liquidity pool candidate(s) for abnormal reserve movement."
+                f"Review the {count(len(pools), 'liquidity pool candidate')} for abnormal reserve movement."
             )
         if routers:
             actions.append(
-                f"Compare the {len(routers)} router candidate(s) against known protocol deployments before sign-off."
+                f"Compare the {count(len(routers), 'router candidate')} against known protocol deployments before sign-off."
             )
         if not pools and not routers:
             actions.append(
@@ -369,15 +375,16 @@ class UseCaseReportBuilder:
             )
         if exchange_roles:
             actions.append(
-                f"Check the {len(exchange_roles)} exchange candidate wallet(s) for custodial entry or exit points."
+                f"Check the {count(len(exchange_roles), 'exchange candidate wallet')} for custodial entry or exit points."
             )
         if bridge_roles:
             actions.append(
-                f"Escalate the {len(bridge_roles)} bridge candidate wallet(s) for cross-chain validation."
+                f"Escalate the {count(len(bridge_roles), 'bridge candidate wallet')} for cross-chain validation."
             )
         if anomalies:
             actions.append(
-                f"Inspect the {len(anomalies)} anomaly finding(s) that overlap protocol candidates."
+                f"Inspect the {count(len(anomalies), 'anomaly finding')} that "
+                f"{agree(len(anomalies), 'overlaps', 'overlap')} protocol candidates."
             )
         else:
             actions.append(
@@ -403,7 +410,7 @@ class UseCaseReportBuilder:
         ]
         if anomalies:
             actions.append(
-                f"Review the {len(anomalies)} heuristic finding(s) before relying on the report for a regulatory submission."
+                f"Review the {count(len(anomalies), 'heuristic finding')} before relying on the report for a regulatory submission."
             )
         else:
             actions.append(
@@ -411,11 +418,13 @@ class UseCaseReportBuilder:
             )
         if exchange_roles:
             actions.append(
-                f"Flag the {len(exchange_roles)} exchange candidate wallet(s) as compliance touchpoints in the case notes."
+                f"Flag the {count(len(exchange_roles), 'exchange candidate wallet')} as "
+                f"{agree(len(exchange_roles), 'a compliance touchpoint', 'compliance touchpoints')} in the case notes."
             )
         if bridge_roles:
             actions.append(
-                f"Flag the {len(bridge_roles)} bridge candidate wallet(s) as cross-chain compliance touchpoints."
+                f"Flag the {count(len(bridge_roles), 'bridge candidate wallet')} as "
+                f"{agree(len(bridge_roles), 'a cross-chain compliance touchpoint', 'cross-chain compliance touchpoints')}."
             )
         return actions
 

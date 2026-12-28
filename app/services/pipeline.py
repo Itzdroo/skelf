@@ -31,6 +31,7 @@ from app.services.reporting import UseCaseReportBuilder
 from app.services.serializer import D3PayloadSerializer
 from app.services.tron_client import TronClient, credits_spent, reset_credits_spent
 from app.services.web3_client import EthereumClient, provider_label
+from app.services.plain_text import agree, count
 
 
 logger = logging.getLogger(__name__)
@@ -431,19 +432,24 @@ def _coverage_warnings(coverage: Any, conservation: Any) -> list[str]:
     if coverage is not None and coverage.inflow_from_unqueried_share >= 0.05:
         warnings.append(
             f"{coverage.inflow_from_unqueried_share:.1%} of the root's inflow comes from "
-            f"{coverage.wallets_not_queried} wallet(s) that were never fetched, so that part of the case has no "
+            f"{count(coverage.wallets_not_queried, 'wallet')} that "
+            f"{agree(coverage.wallets_not_queried, 'was', 'were')} never fetched, so that part of the case has no "
             "provenance. Raise the trace depth or narrow the window to see it."
         )
     if conservation is None:
         return warnings
     if conservation.wallets_needing_opening_balance and not conservation.balance_lookups:
         warnings.append(
-            f"{conservation.wallets_needing_opening_balance} wallet(s) show more outflow than visible inflow. "
-            "Opening balances are not available on this chain, so their conservation is unknown rather than broken."
+            f"{count(conservation.wallets_needing_opening_balance, 'wallet')} "
+            f"{agree(conservation.wallets_needing_opening_balance, 'shows', 'show')} more outflow than visible inflow. "
+            "Opening balances are not available on this chain, so "
+            f"{agree(conservation.wallets_needing_opening_balance, 'its', 'their')} conservation is unknown rather than broken."
         )
     if conservation.unexplained_wallets:
         warnings.append(
-            f"{len(conservation.unexplained_wallets)} wallet(s) still move more value out than their opening balance "
+            f"{count(len(conservation.unexplained_wallets), 'wallet')} still "
+            f"{agree(len(conservation.unexplained_wallets), 'moves', 'move')} more value out than "
+            f"{agree(len(conservation.unexplained_wallets), 'its', 'their')} opening balance "
             "plus inflow explains after the balance lookup: " + ", ".join(conservation.unexplained_wallets[:5])
         )
     return warnings
