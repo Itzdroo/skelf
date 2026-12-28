@@ -115,9 +115,15 @@ wallet's score was stable enough to defend, and no provider swap was needed to p
 different page of the same history would have done it.
 
 That is worth saying plainly because it is a limit of the score, not of the re-read: below about twenty
-transfers a wallet's position rests on a handful of rows, and the report does not yet say so on the wallet
-itself. Whether a score on three transfers should be shown, marked, or withheld is a product decision, and
-it is not one this document can make.
+transfers a wallet's position rests on a handful of rows.
+
+**So every ranked wallet now says what its score rests on, 28 December 2026.** Each row in the ranking
+carries the number of transfers its features were built on, and the exported case file carries it in a
+column of its own. Below twenty transfers the row also carries one sentence: "This score rests on 3
+transfers, so it is less stable than one built on a fuller history." The threshold is a disclosure line
+and nothing else: no score is withheld, suppressed or moved by it, and the ranking order is exactly what
+the artifact produces. Twenty is where the re-read above stops moving wallets, which makes it a measured
+line rather than a round number.
 
 **Three ways this measurement was flattering itself, all found after the fact.** The evaluation sample
 excluded the busiest wallets, and the excluded rows were 51 ordinary against 7 scam, so the precision it

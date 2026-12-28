@@ -265,3 +265,48 @@ def test_ethereum_still_ranks_the_same_case() -> None:
     assert assessment is not None
     assert assessment.ranking
     assert "No wallet is ranked" not in assessment.note
+
+
+def test_every_ranked_row_carries_the_transfer_count_it_was_built_on() -> None:
+    """A score is a function of a transfer list, so the list length travels with it."""
+
+    from app.services.graph_builder import GraphConstructionFactory
+    from app.services.ml.engine import THIN_EVIDENCE_TRANSFERS, MlRiskEngine
+    from app.services.ml.features import build_profiles
+
+    target = "0x" + "1" * 40
+    # A hop wallet with a handful of transfers, and a leaf with more than the
+    # threshold, so both sides of the disclosure are covered by one case.
+    events = [event(target, HOP, 100.0, 2)]
+    for index in range(3):
+        events.append(event(HOP, LEAF_A, 10.0 + index, 3 + index, log_index=index))
+    for index in range(THIN_EVIDENCE_TRANSFERS + 5):
+        events.append(event(HOP, LEAF_B, 1.0 + index, 50 + index, log_index=index))
+    graph = GraphConstructionFactory().build(events, max_depth=2)
+    assessment = MlRiskEngine().assess(graph, events, [], target=target, profile="incident_response")
+    assert assessment is not None and assessment.ranking
+
+    profiles = build_profiles(events)
+    for row in assessment.ranking:
+        address = row.address.lower()
+        assert row.transfers_used == profiles[address].event_count
+        if row.transfers_used >= THIN_EVIDENCE_TRANSFERS:
+            assert row.evidence_note is None
+        else:
+            assert row.evidence_note is not None
+            noun = "transfer" if row.transfers_used == 1 else "transfers"
+            assert f"{row.transfers_used} {noun}" in row.evidence_note
+            assert "less stable" in row.evidence_note
+
+
+def test_the_thin_note_is_one_sentence_and_names_no_threshold() -> None:
+    from app.services.ml.engine import _thin_evidence_note
+
+    assert _thin_evidence_note(19) == (
+        "This score rests on 19 transfers, so it is less stable than one built on a fuller history."
+    )
+    assert _thin_evidence_note(1) == (
+        "This score rests on 1 transfer, so it is less stable than one built on a fuller history."
+    )
+    assert _thin_evidence_note(20) is None
+    assert _thin_evidence_note(400) is None
