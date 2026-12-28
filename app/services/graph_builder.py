@@ -19,6 +19,7 @@ class GraphConstructionFactory:
                 event.to_address,
                 weight=event.amount,
                 token=event.token_symbol,
+                contract_address=event.contract_address,
                 asset_standard=event.asset_standard,
                 event_type=event.event_type,
                 token_id=event.token_id,
