@@ -263,6 +263,7 @@ class FlowAnalyzer:
             partial_wallets=partial_wallets,
             coverage=coverage,
             ranking_available=ranking_supported(request.chain),
+            exchange_addresses=frozenset(self.exchange_registry.addresses(request.chain)),
         )
         metadata = AnalysisMetadata(
             chain=request.chain,
