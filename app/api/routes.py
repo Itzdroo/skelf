@@ -152,6 +152,23 @@ def list_chains() -> dict[str, object]:
     return {"chains": describe_chains()}
 
 
+@router.get("/exchanges")
+def list_exchanges(
+    chain: str | None = Query(None),
+    analyzer: FlowAnalyzer = Depends(get_analyzer),
+) -> dict[str, object]:
+    """The exchange wallets this instance knows, by chain.
+
+    Read-only and already public: every address is a tag a block explorer
+    published, recorded with the URL it came from in the registry file. The
+    page needs the names so a freeze request can be addressed to the exchange
+    that actually received the funds.
+    """
+    registry = analyzer.exchange_registry
+    entries = registry.listing(chain)
+    return {"as_of": registry.as_of, "count": len(entries), "exchanges": entries}
+
+
 @router.get("/analyze", response_model=SankeyPayload)
 async def analyze_get(
     target: str = Query(..., min_length=34, max_length=66),
