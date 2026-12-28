@@ -4,6 +4,12 @@ Model `cupel-ml-risk` version **0.2.0**, feature schema `cupel.ml.v2`,
 trained 2026-12-15. The artifact that ships is `risk_model.json`; every version is kept
 under `models/` with its metrics in `models/manifest.json`.
 
+The artifact ships with `provisional: true`, and the word means something specific: there is no
+false-positive measurement, and the precision figure sits on a sample missing its hardest cases, the
+busiest ordinary wallets. The flag travels inside the artifact so a rebuild cannot quietly drop the
+word; `tests/test_model_artifact.py` holds the artifact, the kept copy of the version and this card
+together.
+
 ## What it does
 
 Ranks the wallets a case already traced, so an investigator reads the likeliest
@@ -19,19 +25,35 @@ produced it (the API returns the top drivers per wallet).
 
 | Feature | Weight |
 | --- | --- |
-| number of transfers (`activity_volume`) | -0.901 |
-| share of counterparties that sent and received (`roundtrip_ratio`) | -1.420 |
-| share of counterparties that only sent (`sender_only_share`) | -0.582 |
+| unique counterparties (`counterparty_breadth`) | +3.433 |
+| share of transfers inside one short window (`burst_ratio`) | +1.088 |
+| value kept versus value moved (`value_retention`) | +1.054 |
+| same-block in and out (`same_block_ratio`) | +0.731 |
+| number of transfers (`activity_volume`) | -1.113 |
+| distinct tokens moved (`token_breadth`) | -1.927 |
 
-Intercept +0.936. Features the selection step rejected carry weight 0 and are
-kept in the artifact only so the vector stays aligned with the app.
+Intercept +0.219. Every feature is standardised on the training set before it is weighted, so a
+weight is a change in the log-odds per standard deviation of that feature, not per token or per
+transfer. The exact figures are in `risk_model.json`: `intercept` and the `weight` of each entry
+under `features`.
+
+Seven features carry weight 0 because the selection step rejected them: `out_in_ratio`, `max_fanout`,
+`one_off_counterparty_ratio`, `active_span`, `top_recipient_share`, `roundtrip_ratio` and
+`sender_only_share`. They are kept in the artifact only so the vector stays aligned with the app, and
+a driver list that showed one of them would be describing a model that does not ship.
+
+What drives a rank, in the artifact that ships: a wallet rises on breadth - many counterparties, value
+kept rather than passed on, transfers bunched into one short window, and value in and out inside a
+single block. Two weights pull the other way and are just as load-bearing: more transfers lowers the
+score, and moving many distinct tokens lowers it further. Those two are why a busy ordinary wallet
+does not rank on activity alone.
 
 ## What it was trained on
 
-196 wallets from the ScamSniffer public scam/phishing address blacklist against 99 ordinary externally owned wallets sampled from Ethereum blocks inside those scam wallets' own active periods, with public transfer histories read from the Blockscout API.
+147 wallets from the ScamSniffer public scam/phishing address blacklist against 135 ordinary externally owned wallets sampled from Ethereum blocks inside those scam wallets' own active periods, with public transfer histories read from the Blockscout API.
 
-- 196 scam/phishing wallets (ScamSniffer public blacklist, sampled with a fixed seed)
-- 99 ordinary externally owned wallets, era-matched: each one taken from
+- 147 scam/phishing wallets (ScamSniffer public blacklist, sampled with a fixed seed)
+- 135 ordinary externally owned wallets, era-matched: each one taken from
   a block inside a sampled scam wallet's own active period, excluding contracts, named entities
   and anything on a known list.
 - Every feature is rebuilt from the wallet's public ERC-20 transfer history (Blockscout API), so
@@ -256,7 +278,7 @@ belongs to Dhruv, not to a pipeline default.
 - **The negative class is assumed benign, not verified.** An ordinary wallet sampled from a
   block is only "not on any list we hold". Some of them will be unreported scam wallets, which
   makes the measured separation pessimistic rather than optimistic, but it is not a clean label.
-- **The sample is small.** 295 wallets, 89 of them held out. A confidence
+- **The sample is small.** 282 wallets, 84 of them held out. A confidence
   interval on a holdout of that size is wide; treat differences smaller than a few points as noise.
 - **Class balance is artificial.** The model was fitted on roughly one scam wallet per ordinary
   wallet. Real cases are overwhelmingly ordinary wallets, so the raw score overstates risk.
