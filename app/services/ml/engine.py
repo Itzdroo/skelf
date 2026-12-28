@@ -50,6 +50,12 @@ MAX_DRIVERS = 3
 # enough to act on, short enough to read in a paragraph.
 MAX_NAMED_FALLBACKS = 5
 MAX_RANKED = 25
+# Below this many transfers the score is a ratio over a handful of rows, so a
+# single transfer listed by one provider and not another moves it: measured on
+# the frozen set, every wallet that moved by more than 0.2 when the same rows
+# were re-read had 20 transfers or fewer, and 13 of the 19 had five or fewer.
+# The score is still shown; the row says what it rests on.
+THIN_EVIDENCE_TRANSFERS = 20
 # The recipient list is shown, not read in full: a depth-1 case on a busy chain
 # can have thousands of single-receipt wallets, and every one of them would
 # otherwise be serialised into the response and rendered into the panel. A
@@ -283,7 +289,7 @@ class MlRiskEngine:
         recipients = recipients[:MAX_RECIPIENTS]
 
         scored: list[
-            tuple[float, str, str, list[Driver], int | None, list[str], str | None]
+            tuple[float, str, str, list[Driver], int | None, list[str], str | None, int]
         ] = []
         for address, hops in eligible:
             if address in bare_receipts:
@@ -299,6 +305,7 @@ class MlRiskEngine:
                     hops,
                     profile.tx_hashes,
                     (wallet_reads.get(address) or ("", "", 0))[0] or None,
+                    profile.event_count,
                 )
             )
 
@@ -323,6 +330,8 @@ class MlRiskEngine:
                 ],
                 evidence_tx_hashes=tx_hashes[:5],
                 history_source=history_source,
+                transfers_used=transfers_used,
+                evidence_note=_thin_evidence_note(transfers_used),
                 explanation=_explain(drivers),
             )
             for index, (
@@ -333,6 +342,7 @@ class MlRiskEngine:
                 hops,
                 tx_hashes,
                 history_source,
+                transfers_used,
             ) in enumerate(scored[:MAX_RANKED], start=1)
         ]
 
@@ -463,6 +473,24 @@ def _widening_targets(eligible, profiles, model, limit):
         key=lambda row: (-row[0], row[1]),
     )
     return [address for _, address in scored[:limit]]
+
+
+def _thin_evidence_note(transfers_used: int) -> str | None:
+    """One sentence when a score rests on too few transfers to be stable.
+
+    Not a warning about the wallet: a warning about the arithmetic. Below
+    THIN_EVIDENCE_TRANSFERS the features are ratios over a handful of rows, so
+    the score moves further on one transfer than a full history would. The
+    count is always shown; this sentence is shown only where it matters.
+    """
+
+    if transfers_used >= THIN_EVIDENCE_TRANSFERS:
+        return None
+    noun = "transfer" if transfers_used == 1 else "transfers"
+    return (
+        f"This score rests on {transfers_used} {noun}, so it is less stable than one built on a fuller "
+        "history."
+    )
 
 
 def _band(score: float, model: RiskModel) -> str:
