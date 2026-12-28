@@ -1,0 +1,113 @@
+# Keeps the public demo awake.
+#
+# Render's free tier sleeps an idle instance after 15 minutes. A wake is not
+# instant: on 27 Dec a scheduled ping at 01:57:48 got 502s for 134 seconds and
+# the site answered 200 at 02:00:47, about three minutes after the ping landed.
+# So this job's success is not "the site was already warm" - it is "the ping
+# arrived". A slow wake is the normal case and must not paint the run red.
+#
+# GitHub throttles scheduled workflows and can delay a run by several minutes at
+# peak. A ten-minute interval leaves a delayed run room to still arrive before
+# the instance sleeps; a fifteen-minute one would not.
+#
+# Cron runs in UTC: 07:00-01:00 IST is 01:30-19:30 UTC. Three lines because cron
+# cannot carry the half-hour offset on its own. 109 pings a day.
+#
+# The second step warms the documented demo case, so a first-time visitor gets a
+# cached answer in well under a second instead of holding the demo's single trace
+# slot for about 34 seconds. It is not a fake result: it is the README's own case
+# with the form's own defaults, and the only thing a visitor sees differently is
+# the "Cached" badge the app already shows on any repeat request.
+#
+# The warm request is also its own probe. A hot cache answers in about 0.3s, so
+# the 34-second trace (and the busy window it creates) is only paid when the
+# entry has actually expired. Measured on 28 Dec 2026: 34.1s cold, 0.29s warm.
+name: Keep the demo warm
+
+on:
+  schedule:
+    - cron: "30,40,50 1 * * *"
+    - cron: "*/10 2-18 * * *"
+    - cron: "0,10,20,30 19 * * *"
+  workflow_dispatch:
+    inputs:
+      budget_seconds:
+        description: "Seconds to keep retrying before recording the wake as unfinished"
+        required: false
+        default: "300"
+
+permissions: {}
+
+concurrency:
+  group: keep-warm
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    # The retry budget is five minutes and the warm request can take four, so the
+    # job needs room around both.
+    timeout-minutes: 12
+    steps:
+      - name: Request the health endpoint
+        env:
+          BUDGET_SECONDS: ${{ inputs.budget_seconds || '300' }}
+        run: |
+          set -uo pipefail
+          url="https://skelf.onrender.com/api/health"
+          budget="${BUDGET_SECONDS}"
+          interval=20
+          start=$(date +%s)
+          deadline=$((start + budget))
+          attempt=0
+          # One request is enough to wake the instance; the loop is there so a
+          # cold start that takes minutes still counts as a ping that arrived.
+          while :; do
+            attempt=$((attempt + 1))
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 60 "$url" || true)
+            code="${code:-000}"
+            elapsed=$(( $(date +%s) - start ))
+            echo "attempt ${attempt} at ${elapsed}s: HTTP ${code}"
+            if [ "${code}" = "200" ]; then
+              echo "awake after ${elapsed}s on attempt ${attempt}"
+              exit 0
+            fi
+            if [ "$(date +%s)" -ge "${deadline}" ]; then
+              # Not a failure: the ping landed, the instance is waking, and the
+              # next scheduled run will find it warm. Annotate it so a run that
+              # never sees a 200 is still visible in the Actions summary.
+              echo "::warning title=Cold start unfinished::${url} answered no 200 within ${budget}s over ${attempt} attempts (last: HTTP ${code}). The instance may still be waking; this run is not a failure."
+              echo "gave up after ${budget}s and ${attempt} attempts, last HTTP ${code}; the wake may still be in progress"
+              exit 0
+            fi
+            sleep "${interval}"
+          done
+
+      - name: Warm the documented demo case
+        run: |
+          set -uo pipefail
+          # The README's documented case, with the defaults the form sends.
+          url="https://skelf.onrender.com/api/analyze"
+          url="${url}?target=0x30dadfcbcf672a3be8fb67aacf001d56929ff7ea"
+          url="${url}&from_block=16905890&to_block=16905894&chain=ethereum"
+          url="${url}&max_depth=2&narrow_window_seconds=24&analysis_profile=incident_response"
+          url="${url}&use_cache=true"
+          code=$(curl -sS -o /tmp/warm.json -w '%{http_code}' --max-time 240 "$url" || true)
+          code="${code:-000}"
+          status=$(python3 -c "import json;print(json.load(open('/tmp/warm.json'))['metadata']['cache_status'])" 2>/dev/null || echo unknown)
+          echo "warm: HTTP ${code}, cache_status ${status}"
+          case "${code}" in
+            200)
+              exit 0
+              ;;
+            503)
+              # A visitor is mid-trace. Their run leaves the cache as it was, and
+              # the next scheduled run warms it. Not a failure.
+              echo "::notice title=Demo busy::the warm request found another trace running; the cache keeps whatever it had"
+              exit 0
+              ;;
+            *)
+              echo "::warning title=Warm request unfinished::HTTP ${code}; the next scheduled run will try again"
+              exit 0
+              ;;
+          esac
