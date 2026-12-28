@@ -345,6 +345,12 @@ class MlWalletRisk(BaseModel):
     # Which provider read this wallet's widened history, so a note that says
     # some rows came from a second source can name them instead of counting them.
     history_source: str | None = None
+    # How many transfers this wallet's features were built on. A score is a
+    # function of that list, so the reader is told how long the list was.
+    transfers_used: int | None = Field(default=None, ge=0)
+    # One plain sentence when the list is short enough that the score would move
+    # on a single transfer. None on a wallet with a full history.
+    evidence_note: str | None = None
     drivers: list[MlRiskDriver] = Field(default_factory=list)
     evidence_tx_hashes: list[str] = Field(default_factory=list)
     explanation: str
