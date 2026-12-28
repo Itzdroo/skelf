@@ -9,12 +9,14 @@ one place each.
 """
 
 import json
+import re
 from pathlib import Path
 
 from app.services.ml.caveat import PROVISIONAL, SHIPPED_CAVEAT
 
 ARTIFACT = Path(__file__).resolve().parents[1] / "app" / "data" / "ml" / "risk_model.json"
 TRAINER = Path(__file__).resolve().parents[1] / "scripts" / "ml" / "train.py"
+CARD = Path(__file__).resolve().parents[1] / "app" / "data" / "ml" / "MODEL_CARD.md"
 
 
 def kept_copy(artifact: dict) -> Path:
@@ -52,3 +54,47 @@ def test_trainer_writes_the_constants_rather_than_its_own_text() -> None:
     assert "from app.services.ml.caveat import PROVISIONAL, SHIPPED_CAVEAT" in source
     assert '"caveat": SHIPPED_CAVEAT' in source
     assert '"provisional": PROVISIONAL' in source
+
+
+def _card_weight_rows(card: str) -> dict[str, str]:
+    """The card's weight table, as name -> the figure it prints."""
+
+    rows: dict[str, str] = {}
+    for line in card.splitlines():
+        match = re.match(r"\|\s*[^|]+?\(`([a-z_]+)`\)\s*\|\s*([+-]?[0-9.]+)\s*\|", line)
+        if match:
+            rows[match.group(1)] = match.group(2)
+    return rows
+
+
+def test_model_card_weights_match_the_shipped_artifact() -> None:
+    """The card is the only place these numbers are written by hand.
+
+    #105 repaired a card that had documented an earlier build for weeks: the
+    intercept, the weights, the training counts and the sample size all
+    disagreed with the artifact the API serves. Nothing read the card, so
+    nothing failed. This reads it.
+    """
+
+    artifact = json.loads(ARTIFACT.read_text())
+    card = CARD.read_text()
+
+    printed = _card_weight_rows(card)
+    weighted = {f["name"]: f"{f['weight']:+.3f}" for f in artifact["features"] if f["weight"]}
+    assert printed == weighted, (
+        "the card's weight table does not match the shipped artifact: "
+        f"card={printed} artifact={weighted}"
+    )
+
+    intercept = re.search(r"Intercept \+([0-9.]+)\.", card)
+    assert intercept, "the card no longer states its intercept"
+    assert float(intercept.group(1)) == round(artifact["intercept"], 3)
+
+
+def test_model_card_names_every_rejected_feature() -> None:
+    artifact = json.loads(ARTIFACT.read_text())
+    card = CARD.read_text()
+    rejected = [f["name"] for f in artifact["features"] if not f["weight"]]
+    assert rejected
+    missing = [name for name in rejected if f"`{name}`" not in card]
+    assert not missing, f"the card does not name these zero-weight features: {missing}"
