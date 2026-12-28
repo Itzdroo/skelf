@@ -168,6 +168,9 @@ class GraphLink(BaseModel):
     tx_hash: str
     tx_hashes: list[str] = Field(default_factory=list)
     token: str
+    # The token's own contract. A letter that names a token the decoder could
+    # not resolve has to print the contract rather than a placeholder symbol.
+    contract_address: str | None = None
     kind: Literal["wallet_to_transaction", "transaction_to_wallet", "wallet_to_wallet"] = "wallet_to_transaction"
     asset_standard: str = ""
     event_type: str = ""
