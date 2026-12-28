@@ -733,6 +733,13 @@ html[data-theme="editorial"] .rank-row {
   line-height: 1.45;
 }
 
+.rank-evidence {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--muted);
+  font-style: italic;
+}
+
 .rank-score {
   font-family: var(--font-mono);
   font-size: 13px;

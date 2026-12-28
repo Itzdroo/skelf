@@ -546,7 +546,13 @@ function renderRankRow(row) {
   const hops = row.hops_from_exit_hop
     ? ` \u00b7 ${row.hops_from_exit_hop} hop${row.hops_from_exit_hop > 1 ? "s" : ""} from exit`
     : "";
-  meta.textContent = `${row.band} risk${hops}`;
+  // How long the list of transfers behind this score was. Every row carries it,
+  // because a score is a function of that list and the reader cannot judge one
+  // without knowing the other.
+  const transfers = Number.isFinite(row.transfers_used)
+    ? ` \u00b7 ${row.transfers_used} transfer${row.transfers_used === 1 ? "" : "s"}`
+    : "";
+  meta.textContent = `${row.band} risk${hops}${transfers}`;
   const drivers = document.createElement("span");
   drivers.className = "rank-drivers";
   const ordered = [...(row.drivers || [])].sort((a, b) => b.contribution - a.contribution);
@@ -558,6 +564,12 @@ function renderRankRow(row) {
     )
     .join(" \u00b7 ");
   body.append(address, meta, drivers);
+  if (row.evidence_note) {
+    const evidence = document.createElement("span");
+    evidence.className = "rank-evidence";
+    evidence.textContent = row.evidence_note;
+    body.append(evidence);
+  }
 
   const score = document.createElement("span");
   score.className = "rank-score";
@@ -2049,22 +2061,33 @@ function buildReportHtml(payload) {
                 `${escapeHtml(driver.label)} ${driver.contribution >= 0 ? "+" : "&minus;"}${Math.abs(driver.contribution).toFixed(2)}`,
             )
             .join(" &middot; ");
+          const transfers = Number.isFinite(row.transfers_used) ? String(row.transfers_used) : "&ndash;";
           return `<tr>
             <td class="num">${String(row.rank).padStart(2, "0")}</td>
             <td class="addr">${escapeHtml(row.address)}</td>
             <td class="num">${row.score.toFixed(2)}</td>
             <td>${escapeHtml(row.band)}</td>
+            <td class="num">${transfers}</td>
             <td class="why">${why}</td>
           </tr>`;
         })
         .join("")
     : "";
 
+  // A score is a function of the transfers behind it, so the case file says how
+  // many that was, and says plainly where the list is short enough that the
+  // score would move on one more transfer.
+  const thinRows = rankingAvailable ? ml.ranking.filter((row) => row.evidence_note) : [];
+  const thinNote = thinRows.length
+    ? `<p class="muted">${thinRows.length} of the ${ml.ranking.length} ranked wallet(s) rest on fewer than
+      twenty transfers, so those scores are less stable than one built on a fuller history.</p>`
+    : "";
+
   const rankingSection = rankingAvailable
     ? `<table class="rank">
-      <thead><tr><th>#</th><th>Wallet</th><th>Score</th><th>Band</th><th>Why it ranked</th></tr></thead>
+      <thead><tr><th>#</th><th>Wallet</th><th>Score</th><th>Band</th><th>Transfers</th><th>Why it ranked</th></tr></thead>
       <tbody>${rankingRows}</tbody>
-    </table>`
+    </table>${thinNote}`
     : `<p class="muted">${escapeHtml((ml && ml.note) || "No ranking is produced for this case.")}</p>`;
 
   const rankingCaveat = rankingAvailable
