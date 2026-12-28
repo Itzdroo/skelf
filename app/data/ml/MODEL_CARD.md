@@ -183,9 +183,25 @@ which is what the two earlier versions were.
 
 **What is still wrong with it.** The negative class is one population: wallets that hold a token. The
 strongest feature is value retained versus value moved, and a legitimate wallet that moves value
-straight through - a trader, a payment processor, a bridge user - will look like a scam wallet to
-this model. That is a false-positive risk stated plainly, not a caveat to bury. The score ranks
-wallets for a human to look at; it does not decide anything.
+straight through - a trader, a payment processor, a bridge user - could look like a scam wallet to
+this model. That was a suspicion until it was measured, and the measurement is reassuring but not
+proof.
+
+**False positives on the active end, measured on 16 December 2026.** The wallets dropped from training
+for running past the fetch cap are the busiest ordinary wallets in the sample, which is exactly the
+population most at risk of being flagged. Scored as a probe (127 wallets, none of them in training),
+they average 0.12 and only 2.4% land in the high band, against 2.5% for the holdout's ordinary wallets
+and 43% for known scam wallets. Activity alone is not what pushes a wallet up the ranking.
+
+That probe has not been re-taken since the frozen set and the read path changed in the weeks after it,
+so read it as a measurement of that build rather than of the shipped one. `scripts/ml/evaluate.py
+--include-censored` is the flag that produced it, and it will re-take the number on the current build
+when the build artifacts are present.
+
+What the probe does not cover: a wallet that passes value through in a handful of large transfers - a
+payment processor, a bridge, an OTC desk - has a different shape from a busy retail trader, and nothing
+in this sample measures it. The score ranks wallets for a human to look at; it does not decide
+anything.
 
 **Still thin.** The external test below is evidence that the behaviour carries to Ethereum wallets the
 model has not seen, rather than confirmation, and 40 ordinary wallets in a holdout is a small sample.
