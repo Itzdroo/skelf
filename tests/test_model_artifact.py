@@ -91,6 +91,34 @@ def test_model_card_weights_match_the_shipped_artifact() -> None:
     assert float(intercept.group(1)) == round(artifact["intercept"], 3)
 
 
+def test_model_card_quotes_the_artifact_training_sentence() -> None:
+    """The counts the card reports are the artifact's own words, not a retelling.
+
+    They read 196 against 99 for weeks while the artifact said 147 against 135,
+    and the card's own held-out section said 147 two paragraphs further down.
+    """
+
+    artifact = json.loads(ARTIFACT.read_text())
+    card = CARD.read_text()
+    assert artifact["trained_on"] in card, "the card does not quote the artifact's trained_on sentence"
+
+
+def test_model_card_sample_and_holdout_match_the_artifact_metrics() -> None:
+    artifact = json.loads(ARTIFACT.read_text())
+    metrics = artifact["metrics"]
+    card = CARD.read_text()
+
+    stated = re.search(r"(\d+) wallets, (\d+) of them held out", card)
+    assert stated, "the card no longer states its sample and held-out sizes"
+    assert int(stated.group(1)) == metrics["labelled_wallets"]
+    assert int(stated.group(2)) == metrics["holdout_wallets"]
+
+    # The labelled count is the two classes added together, and the positives
+    # count is the scam class, so a drift in either shows up here as well.
+    assert metrics["positives"] < metrics["labelled_wallets"]
+    assert f"- {metrics['positives']} scam/phishing wallets" in card
+
+
 def test_model_card_names_every_rejected_feature() -> None:
     artifact = json.loads(ARTIFACT.read_text())
     card = CARD.read_text()
