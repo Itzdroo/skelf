@@ -57,7 +57,7 @@ def test_a_peel_chain_outside_the_window_says_the_window_declined_it() -> None:
     assert peel.findings == 0
     assert peel.candidates > 0, "the pattern is there; the record must show it was seen"
     assert peel.declined_by == "block window"
-    assert "inside 2 block(s)" in peel.note
+    assert "inside 2 blocks" in peel.note
     assert "smallest gap" in peel.note
 
 

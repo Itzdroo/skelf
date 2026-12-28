@@ -213,7 +213,7 @@ def test_a_tie_reports_the_wallets_in_it_not_the_rows_beyond_the_first() -> None
     assert len(scores) == len(set(scores)) + 2, "three siblings must share one score"
     # Three wallets are tied, in one group: not two, which is what counting the
     # rows beyond the first of the group would give.
-    assert "3 wallet(s), in one group, share an identical score" in assessment.note
+    assert "3 wallets, in one group, share an identical score" in assessment.note
 
 
 def test_no_tie_means_no_tie_sentence() -> None:

@@ -38,8 +38,9 @@ def test_a_block_with_a_timestamp_leads_with_the_date() -> None:
 
 
 @pytest.mark.xfail(
-    reason="The sweep is the target for a wording pass, not a property of this module: 45 generated "
-    "strings on main still write '(s)'. It turns green when the wording is actually adopted.",
+    reason="The sweep is the target for a wording pass, not a property of this module: the report's "
+    "sentences are written with it now, and nine generated strings in the complaint package and the "
+    "trail notes still write '(s)'. It turns green when those go through the same pass.",
     strict=False,
 )
 def test_no_generated_string_says_wallet_s() -> None:

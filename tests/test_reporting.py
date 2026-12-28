@@ -72,7 +72,7 @@ def test_high_severity_findings_are_named_with_their_count() -> None:
         graph, events, [finding], profile="incident_response", root_target=VICTIM
     )
     actions = " ".join(report.recommended_actions)
-    assert "1 high-severity path(s)" in actions
+    assert "1 high-severity path" in actions
     assert "No rule finding fired" not in actions
 
 
@@ -162,7 +162,7 @@ def test_a_complete_trace_still_names_the_freeze_request() -> None:
         graph, events, [], profile="incident_response", root_target=VICTIM, coverage=coverage
     )
     actions = " ".join(report.recommended_actions)
-    assert "Escalate the 1 exchange candidate wallet(s)" in actions
+    assert "Escalate the 1 exchange candidate wallet that receives or sends" in actions
     assert "partial" not in actions
 
 
@@ -175,7 +175,7 @@ def test_a_partial_trace_says_so_before_the_freeze_request() -> None:
         graph, events, [], profile="incident_response", root_target=VICTIM, coverage=coverage
     )
     actions = " ".join(report.recommended_actions)
-    assert "7 of 10 wallet(s) were seen but never fetched" in actions
+    assert "7 of 10 wallets were seen but never fetched" in actions
     assert "the trace is partial" in actions
     # The unqualified instruction to escalate and draft must not appear.
     assert "Escalate the 1 exchange candidate wallet(s)" not in actions
@@ -199,4 +199,4 @@ def test_cut_transfer_lists_are_named_in_the_action() -> None:
         graph, events, [], profile="incident_response", root_target=VICTIM, coverage=coverage
     )
     actions = " ".join(report.recommended_actions)
-    assert "1 wallet(s) had their transfer list cut short" in actions
+    assert "1 wallet had its transfer list cut short" in actions
