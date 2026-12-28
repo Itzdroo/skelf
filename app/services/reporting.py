@@ -741,7 +741,10 @@ class UseCaseReportBuilder:
                 justification_detail = f"{movement} in {hop_str}{ex_str}. {why}"
 
             else:
-                justification_detail = f"{movement} in {hop_str}{ex_str}"
+                # The flag ends the sentence here, so it carries the full stop.
+                # Without it the row ran on into whatever the report appended
+                # next, and read as two half-sentences rather than one fact.
+                justification_detail = f"{movement} in {hop_str}{ex_str}."
 
             is_partial = w_lower in partial_wallets
             scored_candidates.append({
