@@ -2061,6 +2061,18 @@ function buildReportHtml(payload) {
   // chain the model does not rank, the table is replaced by the note that says
   // why, and the footer stops describing scores that are not there.
   const rankingAvailable = !!(ml && ml.ranking && ml.ranking.length);
+  // Two decimals put four different wallets on this case at "1.00", which reads
+  // as four equal scores on a model whose whole point is an order. Four decimals
+  // separate them; where even four do not, the row says so instead of leaving the
+  // reader to wonder whether the printed number is the rank.
+  const scoreText = (value) => Number(value).toFixed(4);
+  const scoreCounts = new Map();
+  if (rankingAvailable) {
+    ml.ranking.forEach((row) => {
+      const key = scoreText(row.score);
+      scoreCounts.set(key, (scoreCounts.get(key) || 0) + 1);
+    });
+  }
   const rankingRows = rankingAvailable
     ? ml.ranking
         .map((row) => {
@@ -2072,10 +2084,17 @@ function buildReportHtml(payload) {
             )
             .join(" &middot; ");
           const transfers = Number.isFinite(row.transfers_used) ? String(row.transfers_used) : "&ndash;";
+          const key = scoreText(row.score);
+          const peers = scoreCounts.get(key) > 1
+            ? ml.ranking.filter((other) => other.rank !== row.rank && scoreText(other.score) === key)
+            : [];
+          const tieNote = peers.length
+            ? `<span class="tie">same 4dp as ${peers.map((other) => `#${other.rank}`).join(", ")}</span>`
+            : "";
           return `<tr>
-            <td class="num">${String(row.rank).padStart(2, "0")}</td>
+            <td class="num">${escapeHtml(String(row.rank))}</td>
             <td class="addr">${escapeHtml(row.address)}</td>
-            <td class="num">${row.score.toFixed(2)}</td>
+            <td class="num">${escapeHtml(key)}${tieNote}</td>
             <td>${escapeHtml(row.band)}</td>
             <td class="num">${transfers}</td>
             <td class="why">${why}</td>
@@ -2093,11 +2112,16 @@ function buildReportHtml(payload) {
       twenty transfers, so those scores are less stable than one built on a fuller history.</p>`
     : "";
 
+  const tieFoot = rankingAvailable && [...scoreCounts.values()].some((count) => count > 1)
+    ? `<p class="muted">Rows that print the same score at four decimals are separated by the model's own
+        order, which is the rank shown.</p>`
+    : "";
+
   const rankingSection = rankingAvailable
-    ? `<table class="rank">
-      <thead><tr><th>#</th><th>Wallet</th><th>Score</th><th>Band</th><th>Transfers</th><th>Why it ranked</th></tr></thead>
+    ? `<table class="rank ranking">
+      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band</th><th>Transfers</th><th>Why it ranked</th></tr></thead>
       <tbody>${rankingRows}</tbody>
-    </table>${thinNote}`
+    </table>${tieFoot}${thinNote}`
     : `<p class="muted">${escapeHtml((ml && ml.note) || "No ranking is produced for this case.")}</p>`;
 
   const rankingCaveat = rankingAvailable
@@ -2210,6 +2234,10 @@ function buildReportHtml(payload) {
       .num, .addr { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
       .addr { word-break: break-all; }
       .why { color: #6f6a5f; }
+      /* A four-decimal score and the line that says two rows print the same one
+         need room of their own; at the natural column width the note wraps. */
+      .ranking th:nth-child(3), .ranking td:nth-child(3) { width: 96px; }
+      .tie { display: block; font-size: 8px; color: #6f6a5f; margin-top: 2px; }
       .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: #e6e0d5; }
       .metric { background: #faf8f4; padding: 6px 10px; }
       .metric span { display: block; font-family: ui-monospace, "SF Mono", Menlo, monospace;
@@ -2217,6 +2245,9 @@ function buildReportHtml(payload) {
       ul { margin: 0; padding-left: 16px; }
       li { margin-bottom: 2px; }
       .muted { color: #6f6a5f; }
+      /* The caveats are one block: a page that starts in the middle of them
+         reads as a document that ran out of room rather than one that closed. */
+      .caveats { break-inside: avoid; page-break-inside: avoid; }
       .caveat { margin-top: 18px; padding-top: 10px; border-top: 1px solid #d6cfc1;
         font-size: 9.5px; color: #6f6a5f; }
       /* A section heading left at the foot of a page, or a table row split
@@ -2278,11 +2309,14 @@ function buildReportHtml(payload) {
     <h2>Warnings</h2>
     ${list(metadata.warnings, "No warnings.")}
 
-    <h2>What this trace does not prove</h2>
-    ${list(provenanceLines(payload), "No caveats recorded for this case.")}
+    <div class="caveats">
+      <h2>What this trace does not prove</h2>
+      ${list(provenanceLines(payload), "No caveats recorded for this case.")}
 
-    <div class="caveat">
-      ${rankingCaveat}
+      <div class="caveat">
+        ${rankingCaveat}
+        ${ml && ml.note ? `<p>${escapeHtml(ml.note)}</p>` : ""}
+      </div>
     </div>
   </body>
 </html>`;
