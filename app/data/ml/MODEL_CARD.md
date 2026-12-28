@@ -4,11 +4,14 @@ Model `cupel-ml-risk` version **0.2.0**, feature schema `cupel.ml.v2`,
 trained 2026-12-15. The artifact that ships is `risk_model.json`; every version is kept
 under `models/` with its metrics in `models/manifest.json`.
 
-The artifact ships with `provisional: true`, and the word means something specific: there is no
-false-positive measurement, and the precision figure sits on a sample missing its hardest cases, the
-busiest ordinary wallets. The flag travels inside the artifact so a rebuild cannot quietly drop the
-word; `tests/test_model_artifact.py` holds the artifact, the kept copy of the version and this card
-together.
+The artifact ships with `provisional: true`. There is one false-positive measurement, taken on
+16 December 2026 and reported under **False positives on the active end** below: 127 ordinary wallets
+the training set could not hold, averaging 0.12 with 2.4% in the high band. It predates the frozen set
+and the read-path change, and it has not been re-taken, so it describes that build rather than the
+shipped one. What keeps the word provisional is that gap plus a precision figure measured on a sample
+missing its hardest cases, the busiest ordinary wallets. The flag travels inside the artifact so a
+rebuild cannot quietly drop the word, and `tests/test_model_artifact.py` reads this card's weight
+table and intercept against the artifact so the two cannot drift apart again.
 
 ## What it does
 
