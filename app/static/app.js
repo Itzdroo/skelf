@@ -487,7 +487,11 @@ function renderMlRisk(ml) {
     heading.className = "rank-heading";
     const total = ml.recipients_total || recipients.length;
     const shown = total > recipients.length ? ` (${recipients.length} largest of ${total})` : "";
-    heading.textContent = `${total} wallet(s) received and did nothing else, so they carry no score${shown}`;
+    heading.textContent = `${countText(total, "wallet")} received and did nothing else, so ${agreeText(
+      total,
+      "it carries",
+      "they carry",
+    )} no score${shown}`;
     list.append(heading, ...recipients.map(renderRecipientRow));
   }
   // "Ranking signal, not a probability" is a label for a list of scores. On a
@@ -677,7 +681,8 @@ function provenanceLines(payload) {
       const wallets = [...truncatedByWallet.values()];
       const named = wallets.slice(0, 3).map((row) => shortAddress(row.address)).join(", ");
       lines.push(
-        `${wallets.length} wallet(s) had their transfer list cut at the row or page budget, so their totals are partial: ` +
+        `${countText(wallets.length, "wallet")} ${agreeText(wallets.length, "had its", "had their")} transfer list cut at the ` +
+          `row or page budget, so ${agreeText(wallets.length, "its totals are", "their totals are")} partial: ` +
           `${named}${wallets.length > 3 ? `, and ${wallets.length - 3} more.` : "."}`,
       );
     }
@@ -690,14 +695,16 @@ function provenanceLines(payload) {
     const unexplained = conservation.unexplained_wallets || [];
     if (needing > 0 && !lookups) {
       lines.push(
-        `${needing} wallet(s) move out more ${token} than the transfers we saw bring in. Their balance before the window ` +
-          "is not read on this chain, so their conservation is unknown rather than broken.",
+        `${countText(needing, "wallet")} ${agreeText(needing, "moves", "move")} out more ${token} than the transfers we ` +
+          "saw bring in. The balance before the window is not read on this chain, so conservation is unknown rather " +
+          "than broken.",
       );
     }
     if (unexplained.length) {
       const named = unexplained.slice(0, 3).map((address) => shortAddress(address)).join(", ");
       lines.push(
-        `${unexplained.length} wallet(s) still move out more than their opening balance plus inflow explains: ` +
+        `${countText(unexplained.length, "wallet")} still ${agreeText(unexplained.length, "moves", "move")} out more than ` +
+          `${agreeText(unexplained.length, "its", "their")} opening balance plus inflow explains: ` +
           `${named}${unexplained.length > 3 ? `, and ${unexplained.length - 3} more.` : "."}`,
       );
     }
@@ -721,7 +728,7 @@ function provenanceLines(payload) {
     if (hops && rootOutflow > 0) {
       lines.push(
         `Following ${followed}, ${formatAmount(attributed)} of the ${formatAmount(rootOutflow)} that left the traced wallet is ` +
-          `placed on a specific transfer, ${trail.attributed_depth} hop(s) out. The rest stops at an earlier hop or is still sitting in a wallet.`,
+          `placed on a specific transfer, ${countText(trail.attributed_depth, "hop")} out. The rest stops at an earlier hop or is still sitting in a wallet.`,
       );
     } else if (!hops && !rootOutflow) {
       lines.push(
@@ -747,7 +754,7 @@ function provenanceLines(payload) {
         .map((row) => {
           const nft =
             row.asset_standard === "ERC721" ? " (ERC-721, each counted as one rather than as an amount)" : "";
-          return `${row.transfer_count} ${row.token_symbol} transfer(s)${nft}`;
+          return `${countText(row.transfer_count, `${row.token_symbol} transfer`)}${nft}`;
         })
         .join(", ");
       lines.push(
@@ -758,7 +765,7 @@ function provenanceLines(payload) {
     const dust = (trail.dust_links || []).length;
     if (dust) {
       lines.push(
-        `${dust} dust transfer(s) landed within seconds of a large payout from the same wallet. They carry no value worth ` +
+        `${countText(dust, "dust transfer")} landed within seconds of a large payout from the same wallet. They carry no value worth ` +
           "tracing, but they tie the tagged address to that payout.",
       );
     }
@@ -2108,8 +2115,9 @@ function buildReportHtml(payload) {
   // score would move on one more transfer.
   const thinRows = rankingAvailable ? ml.ranking.filter((row) => row.evidence_note) : [];
   const thinNote = thinRows.length
-    ? `<p class="muted">${thinRows.length} of the ${ml.ranking.length} ranked wallet(s) rest on fewer than
-      twenty transfers, so those scores are less stable than one built on a fuller history.</p>`
+    ? `<p class="muted">${thinRows.length} of the ${countText(ml.ranking.length, "ranked wallet")}
+      ${agreeText(thinRows.length, "rests", "rest")} on fewer than twenty transfers, so those scores are less stable
+      than one built on a fuller history.</p>`
     : "";
 
   const tieFoot = rankingAvailable && [...scoreCounts.values()].some((count) => count > 1)
@@ -2347,6 +2355,18 @@ function formatAddress(address) {
     return address || "";
   }
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+// "5 wallets", "1 wallet": a count and its noun, and the word beside it that
+// changes with the count. The same rule the server writes its sentences with,
+// because a count written with a bracketed s reads as machine output.
+function countText(value, noun, plural) {
+  const number = Number(value) || 0;
+  return `${number.toLocaleString()} ${number === 1 ? noun : plural || `${noun}s`}`;
+}
+
+function agreeText(value, singular, pluralForm) {
+  return (Number(value) || 0) === 1 ? singular : pluralForm;
 }
 
 function titleCase(value) {
