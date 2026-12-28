@@ -11,7 +11,8 @@ and the read-path change, and it has not been re-taken, so it describes that bui
 shipped one. What keeps the word provisional is that gap plus a precision figure measured on a sample
 missing its hardest cases, the busiest ordinary wallets. The flag travels inside the artifact so a
 rebuild cannot quietly drop the word, and `tests/test_model_artifact.py` reads this card's weight
-table and intercept against the artifact so the two cannot drift apart again.
+table, intercept, training counts and sample sizes against the artifact, so the two cannot drift apart
+again.
 
 ## What it does
 
