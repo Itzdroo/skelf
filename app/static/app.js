@@ -42,6 +42,16 @@ const updatesStatus = document.querySelector("#updates-status");
 
 const chainMeta = new Map();
 
+/**
+ * The exchange wallets the server knows, by lowercased address.
+ *
+ * A trace can say a wallet behaves like an exchange; only the registry can say
+ * which exchange published that address, and a freeze request has to name the
+ * compliance team it goes to. So the letter is addressed from this list, not
+ * from the role tag alone.
+ */
+const exchangeRegistry = { loaded: false, asOf: null, byAddress: new Map() };
+
 async function loadChains() {
   try {
     const response = await fetch("/api/chains", { headers: { Accept: "application/json" } });
@@ -70,6 +80,32 @@ async function loadChains() {
     }
   } catch (error) {
     // Keep the default Ethereum option when the chain list cannot be loaded.
+  }
+}
+
+async function loadExchanges() {
+  try {
+    const response = await fetch("/api/exchanges", { headers: { Accept: "application/json" } });
+    if (!response.ok) {
+      return;
+    }
+    const data = await response.json();
+    exchangeRegistry.asOf = data.as_of || null;
+    for (const entry of data.exchanges || []) {
+      if (!entry || !entry.address) {
+        continue;
+      }
+      exchangeRegistry.byAddress.set(String(entry.address).toLowerCase(), entry);
+    }
+    exchangeRegistry.loaded = true;
+    // A trace may already be on screen when the list lands: the report panel
+    // says how many exchanges it reached, which needs the list.
+    if (state.payload) {
+      renderReport(state.payload);
+    }
+  } catch (error) {
+    // Without the list the letter cannot name an exchange, and the panel stays
+    // quiet rather than claiming the trace touched none.
   }
 }
 
@@ -132,6 +168,7 @@ function formatSeconds(value) {
 }
 
 loadChains();
+loadExchanges();
 
 const cancelButton = document.querySelector("#cancel-button");
 
@@ -225,6 +262,10 @@ if (updatesForm) {
 
 exportReportButton.addEventListener("click", () => {
   if (!state.payload?.report) {
+    return;
+  }
+  if (exportFormat.value === "freeze") {
+    exportFreezeRequest(state.payload);
     return;
   }
   if (exportFormat.value === "pdf") {
@@ -867,6 +908,24 @@ function renderReport(payload) {
   }
 
   reportPanel.append(highlights, actions);
+
+  // Where a freeze request is addressed from, or why there is none. A letter
+  // needs a named exchange; a wallet that only looks like one is a gap to say
+  // out loud, not a compliance team to write to.
+  if (exchangeRegistry.loaded) {
+    const { exchanges, unnamed } = exchangeTouchpoints(payload);
+    const freeze = document.createElement("p");
+    freeze.className = "freeze-line";
+    if (exchanges.length) {
+      freeze.textContent = `${countText(exchanges.length, "exchange")} received funds in this trace. Export the freeze request letter from the Export menu above.`;
+    } else {
+      freeze.textContent = "No exchange or custodian wallet was identified in this trace, so there is no freeze request to send.";
+    }
+    if (unnamed.length) {
+      freeze.textContent += ` ${countText(unnamed.length, "wallet")} ${agreeText(unnamed.length, "looks", "look")} like an exchange or custodian but ${agreeText(unnamed.length, "is", "are")} not in our list, so no letter is addressed to ${agreeText(unnamed.length, "it", "them")}.`;
+    }
+    reportPanel.append(freeze);
+  }
 
   // The caveats sit at the end of the card, after the findings and the actions,
   // so they never push a real finding down the page. They are a plain list
@@ -2340,6 +2399,267 @@ function exportPdf(payload) {
   printWindow.document.close();
   printWindow.focus();
   setTimeout(() => printWindow.print(), 400);
+}
+
+/**
+ * The exchanges this trace sent funds to, with the transfer that reached each.
+ *
+ * A wallet counts as an exchange when the registry names it, not when the role
+ * tag says it behaves like one: a letter addressed to "an exchange" cannot be
+ * sent to anyone. A tagged wallet the registry does not know is returned
+ * separately, so the gap is reported rather than silently dropped.
+ */
+function exchangeTouchpoints(payload) {
+  const nodes = payload.nodes || [];
+  const links = payload.links || [];
+  const exchanges = new Map();
+  const unnamed = [];
+
+  nodes.forEach((node, index) => {
+    if (!node || node.kind !== "wallet") {
+      return;
+    }
+    const known = exchangeRegistry.byAddress.get(String(node.id).toLowerCase());
+    const looksLikeExchange =
+      node.role === "exchange_candidate" || (node.tags || []).includes("exchange_candidate");
+    if (!known) {
+      if (looksLikeExchange) {
+        unnamed.push(node.id);
+      }
+      return;
+    }
+    exchanges.set(index, { name: known.name, address: node.id, label: known.label || "", transfers: [] });
+  });
+
+  const row = (link, wallet) => ({
+    wallet,
+    amount: Number(link.value) || 0,
+    token: link.token || "",
+    timestamp: link.timestamp ?? null,
+    block: link.block_number ?? null,
+    tx: link.tx_hash || "",
+  });
+
+  for (const [index, exchange] of exchanges) {
+    const seen = new Set();
+    for (const link of links) {
+      if (link.target !== index) {
+        continue;
+      }
+      const source = nodes[link.source];
+      if (!source) {
+        continue;
+      }
+      const senders = [];
+      if (source.kind === "wallet") {
+        senders.push(source.id);
+      } else if (source.kind === "transaction") {
+        // A transfer is drawn wallet -> transaction -> wallet, so the wallet
+        // that sent it sits behind the transaction node.
+        for (const inbound of links) {
+          if (inbound.target !== link.source) {
+            continue;
+          }
+          const sender = nodes[inbound.source];
+          if (sender && sender.kind === "wallet") {
+            senders.push(sender.id);
+          }
+        }
+      }
+      for (const sender of senders) {
+        if (String(sender).toLowerCase() === String(exchange.address).toLowerCase()) {
+          continue;
+        }
+        const item = row(link, sender);
+        const key = `${item.wallet}|${item.tx}|${item.token}|${item.amount}`;
+        if (seen.has(key)) {
+          continue;
+        }
+        seen.add(key);
+        exchange.transfers.push(item);
+      }
+    }
+    exchange.transfers.sort((a, b) => b.amount - a.amount);
+  }
+
+  return {
+    exchanges: [...exchanges.values()].filter((exchange) => exchange.transfers.length),
+    unnamed,
+  };
+}
+
+function exportFreezeRequest(payload) {
+  const { exchanges } = exchangeTouchpoints(payload);
+  if (!exchanges.length) {
+    setStatus("No exchange in this trace");
+    return;
+  }
+  const printWindow = window.open("", "_blank", "width=900,height=1200");
+  if (!printWindow) {
+    setStatus("Popup blocked", true);
+    return;
+  }
+  printWindow.document.write(buildFreezeRequestHtml(payload, exchanges));
+  printWindow.document.close();
+  printWindow.focus();
+  setTimeout(() => printWindow.print(), 400);
+}
+
+/**
+ * One freeze request per exchange that received funds, as its own document.
+ *
+ * Everything in a letter is either read from the trace or a visible blank. It
+ * asks for a freeze and for records to be kept; it does not claim a court order
+ * or any other authority the investigator may not have, because a letter that
+ * overstates its standing is the one a compliance team discards.
+ */
+function buildFreezeRequestHtml(payload, exchanges) {
+  const metadata = payload.metadata || {};
+  const chainKey = String(metadata.chain || "");
+  const chainName = chainMeta.get(chainKey)?.display_name || titleCase(chainKey);
+  const generated = new Date().toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const stamp = (value) => {
+    const seconds = Number(value);
+    if (value === null || value === undefined || !Number.isFinite(seconds) || seconds <= 0) {
+      return "not recorded";
+    }
+    return `${new Date(seconds * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+  };
+  const hopDepth = metadata.max_depth ?? "";
+  const traced = `${chainName} blocks ${metadata.from_block} to ${metadata.to_block}`;
+
+  const letters = exchanges
+    .map((exchange) => {
+      const wallets = [...new Set(exchange.transfers.map((item) => item.wallet))];
+      const rows = exchange.transfers
+        .map(
+          (item) => `<tr>
+            <td class="addr">${escapeHtml(item.wallet)}<span class="tx">tx ${escapeHtml(item.tx || "not recorded")}</span></td>
+            <td class="num">${escapeHtml(formatAmount(item.amount))}</td>
+            <td>${escapeHtml(item.token || "token not identified")}</td>
+            <td class="num">${item.block === null || item.block === undefined ? "not recorded" : escapeHtml(String(item.block))}</td>
+            <td class="num">${escapeHtml(stamp(item.timestamp))}</td>
+          </tr>`,
+        )
+        .join("");
+
+      return `<section class="letter">
+        <p class="draft">Draft - review and sign before sending</p>
+        <div class="masthead">
+          <span>Skelf - crypto flow analysis</span>
+          <span>${escapeHtml(generated)}</span>
+        </div>
+        <h1>Request to freeze traced funds and preserve records</h1>
+        <div class="to">
+          <p><b>To:</b> ${escapeHtml(exchange.name)} - Compliance / Law Enforcement Response Team</p>
+          <p><b>Subject:</b> Funds traced from ${escapeHtml(String(metadata.target || ""))} on ${escapeHtml(chainName)} - case reference [FIR / case number]</p>
+        </div>
+
+        <p>We are investigating the movement of funds taken from the wallet
+        <span class="addr">${escapeHtml(String(metadata.target || ""))}</span> on ${escapeHtml(chainName)}.
+        The trace covers ${escapeHtml(traced)} and the wallets up to ${escapeHtml(String(hopDepth))} hops from it, and was
+        generated on ${escapeHtml(generated)}.</p>
+
+        <p>${escapeHtml(countText(exchange.transfers.length, "transfer"))} in that trace reached
+        ${escapeHtml(countText(wallets.length, "wallet"))} that block explorers list as belonging to
+        ${escapeHtml(exchange.name)}:</p>
+
+        <table>
+          <thead><tr><th>Wallet and transaction</th><th>Amount</th><th>Token</th><th>Block</th><th>Time</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+
+        <p>We ask that ${escapeHtml(exchange.name)} freeze the funds held in the account or accounts that received
+        these transfers, and preserve the account, identity, login, device and withdrawal records for those accounts
+        pending investigation. Please confirm receipt and quote the case reference above in any reply.</p>
+
+        <div class="fill">
+          <h2>Completed by the requesting investigator</h2>
+          <dl>
+            <div><dt>Complainant name</dt><dd></dd></div>
+            <div><dt>Complainant contact</dt><dd></dd></div>
+            <div><dt>FIR / case number</dt><dd></dd></div>
+            <div><dt>Reporting officer and designation</dt><dd></dd></div>
+            <div><dt>Police station or unit</dt><dd></dd></div>
+            <div><dt>Investigating officer contact</dt><dd></dd></div>
+            <div><dt>Date</dt><dd></dd></div>
+            <div><dt>Signature</dt><dd></dd></div>
+          </dl>
+        </div>
+
+        <p class="fine">This letter is a draft generated from a blockchain trace. It is not a legal order, and it does not
+        claim that a court order, police direction or any other legal authority exists. Every address, amount, block
+        and time above comes from the trace and should be checked against your own records before this is sent.
+        Exchange wallets are matched against address tags published by block explorers${exchangeRegistry.asOf ? `, read on ${escapeHtml(exchangeRegistry.asOf)}` : ""}; a match means the
+        wallet is labelled as belonging to the exchange, not that the exchange controls the receiving account, and an
+        address we do not hold is a gap in our list rather than proof that no exchange was involved.</p>
+      </section>`;
+    })
+    .join("");
+
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Freeze request - ${escapeHtml(String(metadata.target || ""))} - Skelf</title>
+    <style>
+      @page { size: A4; margin: 20mm 18mm; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; padding: 20px 24px 24px;
+        background: #faf8f4; color: #17150f;
+        font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
+        font-size: 11px; line-height: 1.5;
+      }
+      .letter { break-after: page; page-break-after: always; }
+      .letter:last-child { break-after: auto; page-break-after: auto; }
+      .draft {
+        margin: 0 0 12px; padding: 6px 10px;
+        border: 1px solid #b8471f; color: #b8471f;
+        font-family: ui-monospace, "SF Mono", Menlo, monospace;
+        font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase;
+      }
+      .masthead { display: flex; justify-content: space-between; align-items: baseline;
+        border-bottom: 1px solid #17150f; padding-bottom: 8px; }
+      .masthead span { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9px;
+        letter-spacing: 0.22em; text-transform: uppercase; color: #6f6a5f; }
+      h1 { font-family: "Iowan Old Style", Palatino, Georgia, serif; font-weight: 400;
+        font-size: 24px; letter-spacing: -0.02em; margin: 16px 0 12px; }
+      h2 { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9px;
+        letter-spacing: 0.2em; text-transform: uppercase; color: #6f6a5f;
+        margin: 16px 0 8px; font-weight: 500; }
+      p { margin: 0 0 10px; max-width: 68ch; }
+      .to p { margin: 0 0 4px; }
+      .addr, .num { font-family: ui-monospace, "SF Mono", Menlo, monospace; word-break: break-all; }
+      table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9.5px; }
+      th { text-align: left; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 8px;
+        letter-spacing: 0.14em; text-transform: uppercase; color: #6f6a5f; font-weight: 500;
+        padding: 0 6px 5px 0; border-bottom: 1px solid #d6cfc1; }
+      td { padding: 5px 6px 5px 0; border-bottom: 1px solid #e6e0d5; vertical-align: top; }
+      tr { break-inside: avoid; page-break-inside: avoid; }
+      .tx { display: block; font-size: 8px; color: #6f6a5f; margin-top: 2px; }
+      .fill { break-inside: avoid; page-break-inside: avoid; }
+      dl { margin: 0; }
+      dl div { display: grid; grid-template-columns: 190px 1fr; gap: 10px; padding: 5px 0;
+        border-bottom: 1px solid #e6e0d5; }
+      dt { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9px; color: #6f6a5f; }
+      dd { margin: 0; min-height: 13px; border-bottom: 1px dotted #9a9388; }
+      .fine { margin-top: 14px; padding-top: 10px; border-top: 1px solid #d6cfc1;
+        font-size: 9px; color: #6f6a5f; }
+      @media print { body { background: #fff; padding: 0; } }
+    </style>
+  </head>
+  <body>
+    ${letters}
+  </body>
+</html>`;
 }
 
 function formatAmount(value) {
