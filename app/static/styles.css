@@ -623,12 +623,40 @@ html[data-theme="editorial"] .owner-panel {
 
 /* An investigator deciding whether a trace is worth running should be able to
    read a finished case file first, without asking anyone for one. */
-.sample-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
+/* The sample case file is what an investigator actually wants to see, so it is
+   a block of its own above the form rather than a line of small print. */
+.sample-block {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--card-flat);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+.sample-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: var(--label-spacing);
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.sample-body {
   margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* The page's own words: what the tool produces, in three lines. */
+.page-lede {
+  max-width: 76ch;
+  margin: 20px auto 4px;
+  padding: 0 24px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .sample-link {

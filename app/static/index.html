@@ -38,6 +38,12 @@
       </div>
     </header>
 
+    <p class="page-lede">
+      Trace stolen funds on Ethereum and TRON. What comes out is a ranked list of wallets with the reason each one
+      ranked, and a report that says what the trace does not prove. The graph is how you move around a case, not the
+      deliverable.
+    </p>
+
     <section id="owner-panel" class="owner-panel" aria-label="Owner usage numbers" hidden>
       <form id="owner-form" class="owner-form">
         <label>
@@ -55,12 +61,16 @@
       <section class="query-panel" aria-label="Analysis query">
         <form id="analyze-form" class="query-form">
           <input id="analysis-profile" type="hidden" name="analysis_profile" value="incident_response" />
-          <p class="sample-row">
+          <section class="sample-block" aria-label="Sample case file">
+            <span class="sample-label">Sample case file</span>
+            <p class="sample-body">
+              A documented Ethereum case, printed by this app: the wallets ranked for triage and the reason behind each
+              rank, the rule findings, and the section that states what the trace does not prove.
+            </p>
             <a class="sample-link" href="/static/skelf-sample-case-file.pdf" target="_blank" rel="noopener">
-              See a sample case file (PDF)
+              Open the sample case file (PDF)
             </a>
-            <span class="sample-note">A full report for a documented case, printed by this app.</span>
-          </p>
+          </section>
           <section class="feature-selector" aria-label="Analysis workflow">
             <button type="button" class="feature-card" data-profile="defi_audit">
               <i data-lucide="route"></i>
