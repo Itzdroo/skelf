@@ -10,6 +10,7 @@ from app.models.schemas import (
     HeuristicThresholds,
     RuleOutcome,
 )
+from app.services.plain_text import agree, count
 
 
 def restore_display_addresses(
@@ -144,9 +145,9 @@ class ForensicsHeuristicsEngine:
                 declined_by=None if window_pass else ("block window" if ratio_pass else "no qualifying transfer"),
                 counts={"forward_at_or_above_ratio": ratio_pass, "inside_window": window_pass},
                 note=(
-                    f"{ratio_pass} forward transfer(s) moved at least {thresholds.peel_ratio:.0%} of what arrived "
-                    f"to a fresh address; {window_pass} of them inside {window} block(s)"
-                    + (f", smallest gap {min(gaps)} block(s)" if gaps else "")
+                    f"{count(ratio_pass, 'forward transfer')} moved at least {thresholds.peel_ratio:.0%} of what arrived "
+                    f"to a fresh address; {window_pass} of them inside {count(window, 'block')}"
+                    + (f", smallest gap {count(min(gaps), 'block')}" if gaps else "")
                     + "."
                 )
                 if ratio_pass
@@ -181,8 +182,8 @@ class ForensicsHeuristicsEngine:
                 declined_by=None if best >= thresholds.splitter_min_recipients else "recipient count inside the window",
                 counts={"senders_with_any_fanout": senders_with_fanout, "max_recipients_in_window": best},
                 note=(
-                    f"{senders_with_fanout} sender(s) paid more than one address inside {window} block(s); the "
-                    f"widest reached {best} recipient(s), against a threshold of {thresholds.splitter_min_recipients}."
+                    f"{count(senders_with_fanout, 'sender')} paid more than one address inside {count(window, 'block')}; the "
+                    f"widest reached {count(best, 'recipient')}, against a threshold of {thresholds.splitter_min_recipients}."
                 ),
             )
         )
@@ -234,8 +235,8 @@ class ForensicsHeuristicsEngine:
                     "also_value_ratio": ratio_pass,
                 },
                 note=(
-                    f"{pairs} wallet/token pair(s) both received and sent; {spent_first} spent only before they were "
-                    f"paid, which is not a drain; {gap_pass} sent inside {window} block(s) of receiving and "
+                    f"{count(pairs, 'wallet/token pair')} both received and sent; {spent_first} spent only before they were "
+                    f"paid, which is not a drain; {gap_pass} sent inside {count(window, 'block')} of receiving and "
                     f"{ratio_pass} of those moved at least {thresholds.drain_ratio:.0%} of what arrived."
                 ),
             )
@@ -267,7 +268,7 @@ class ForensicsHeuristicsEngine:
                 candidates=flash,
                 declined_by=None if flash else "no same-block in and out at the required ratio",
                 counts={"same_block_in_out_candidates": flash},
-                note=f"{flash} wallet(s) moved value in and out inside a single block at the required ratio.",
+                note=f"{count(flash, 'wallet')} moved value in and out inside a single block at the required ratio.",
             )
         )
 
@@ -291,7 +292,7 @@ class ForensicsHeuristicsEngine:
                     f"and this case moved {len(tokens)}."
                 )
                 if not roles and len(tokens) < 2
-                else f"{roles} wallet(s) carry a protocol role, which the rug-pull rule needs before it can look.",
+                else f"{count(roles, 'wallet')} {agree(roles, 'carries', 'carry')} a protocol role, which the rug-pull rule needs before it can look.",
             )
         )
 
@@ -319,7 +320,7 @@ class ForensicsHeuristicsEngine:
                 declined_by=None if bridge else "counterparty count",
                 counts={"busiest_wallet_events": busiest, "wallets_meeting_both": bridge},
                 note=(
-                    f"{bridge} wallet(s) cleared {thresholds.bridge_min_events} events and "
+                    f"{count(bridge, 'wallet')} cleared {thresholds.bridge_min_events} events and "
                     f"{thresholds.bridge_min_counterparties} counterparties; the busiest wallet saw {busiest} events."
                     + (
                         " The traced address is excluded: it is where the case starts, not a handoff inside it."
