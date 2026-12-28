@@ -2202,6 +2202,22 @@ function buildReportHtml(payload) {
   // that is not in the document. Same rows as the screen and the same statement
   // of what the list is: value order, no score, and not a risk ranking.
   const candidates = report.ranked_dispersal_candidates || [];
+  // One statement of the fact per row. The exchange flag is already in the
+  // justification the server writes, so the row does not say it again, and a
+  // row that carries a partial marker closes each sentence before the next.
+  const candidateBasis = (cand) => {
+    const close = (text) => {
+      const trimmed = String(text || "").trim();
+      if (!trimmed) return "";
+      return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+    };
+    const parts = [close(cand.justification)];
+    if (cand.partial) {
+      const note = cand.partial_note || "computed from partial transfer data";
+      parts.push(close(`Partial: ${note.charAt(0).toLowerCase()}${note.slice(1)}`));
+    }
+    return parts.filter(Boolean).join(" ");
+  };
   const candidateSection = candidates.length
     ? `<p class="muted">Where the value went, in value order: what each wallet received or routed, how many hops
         from the traced wallet, and whether it touches an exchange or a bridge. This is a structural list, not a
@@ -2213,9 +2229,7 @@ function buildReportHtml(payload) {
             (cand) => `<tr>
             <td class="addr">${escapeHtml(cand.address)}</td>
             <td class="num">${escapeHtml(String(cand.hops))}</td>
-            <td class="why">${escapeHtml(cand.justification)}${
-              cand.is_exchange ? " It touches an exchange." : ""
-            }${cand.partial ? " Partial: " + escapeHtml(cand.partial_note || "computed from partial transfer data.") : ""}</td>
+            <td class="why">${escapeHtml(candidateBasis(cand))}</td>
           </tr>`,
           )
           .join("")}</tbody>
