@@ -26,6 +26,14 @@ class Settings(BaseModel):
     cache_ttl_seconds: int = Field(default=900, ge=0)
     persistence_path: Path = Field(default=APP_DIR.parent / "data" / "analyzer_cache.sqlite3")
     public_demo: bool = Field(default=False)
+    # Wall-clock ceiling for one analysis. A trace that passes it is aborted at
+    # the next stage boundary: on a shared demo one oversized root held the
+    # single trace slot for over eight minutes while /api/health stayed green.
+    analysis_timeout_seconds: int = Field(default=120, ge=5, le=1800)
+    # Logs one analysis may be estimated to need before the walk starts. The
+    # estimate comes from one block of the window, so an oversized root is
+    # refused in a second rather than after the instance is already stuck.
+    analysis_log_budget: int = Field(default=5_000, ge=100, le=100_000)
     max_block_range: int = Field(default=5, ge=1, le=100_000)
     tron_api_url: str = Field(default="https://api.trongrid.io")
     tron_api_key: str | None = None
@@ -104,6 +112,8 @@ class Settings(BaseModel):
             persistence_path=Path(os.getenv("PERSISTENCE_PATH", str(APP_DIR.parent / "data" / "analyzer_cache.sqlite3"))),
             public_demo=os.getenv("PUBLIC_DEMO", "false").lower() in {"1", "true", "yes", "on"},
             max_block_range=int(os.getenv("MAX_BLOCK_RANGE", "5")),
+            analysis_timeout_seconds=int(os.getenv("ANALYSIS_TIMEOUT_SECONDS", "120")),
+            analysis_log_budget=int(os.getenv("ANALYSIS_LOG_BUDGET", "5000")),
             tron_api_url=os.getenv("TRON_API_URL", "https://api.trongrid.io"),
             tron_api_key=os.getenv("TRON_API_KEY") or None,
             tron_max_block_range=int(os.getenv("TRON_MAX_BLOCK_RANGE", "50000")),
