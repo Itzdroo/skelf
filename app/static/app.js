@@ -475,12 +475,26 @@ function mlNoteWithFallback(ml) {
   return `${note.slice(0, end + 1)} ${fallback}${note.slice(end + 1)}`;
 }
 
+/**
+ * The model's own flag, in the words a reader needs.
+ *
+ * The artifact carries provisional: true and the card explains what it means,
+ * but neither is where a reader meets a score. The flag is only worth carrying
+ * if the ranking says it, and the fact that matters is not the word: it is that
+ * the one false-positive measurement was taken before the frozen set and the
+ * read path changed and has never been re-taken.
+ */
+const PROVISIONAL_SENTENCE =
+  "The model is provisional. Its only false-positive measurement was taken on 16 December 2026, " +
+  "before the frozen set and the read path changed, and it has not been re-taken.";
+
 function renderMlRisk(ml) {
   const panel = document.querySelector("#ml-panel");
   const hopBox = document.querySelector("#ml-exit-hop");
   const list = document.querySelector("#ml-ranking");
   const note = document.querySelector("#ml-note");
   const caveat = document.querySelector("#ml-caveat");
+  const provisional = document.querySelector("#ml-provisional");
   if (!panel || !hopBox || !list || !note || !caveat) return;
 
   if (!ml) {
@@ -541,6 +555,13 @@ function renderMlRisk(ml) {
   note.textContent = ranked
     ? `Ranking signal, not a probability. ${mlNoteText(ml)}`
     : mlNoteText(ml);
+
+  // The flag sits with the scores, because it is a statement about them. A
+  // chain with no ranking has no score to qualify.
+  if (provisional) {
+    provisional.textContent = ranked && ml.provisional ? PROVISIONAL_SENTENCE : "";
+    provisional.hidden = !(ranked && ml.provisional);
+  }
 }
 
 function renderRecipientRow(row) {
@@ -2179,6 +2200,13 @@ function buildReportHtml(payload) {
       than one built on a fuller history.</p>`
     : "";
 
+  // The person holding this document is the one deciding how far to trust a
+  // high band, and the artifact's own flag has to reach them, not only the card
+  // in the repository.
+  const provisionalNote = rankingAvailable && ml && ml.provisional
+    ? `<p class="muted">${escapeHtml(PROVISIONAL_SENTENCE)}</p>`
+    : "";
+
   const tieFoot = rankingAvailable && [...scoreCounts.values()].some((count) => count > 1)
     ? `<p class="muted">Rows that print the same score at four decimals are separated by the model's own
         order, which is the rank shown.</p>`
@@ -2188,7 +2216,7 @@ function buildReportHtml(payload) {
     ? `<table class="rank ranking">
       <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band</th><th>Transfers</th><th>Why it ranked</th></tr></thead>
       <tbody>${rankingRows}</tbody>
-    </table>${tieFoot}${thinNote}`
+    </table>${tieFoot}${thinNote}${provisionalNote}`
     : `<p class="muted">${escapeHtml((ml && ml.note) || "No ranking is produced for this case.")}</p>`;
 
   const rankingCaveat = rankingAvailable
