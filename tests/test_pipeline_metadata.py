@@ -294,3 +294,25 @@ def test_a_contract_root_is_bounded_by_its_window() -> None:
         estimate_root_load("ethereum", Wallet(), "0xwallet", 21000000, 21001000, 5_000, 400, 15.0, 200)
     assert "contract_root_max_blocks" not in wallet_raised.value.details
     assert wallet_raised.value.details["estimated_addresses"] == 1_001
+
+
+def test_a_failed_code_read_is_reported_not_swallowed(caplog) -> None:
+    """A code read that fails turns the contract-root window cap off. That is
+    the right way to fail for the trace, but it must not be silent: the last
+    one was, and the cap looked broken from outside."""
+
+    import logging
+
+    from app.core.exceptions import RpcQueryError
+    from app.services.web3_client import EthereumClient
+
+    client = EthereumClient(Settings(), rpc_url="http://localhost:8545")
+
+    def fail(operation, action):
+        raise RpcQueryError("provider said no", details={})
+
+    client._rpc_call = fail  # type: ignore[method-assign]
+    with caplog.at_level(logging.WARNING, logger="app.services.web3_client"):
+        assert client.is_contract("0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2") is False
+    assert "contract_check_failed" in caplog.text
+    assert "RpcQueryError" in caplog.text
