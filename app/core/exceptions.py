@@ -37,6 +37,28 @@ class RateLimitError(AnalyzerError):
     status_code = 429
 
 
+class AnalysisTooLargeError(AnalyzerError):
+    """The root's own activity says this trace will not fit the budget.
+
+    Checked before any walk starts, from one block of the window. The message
+    carries the estimate and what to narrow, because "too large" without a
+    number is not something a visitor can act on.
+    """
+
+    status_code = 422
+
+
+class AnalysisTimeoutError(AnalyzerError):
+    """The wall-clock budget ran out mid-trace.
+
+    A trace that runs past its budget is aborted at the next stage boundary so
+    the slot is released and the visitor gets an answer, rather than holding the
+    instance until the proxy gives up on everyone.
+    """
+
+    status_code = 504
+
+
 class UnsupportedTargetError(AnalyzerError):
     """A trace root the chain cannot follow, such as a token contract on TRON.
 

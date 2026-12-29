@@ -38,7 +38,7 @@ def test_visit_recorded_on_home_page(client):
 
 
 def test_analysis_event_recorded(client, monkeypatch, empty_payload):
-    monkeypatch.setattr(FlowAnalyzer, "analyze", lambda self, request: empty_payload)
+    monkeypatch.setattr(FlowAnalyzer, "analyze", lambda self, request, budget=None: empty_payload)
     response = client.get("/api/analyze", params={"target": ADDR, "from_block": 0})
     assert response.status_code == 200
     summary = client.get("/api/analytics/summary", headers={"X-Admin-Key": "test-admin-key"}).json()

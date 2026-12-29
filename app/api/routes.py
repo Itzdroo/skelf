@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import secrets
 import threading
+import time
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
 from pydantic import BaseModel, ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -26,7 +27,7 @@ from app.models.schemas import (
     WatchlistEntry,
 )
 from app.services.complaint import build_complaint_package
-from app.services.pipeline import FlowAnalyzer
+from app.services.pipeline import AnalysisBudget, FlowAnalyzer
 from app.services.token_check import TokenChecker
 from app.services.token_identity import PROTECTED_TOKENS, chain_label
 from app.services.watchlist import WatchlistScanner
@@ -143,8 +144,14 @@ def parse_optional_datetime(value: str | None) -> datetime | None:
 
 
 @router.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health(response: Response) -> dict[str, object]:
+    state = _trace_state_snapshot()
+    if state["status"] == "stuck":
+        # A process that is up but cannot serve anyone is not healthy. The
+        # budget means this should never be reached; if it is, the instance is
+        # the problem and a restart is the right answer.
+        response.status_code = 503
+    return state
 
 
 @router.get("/chains")
@@ -225,6 +232,27 @@ async def analyze_post(
 # mode, where a deployment's own concurrency is its own business.
 _demo_trace_slot = threading.Lock()
 DEMO_BUSY_MESSAGE = "The demo is busy with another trace. Try again in a couple of minutes."
+# What the health check reads. A liveness probe that only proves the process is
+# up stayed green through eight minutes of every visitor being turned away, so
+# the trace state is part of the answer now: idle, running inside its budget, or
+# running past it, which is the case a restart is the right response to.
+_trace_state: dict[str, object] = {"started_at": None, "target": None, "chain": None, "budget_seconds": None}
+
+
+def _trace_state_snapshot() -> dict[str, object]:
+    started = _trace_state.get("started_at")
+    if started is None:
+        return {"status": "ok", "busy": False}
+    running = round(time.monotonic() - float(started), 1)
+    budget = _trace_state.get("budget_seconds")
+    over = bool(budget) and running > float(budget) + 5
+    return {
+        "status": "stuck" if over else "busy",
+        "busy": True,
+        "running_seconds": running,
+        "budget_seconds": budget,
+        "chain": _trace_state.get("chain"),
+    }
 
 
 async def _run_analysis(
@@ -243,12 +271,42 @@ async def _run_analysis(
             detail={"message": DEMO_BUSY_MESSAGE, "details": {"public_demo": True}},
             headers={"Retry-After": "120"},
         )
+    budget_seconds = float(getattr(settings, "analysis_timeout_seconds", 120) or 120)
+    budget = AnalysisBudget(budget_seconds)
+    if held:
+        _trace_state.update(
+            {
+                "started_at": budget.started,
+                "target": request.target,
+                "chain": request.chain,
+                "budget_seconds": budget_seconds,
+            }
+        )
+    # The thread owns the slot, not the request. A client that disconnects
+    # cancels the await but not the walk, so releasing here would let the next
+    # visitor start a second trace beside the orphan. The worker releases when
+    # the run actually ends, and its budget ends an orphaned run at the next
+    # stage boundary.
+    started = threading.Event()
+
+    def _run() -> SankeyPayload:
+        started.set()
+        try:
+            return analyzer.analyze(request, budget)
+        finally:
+            _trace_state.update({"started_at": None, "target": None, "chain": None, "budget_seconds": None})
+            if held:
+                _demo_trace_slot.release()
+
     try:
-        payload = await run_in_threadpool(analyzer.analyze, request)
+        payload = await run_in_threadpool(_run)
     except AnalyzerError as exc:
         raise HTTPException(status_code=exc.status_code, detail={"message": exc.message, "details": exc.details}) from exc
     finally:
-        if held:
+        # Only when the thread never got to run at all: otherwise the worker
+        # above is the one that gives the slot back.
+        if held and not started.is_set():
+            _trace_state.update({"started_at": None, "target": None, "chain": None, "budget_seconds": None})
             _demo_trace_slot.release()
     if analytics is not None:
         visitor = None
