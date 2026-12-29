@@ -110,3 +110,23 @@ def test_every_rule_leaves_a_record_even_when_nothing_fired() -> None:
         "bridge_activity",
     }
     assert all(outcome.note for outcome in outcomes), "every outcome must be readable on its own"
+
+
+def test_a_rule_says_it_was_not_exercised_when_nothing_was_read() -> None:
+    """A window with nothing in it did not exercise a rule.
+
+    "No forward transfer met the amount ratio" is a claim about transfers; on an
+    empty window it reads as a finding about transfers that are not there. Where
+    a rule did run on real data, its note is unchanged.
+    """
+
+    import networkx as nx
+
+    from app.services.heuristics import ForensicsHeuristicsEngine
+
+    engine = ForensicsHeuristicsEngine()
+    outcomes = engine.diagnose(nx.DiGraph(), [])
+    assert outcomes, "the rule record should still list every rule"
+    for outcome in outcomes:
+        assert outcome.note.startswith("Not exercised:"), outcome.note
+        assert outcome.declined_by == "no transfers read"
