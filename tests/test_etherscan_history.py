@@ -300,3 +300,24 @@ def test_etherscan_pages_are_bounded(tmp_path: Path) -> None:
             WalletHistoryCache(tmp_path / "history.db"),
             etherscan_pages=0,
         )
+
+
+def test_a_client_past_its_deadline_refuses_to_start_a_read() -> None:
+    """One provider call retries five times with backoff. Given a deadline that
+    has already passed, the client must raise instead of starting a read the
+    trace has no time left for."""
+
+    import time
+
+    from app.core.exceptions import AnalysisTimeoutError
+    from app.services.etherscan import EtherscanClient
+
+    client = EtherscanClient(api_key="test", base_url="https://example.invalid/api")
+    client.set_deadline(time.monotonic() - 1)
+    try:
+        client.get_contract_abi("0x0000000000000000000000000000000000000000")
+    except AnalysisTimeoutError as exc:
+        assert exc.status_code == 504
+        assert exc.details["stage"] == "a provider read"
+    else:
+        raise AssertionError("a client past its deadline must not start a read")
