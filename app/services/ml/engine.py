@@ -124,6 +124,7 @@ class MlRiskEngine:
                 recipients=[],
                 recipients_total=0,
                 wallets_scored=0,
+                provisional=self.model.provisional,
                 note=(
                     f"No wallet is ranked on {chain.upper()}. The model was fitted on Ethereum wallet "
                     f"behaviour and it does not transfer to this chain: measured on unchanged rows it "
@@ -426,6 +427,7 @@ class MlRiskEngine:
             history_fallback_note=history_fallback_note,
             history_retry_note=history_retry_note,
             wallets_scored=len(profiles),
+            provisional=self.model.provisional,
             note=_note(
                 exit_hop,
                 len(ranking),
