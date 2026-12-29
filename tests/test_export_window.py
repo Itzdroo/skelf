@@ -70,3 +70,13 @@ def test_the_empty_ranking_says_why_it_is_empty() -> None:
     text = source()
     assert "No wallet is scored because no transfer was read in this window" in text
     assert "No wallet is scored on this chain" in text
+
+
+def test_the_trail_says_it_was_not_tested_when_nothing_was_read() -> None:
+    """"The token carrying most of this case" implies there is one. On an empty
+    window there is no token to name and no trail to test."""
+
+    text = source()
+    assert "it was not tested here: no transfer was read in this window" in text
+    # The sentence about a token still runs on a window that had transfers.
+    assert "The trail follows one token at a time. It followed ${followed}" in text
