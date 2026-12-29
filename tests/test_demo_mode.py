@@ -139,3 +139,21 @@ def test_a_trace_that_outlives_its_budget_is_killed_and_the_slot_comes_back(monk
     assert elapsed < 20, f"the kill must land at the budget, took {elapsed:.1f}s"
     assert routes._demo_trace_slot.locked() is False, "the slot must come back when the process is killed"
     assert routes._trace_state_snapshot() == {"status": "ok", "busy": False}
+
+
+def test_the_child_can_read_the_request_it_is_given() -> None:
+    """The dump the parent sends must parse as the request the child expects.
+
+    The first version sent derived keys the request forbids, and the child died
+    on one of them before reading a transfer: a 500 with no answer, and the
+    trace cost a process start to find out.
+    """
+
+    from app.api.routes import _child_request_payload
+    from app.models.schemas import AnalyzeRequest
+
+    request = AnalyzeRequest(target="0x30dadfcbcf672a3be8fb67aacf001d56929ff7ea", from_block=16905890, to_block=16905894)
+    rebuilt = AnalyzeRequest(**_child_request_payload(request))
+    assert rebuilt.target == request.target
+    assert rebuilt.from_block == request.from_block
+    assert rebuilt.to_block == request.to_block
