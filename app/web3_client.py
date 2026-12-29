@@ -392,7 +392,16 @@ class EthereumClient:
 
         try:
             code = self._rpc_call(lambda: self.w3.eth.get_code(self.w3.to_checksum_address(address)), "fetch address code")
-        except AnalyzerError:
+        except AnalyzerError as exc:
+            # Fail open for the trace but never silently: a code read that
+            # fails turns the contract-root window cap off, and the trace then
+            # spends its whole budget on a root the cap would have refused.
+            logger.warning(
+                "contract_check_failed address=%s error=%s detail=%s",
+                address,
+                type(exc).__name__,
+                str(getattr(exc, "message", exc))[:200],
+            )
             return False
         return bool(code and code not in (b"", b"0x", "0x"))
 
