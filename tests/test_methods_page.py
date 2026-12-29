@@ -83,3 +83,30 @@ def test_the_private_things_stay_private() -> None:
         "0xdAC17F958D2ee523a2206206994597C13D831ec7",
     ):
         assert leaked not in text, leaked
+
+
+def test_the_check_page_scopes_the_contract_root_refusal_to_tron() -> None:
+    """The check page sits next to the trace form, so a reader tests it there.
+
+    It said a contract is refused as a trace root without naming a chain. That
+    is true on TRON and false on Ethereum, where a contract root still runs by
+    design, so an Ethereum reader was told the tool was broken when it was
+    behaving as designed.
+    """
+
+    check = (Path(__file__).resolve().parents[1] / "app" / "static" / "check.html").read_text()
+    methods = PAGE.read_text()
+
+    paragraph = check[check.index("These are token contracts") :]
+    paragraph = paragraph[: paragraph.index("</p>")]
+
+    assert "On TRON" in paragraph, "the refusal has to name the chain it applies to"
+    assert "Ethereum" in paragraph and "still runs" in paragraph, (
+        "the check page has to say an Ethereum contract root still runs, as the methods page does"
+    )
+    assert "a token contract is not a trace root: the trace form refuses one" not in check, (
+        "the unqualified sentence is what misled the reader"
+    )
+    assert "On Ethereum a token contract as the root" in methods, (
+        "the two pages must agree on the Ethereum behaviour"
+    )
