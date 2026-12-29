@@ -2251,10 +2251,15 @@ function buildReportHtml(payload) {
           : (ml && ml.note) || "No ranking is produced for this case.",
       )}</p>`;
 
+  // Two different reasons for an empty ranking, and they are not the same
+  // sentence: a chain that ranks nothing, and a window with nothing to rank.
   const rankingCaveat = rankingAvailable
     ? `Wallet scores rank suspects for triage. They are a ranking signal, not a probability, and each score
       lists the features that produced it. Rule findings are the substantiated evidence.`
-    : `No wallet is scored on this chain, so this case file carries no ranking. Rule findings are the
+    : transferCount === 0
+      ? `No wallet is scored because no transfer was read in this window, so this case file carries no
+      ranking. Rule findings are the substantiated evidence.`
+      : `No wallet is scored on this chain, so this case file carries no ranking. Rule findings are the
       substantiated evidence.`;
 
   // The highlights and the actions both tell the reader to look at the dispersal
