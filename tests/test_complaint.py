@@ -102,3 +102,44 @@ def test_empty_registry_and_no_exchange(tmp_path):
     assert package.exchange_touchpoints == []
     assert package.freeze_requests == []
     assert any("No exchange" in line for line in package.plain_language_summary)
+
+
+def _freeze_opening_for(profile: str) -> str:
+    payload = payload_with_exchange().model_copy(deep=True)
+    payload.metadata.analysis_profile = profile
+    payload.report.profile = profile
+    package = build_complaint_package(payload, complainant_name="Test", complaint_reference="REF-1")
+    body = package.freeze_requests[0].body
+    lines = [line for line in body.splitlines() if line.strip()]
+    return lines[1]
+
+
+def test_the_freeze_letter_opens_the_way_its_profile_claims():
+    """A freeze letter is the one document that leaves the tool.
+
+    Every letter used to open by asserting funds were taken from the traced
+    wallet. Under the audit and compliance profiles the entered address is the
+    subject of a review, not a victim, so the letter stated a theft the case
+    never claimed - in front of the one reader whose whole job is to decide
+    whether the request is worth acting on.
+    """
+
+    incident = _freeze_opening_for("incident_response")
+    assert "suspected criminal proceeds" in incident
+    assert "no theft" not in incident
+
+    for profile in ("defi_audit", "compliance_reporting"):
+        opening = _freeze_opening_for(profile)
+        assert "no theft" in opening, f"{profile} must not assert a theft"
+        assert "subject of the review" in opening
+        assert "suspected criminal proceeds" not in opening
+
+
+def test_a_profile_with_no_opening_of_its_own_falls_back_to_the_cautious_one():
+    """A new profile must not inherit the theft framing by accident."""
+
+    from app.services.complaint import FREEZE_OPENINGS, _freeze_opening
+
+    assert set(FREEZE_OPENINGS) == {"incident_response", "defi_audit", "compliance_reporting"}
+    opening = _freeze_opening(profile="something_new", chain_name="Ethereum")
+    assert "no theft" in opening
