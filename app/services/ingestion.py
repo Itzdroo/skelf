@@ -112,6 +112,7 @@ class IngestionEngine:
             log["analysisDepth"] = 0
             remember_log(seen_logs, client.log_tx_hash(log), int(log["logIndex"]), log)
 
+        contract_check = getattr(client, "is_contract", None)
         frontier: list[tuple[str, int]] = [(root, 0)]
         while frontier:
             next_level: dict[str, tuple[str, int, float]] = {}
@@ -127,6 +128,16 @@ class IngestionEngine:
                         f"trace address cap of {budget} reached at depth {depth}; the wallets below this line were not fetched"
                     )
                     break
+                # A contract met deeper in has the same problem as one used as
+                # the root: the address-scoped query answers with the contract's
+                # own transfers, so reading it would fill the graph with a token's
+                # activity and call it a wallet. The client says when it can tell.
+                if depth and contract_check is not None and contract_check(address):
+                    warnings.append(
+                        f"{address} is a contract, not a wallet: a TRON trace follows wallets, so its "
+                        "transfers were not read and nothing below it is traced."
+                    )
+                    continue
                 seen_addresses.add(key)
                 depth_reached = max(depth_reached, depth)
                 to_read.append((address, depth))

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from app.core.chains import get_chain_config, resolve_fallback_rpc_url, resolve_rpc_url, window_blocks_for
 from app.core.config import APP_DIR, Settings
-from app.core.exceptions import AnalyzerError, DecodeError
+from app.core.exceptions import AnalyzerError, DecodeError, UnsupportedTargetError
 from app.models.schemas import AnalysisMetadata, AnalyzeRequest, DecodedTransferEvent, SankeyPayload
 import os
 from pathlib import Path
@@ -64,6 +64,31 @@ def exit_hop_highlight(hop, *, ranking_available: bool = True) -> str:
         "with hops counted from the traced wallet"
     )
     return f"{lead}, {where}" if ranking_available else f"{lead}. {where}"
+
+
+def refuse_contract_root(chain: str, client: Any, target: str) -> None:
+    """Stop a trace whose root is a contract on a chain that cannot follow one.
+
+    On EVM a token contract as the root is a real question - who moved this
+    token - and the contract-scoped query answers it. On TRON the same address
+    goes through the participant-scoped endpoint, which answers with every
+    transfer of the contract, and the case that came out of it described USDT as
+    a suspicious root wallet with 3,585 nodes below it and named exchange
+    candidates to address a freeze to. None of that was a case.
+    """
+
+    if get_chain_config(chain).family != "tron":
+        return
+    checker = getattr(client, "is_contract", None)
+    if checker is None or not checker(target):
+        return
+    raise UnsupportedTargetError(
+        "This address is a token contract, not a wallet. A TRON trace follows a wallet, and "
+        "following a contract would describe every transfer of the token as that contract's own "
+        "dispersal. Trace a wallet that held or received the token instead, or check the contract "
+        "on the token check page.",
+        details={"chain": chain, "target": target, "root_type": "contract"},
+    )
 
 
 class FlowAnalyzer:
@@ -180,6 +205,7 @@ class FlowAnalyzer:
         client.ensure_connected()
         if get_chain_config(request.chain).family == "tron":
             reset_credits_spent()
+        refuse_contract_root(request.chain, client, request.target)
 
         ingestion_result = self.ingestion.fetch(request, client)
         decoded_events: list[DecodedTransferEvent] = []
