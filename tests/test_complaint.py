@@ -143,3 +143,32 @@ def test_a_profile_with_no_opening_of_its_own_falls_back_to_the_cautious_one():
     assert set(FREEZE_OPENINGS) == {"incident_response", "defi_audit", "compliance_reporting"}
     opening = _freeze_opening(profile="something_new", chain_name="Ethereum")
     assert "no theft" in opening
+
+
+def _freeze_subject_for(profile: str) -> str:
+    payload = payload_with_exchange().model_copy(deep=True)
+    payload.metadata.analysis_profile = profile
+    payload.report.profile = profile
+    package = build_complaint_package(payload, complainant_name="Test", complaint_reference="REF-1")
+    return package.freeze_requests[0].subject
+
+
+def test_the_freeze_subject_says_what_the_body_says():
+    """The subject is the line a compliance team reads first, so it cannot
+    claim a theft the body has stopped claiming."""
+
+    incident = _freeze_subject_for("incident_response")
+    assert incident.startswith("Urgent:")
+    assert "suspected fraud proceeds" in incident
+
+    for profile in ("defi_audit", "compliance_reporting"):
+        subject = _freeze_subject_for(profile)
+        assert subject.startswith("Review request:"), f"{profile} must describe a review"
+        assert "fraud" not in subject.lower()
+        assert "Urgent" not in subject
+        assert "REF-1" in subject
+
+    from app.services.complaint import DEFAULT_FREEZE_SUBJECT, _freeze_subject
+
+    assert "fraud" not in DEFAULT_FREEZE_SUBJECT.lower()
+    assert _freeze_subject(profile="something_new", reference="R") == DEFAULT_FREEZE_SUBJECT.format(reference="R")
