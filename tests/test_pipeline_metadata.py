@@ -138,3 +138,41 @@ def test_the_metadata_rejects_arguments_it_does_not_declare(analyzer: FlowAnalyz
         assert name not in metadata.model_dump()
         with pytest.raises(Exception):
             AnalysisMetadata(**{**metadata.model_dump(), name: object()})
+
+
+def test_a_budget_that_has_run_out_stops_the_trace() -> None:
+    from app.core.exceptions import AnalysisTimeoutError
+    from app.services.pipeline import AnalysisBudget
+
+    budget = AnalysisBudget(0)
+    with pytest.raises(AnalysisTimeoutError) as raised:
+        budget.check("the walk")
+    assert raised.value.status_code == 504
+    assert raised.value.details["stage"] == "the walk"
+
+
+def test_an_oversized_root_is_refused_before_the_walk() -> None:
+    """WETH as a root held the demo's only trace slot for over eight minutes.
+    One block of the window is enough to refuse it in a second."""
+
+    from app.core.exceptions import AnalysisTooLargeError
+    from app.services.pipeline import estimate_root_load
+
+    class BigRoot:
+        def get_transfer_logs_for_contract(self, address, from_block, to_block):
+            return [{"i": n} for n in range(6_000)]
+
+        def get_transfer_logs_for_participant(self, address, from_block, to_block):
+            return []
+
+    with pytest.raises(AnalysisTooLargeError) as raised:
+        estimate_root_load("ethereum", BigRoot(), "0xWETH", 100, 104, 5_000)
+    assert raised.value.status_code == 422
+    assert raised.value.details["estimated_transfers"] == 30_000
+    assert "Narrow the block window" in raised.value.message
+
+    class SmallRoot(BigRoot):
+        def get_transfer_logs_for_contract(self, address, from_block, to_block):
+            return [{"i": n} for n in range(10)]
+
+    estimate_root_load("ethereum", SmallRoot(), "0xwallet", 100, 104, 5_000)

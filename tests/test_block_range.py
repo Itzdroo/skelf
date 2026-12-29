@@ -116,7 +116,7 @@ def test_an_api_refusal_keeps_the_range_message_and_status():
         def __init__(self, settings):
             self.settings = settings
 
-        def analyze(self, request):
+        def analyze(self, request, budget=None):
             raise InvalidRangeError(
                 "to_block must be greater than or equal to from_block",
                 details={"from_block": 200, "to_block": 100},
