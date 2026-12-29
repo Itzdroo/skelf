@@ -30,7 +30,7 @@ class IngestionResult:
 
 
 class IngestionEngine:
-    def fetch(self, request: AnalyzeRequest, client: EthereumClient) -> IngestionResult:
+    def fetch(self, request: AnalyzeRequest, client: EthereumClient, *, clock: Any = None) -> IngestionResult:
         requested_to_block = request.to_block
         from_block, to_block = client.resolve_block_range(request.from_block, requested_to_block)
         range_warnings: list[str] = []
@@ -70,6 +70,7 @@ class IngestionEngine:
             to_block=to_block,
             max_depth=min(request.max_depth, 4),
             max_logs=request.max_total_logs or client.settings.max_total_logs,
+            clock=clock,
         )
         result.warnings = range_warnings + result.warnings + _client_warnings(client)
         result.from_block = from_block
@@ -88,6 +89,7 @@ class IngestionEngine:
         to_block: int,
         max_depth: int,
         max_logs: int,
+        clock: Any = None,
     ) -> IngestionResult:
         """Breadth-first walk out from the root, one depth level at a time.
 
@@ -113,6 +115,8 @@ class IngestionEngine:
             remember_log(seen_logs, client.log_tx_hash(log), int(log["logIndex"]), log)
 
         contract_check = getattr(client, "is_contract", None)
+        if clock is not None:
+            clock.check("before the walk")
         frontier: list[tuple[str, int]] = [(root, 0)]
         while frontier:
             next_level: dict[str, tuple[str, int, float]] = {}
@@ -157,6 +161,8 @@ class IngestionEngine:
             else:
                 fetched = [client.get_transfer_logs_for_participant(address, from_block, to_block) for address, _ in to_read]
 
+            if clock is not None:
+                clock.check(f"depth {depth} of the walk")
             for (address, depth), participant_logs in zip(to_read, fetched):
                 for log in participant_logs:
                     log["analysisDepth"] = depth

@@ -1,12 +1,19 @@
 from __future__ import annotations
 
 import logging
+import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from app.core.chains import get_chain_config, resolve_fallback_rpc_url, resolve_rpc_url, window_blocks_for
 from app.core.config import APP_DIR, Settings
-from app.core.exceptions import AnalyzerError, DecodeError, UnsupportedTargetError
+from app.core.exceptions import (
+    AnalysisTimeoutError,
+    AnalysisTooLargeError,
+    AnalyzerError,
+    DecodeError,
+    UnsupportedTargetError,
+)
 from app.models.schemas import AnalysisMetadata, AnalyzeRequest, DecodedTransferEvent, SankeyPayload
 import os
 from pathlib import Path
@@ -64,6 +71,90 @@ def exit_hop_highlight(hop, *, ranking_available: bool = True) -> str:
         "with hops counted from the traced wallet"
     )
     return f"{lead}, {where}" if ranking_available else f"{lead}. {where}"
+
+
+class AnalysisBudget:
+    """A wall-clock ceiling for one trace, checked at stage boundaries.
+
+    The slot this trace holds is the whole demo: one root whose window held
+    every WETH transfer held it for over eight minutes while /api/health stayed
+    green and every other visitor got "busy". A trace that passes its budget is
+    stopped at the next boundary, so the slot comes back and the visitor gets a
+    sentence they can act on.
+    """
+
+    def __init__(self, seconds: float) -> None:
+        self.seconds = float(seconds)
+        self.started = time.monotonic()
+
+    @property
+    def elapsed(self) -> float:
+        return time.monotonic() - self.started
+
+    def check(self, stage: str) -> None:
+        if self.elapsed <= self.seconds:
+            return
+        raise AnalysisTimeoutError(
+            f"The trace passed its {int(self.seconds)}-second budget at {stage} and was stopped. "
+            "Narrow the block window, lower the trace depth, or start from a smaller wallet.",
+            details={
+                "stage": stage,
+                "elapsed_seconds": round(self.elapsed, 1),
+                "budget_seconds": int(self.seconds),
+            },
+        )
+
+
+def estimate_root_load(
+    chain: str,
+    client: Any,
+    target: str,
+    from_block: int,
+    to_block: int,
+    budget_logs: int,
+) -> None:
+    """Refuse a root whose own activity cannot fit the budget, before the walk.
+
+    One block of the window is read from both directions and multiplied by the
+    window. It is an estimate and it says so: a contract like WETH answers with
+    thousands of transfers in a single block, and the point is to refuse that in
+    a second rather than after the instance is already stuck.
+    """
+
+    if get_chain_config(chain).family == "tron" and getattr(client, "is_contract", None):
+        # A contract root is refused outright on TRON; a wallet's own load is
+        # bounded by the address cap, so the probe would only cost credits.
+        return
+    read_contract = getattr(client, "get_transfer_logs_for_contract", None)
+    read_participant = getattr(client, "get_transfer_logs_for_participant", None)
+    if read_contract is None or read_participant is None:
+        return
+    blocks = max(1, int(to_block) - int(from_block) + 1)
+    try:
+        probe = max(
+            len(read_contract(target, from_block, from_block)),
+            len(read_participant(target, from_block, from_block)),
+        )
+    except AnalyzerError:
+        # A provider that refuses the probe is a different failure, and the walk
+        # reports it with its own message rather than this one guessing.
+        return
+    estimate = probe * blocks
+    if estimate <= budget_logs:
+        return
+    raise AnalysisTooLargeError(
+        f"This root is too large for one trace: one block of the window holds {probe} transfer(s), "
+        f"so the {blocks}-block window is about {estimate:,} against a budget of {budget_logs:,}. "
+        "Narrow the block window, lower the trace depth, or start from the wallet that received the funds.",
+        details={
+            "chain": chain,
+            "target": target,
+            "transfers_in_first_block": probe,
+            "blocks": blocks,
+            "estimated_transfers": estimate,
+            "budget_logs": budget_logs,
+        },
+    )
 
 
 def refuse_contract_root(chain: str, client: Any, target: str) -> None:
@@ -194,7 +285,7 @@ class FlowAnalyzer:
         self.client_for(chain)
         return self._provider_fingerprints[chain]
 
-    def analyze(self, request: AnalyzeRequest) -> SankeyPayload:
+    def analyze(self, request: AnalyzeRequest, budget: AnalysisBudget | None = None) -> SankeyPayload:
         client = self.client_for(request.chain)
         fingerprint = self.provider_fingerprint_for(request.chain)
         if self.settings.cache_enabled and request.use_cache:
@@ -207,7 +298,28 @@ class FlowAnalyzer:
             reset_credits_spent()
         refuse_contract_root(request.chain, client, request.target)
 
-        ingestion_result = self.ingestion.fetch(request, client)
+        resolver = getattr(client, "resolve_block_range", None)
+        if resolver is not None:
+            resolved_from, resolved_to = resolver(request.from_block, request.to_block)
+            estimate_root_load(
+                request.chain,
+                client,
+                request.target,
+                resolved_from,
+                min(resolved_to, resolved_from + client.max_block_range - 1),
+                int(getattr(self.settings, "analysis_log_budget", 5_000)),
+            )
+        if budget is not None:
+            budget.check("before the walk")
+
+        # Only hand the clock over when there is one: a stub ingestion in the
+        # tests keeps the two-argument shape, and production always passes it.
+        if budget is None:
+            ingestion_result = self.ingestion.fetch(request, client)
+        else:
+            ingestion_result = self.ingestion.fetch(request, client, clock=budget)
+        if budget is not None:
+            budget.check("after the transfer fetch")
         decoded_events: list[DecodedTransferEvent] = []
         warnings = list(ingestion_result.warnings)
         if not ingestion_result.raw_logs and get_chain_config(request.chain).family == "tron":
