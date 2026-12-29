@@ -176,3 +176,34 @@ def test_an_oversized_root_is_refused_before_the_walk() -> None:
             return [{"i": n} for n in range(10)]
 
     estimate_root_load("ethereum", SmallRoot(), "0xwallet", 100, 104, 5_000)
+
+
+def test_a_root_that_fans_out_is_refused_on_addresses_not_logs() -> None:
+    """WETH in a 51-block window carries few transfers per block but dozens of
+    counterparties, and every counterparty is another provider call. The log
+    count alone said the trace was fine while it held the demo for minutes."""
+
+    from app.core.exceptions import AnalysisTooLargeError
+    from app.services.pipeline import estimate_root_load
+
+    def topic(address: str) -> str:
+        return "0x" + "0" * 24 + address.removeprefix("0x")
+
+    class FanOut:
+        def get_transfer_logs_for_contract(self, address, from_block, to_block):
+            # 15 transfers over 20 distinct counterparties per block: 765
+            # transfers over a 51-block window is under the log budget, while
+            # 1,020 address reads is well over the address budget.
+            return [
+                {"topics": ["0xddf2", topic(f"0x{'a' * 39}{n}"), topic(f"0x{'b' * 39}{n}")]}
+                for n in range(15)
+            ]
+
+        def get_transfer_logs_for_participant(self, address, from_block, to_block):
+            return []
+
+    with pytest.raises(AnalysisTooLargeError) as raised:
+        estimate_root_load("ethereum", FanOut(), "0xWETH", 100, 150, 5_000, 400)
+    assert raised.value.details["estimated_transfers"] == 765
+    assert raised.value.details["addresses_in_first_block"] == 20
+    assert raised.value.details["estimated_addresses"] == 1_020
