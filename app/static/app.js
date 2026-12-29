@@ -556,9 +556,14 @@ function renderMlRisk(ml, metadata = {}) {
   // "Ranking signal, not a probability" is a label for a list of scores. On a
   // chain with no ranking the note that says so opens the panel instead, rather
   // than a sentence describing a signal the panel does not show.
-  note.textContent = ranked
-    ? `Ranking signal, not a probability. ${mlNoteText(ml)}`
-    : mlNoteText(ml);
+  // With nothing read, the money panel already says so; repeating it here would
+  // be the same sentence twice on one page.
+  const nothingRead = Number(metadata.decoded_event_count || 0) === 0;
+  note.textContent = nothingRead
+    ? ""
+    : ranked
+      ? `Ranking signal, not a probability. ${mlNoteText(ml)}`
+      : mlNoteText(ml);
 
   // The flag sits with the scores, because it is a statement about them. A
   // chain with no ranking has no score to qualify.
@@ -720,6 +725,8 @@ function provenanceLines(payload) {
     return !text || text.startsWith("TKN-") ? "tokens" : text;
   };
 
+  const transfersRead = Number(payload?.metadata?.decoded_event_count || 0);
+
   if (coverage) {
     const seen = Number(coverage.wallets_discovered) || 0;
     const unqueried = Number(coverage.wallets_not_queried) || 0;
@@ -730,7 +737,7 @@ function provenanceLines(payload) {
         `${unqueried} of the ${seen} wallets this trace saw were never fetched, so nothing below them is proven.` +
           (percent > 0 ? ` ${percent}% of what arrived at the traced wallet came from wallets we did not read.` : ""),
       );
-    } else if (seen) {
+    } else if (seen && transfersRead > 0) {
       lines.push(`All ${seen} wallets this trace saw were fetched.`);
     }
     // By wallet, not by record. One wallet that hits both the page budget and the
@@ -774,7 +781,9 @@ function provenanceLines(payload) {
           `${named}${unexplained.length > 3 ? `, and ${unexplained.length - 3} more.` : "."}`,
       );
     }
-    if (!needing && !unexplained.length) {
+    if (!needing && !unexplained.length && transfersRead > 0) {
+      // With nothing read, nothing reconciled: the sentence would be a claim
+      // about transfers that are not in the case.
       lines.push(`Every wallet's inflow and outflow reconcile for ${token}, the token carrying most of this case.`);
     }
   }
@@ -2236,7 +2245,11 @@ function buildReportHtml(payload) {
       <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band</th><th>Transfers</th><th>Why it ranked</th></tr></thead>
       <tbody>${rankingRows}</tbody>
     </table>${tieFoot}${thinNote}${provisionalNote}`
-    : `<p class="muted">${escapeHtml((ml && ml.note) || "No ranking is produced for this case.")}</p>`;
+    : `<p class="muted">${escapeHtml(
+        transferCount === 0
+          ? "No ranking: no transfers were read in this window."
+          : (ml && ml.note) || "No ranking is produced for this case.",
+      )}</p>`;
 
   const rankingCaveat = rankingAvailable
     ? `Wallet scores rank suspects for triage. They are a ranking signal, not a probability, and each score
@@ -2300,8 +2313,11 @@ function buildReportHtml(payload) {
         .join("")}`
     : "";
 
+  // A null here means "no transfer carried a block", and printing the word null
+  // in a case file is a defect the reader has to interpret.
+  const metricValue = (value) => (value === null || value === undefined || value === "" ? "\u2014" : String(value));
   const metricCells = Object.entries(report.key_metrics || {})
-    .map(([key, value]) => `<div class="metric"><span>${escapeHtml(titleCase(key))}</span>${escapeHtml(String(value))}</div>`)
+    .map(([key, value]) => `<div class="metric"><span>${escapeHtml(titleCase(key))}</span>${escapeHtml(metricValue(value))}</div>`)
     .join("");
 
   const list = (items, fallback) =>
@@ -2445,7 +2461,7 @@ function buildReportHtml(payload) {
 
       <div class="caveat">
         ${rankingCaveat}
-        ${ml && ml.note ? `<p>${escapeHtml(ml.note)}</p>` : ""}
+        ${ml && ml.note && !(transferCount === 0) ? `<p>${escapeHtml(ml.note)}</p>` : ""}
       </div>
     </div>
   </body>
