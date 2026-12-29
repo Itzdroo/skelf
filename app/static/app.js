@@ -2598,6 +2598,46 @@ function exchangeTouchpoints(payload) {
   };
 }
 
+/**
+ * The per-profile wording of a freeze letter, held to the same table as the
+ * server's (app/services/complaint.py).
+ *
+ * The letter a visitor prints and the letter the API returns used to be two
+ * separate templates, and they drifted: the printed one opened by asserting
+ * funds were taken from the traced wallet under every profile, so a DeFi audit
+ * export claimed a theft the case never made. Both sides now read their opening
+ * and subject from this table, and a test renders this template per profile and
+ * compares it with the server's strings.
+ *
+ * A profile that is not listed gets the cautious default, never the fraud
+ * framing: the accident to avoid is a new review type quietly claiming a crime.
+ */
+const FREEZE_OPENINGS = {
+  incident_response: "We are investigating the movement of suspected criminal proceeds traced on {chain}.",
+  defi_audit: "We are reviewing the activity of a wallet on {chain} as part of a DeFi protocol audit. This letter asserts no theft and names no victim: the wallet below is the subject of the review, not a complainant.",
+  compliance_reporting: "We are reviewing the activity of a wallet on {chain} for compliance reporting. This letter asserts no theft and names no victim: the wallet below is the subject of the review, not a complainant.",
+};
+
+const DEFAULT_FREEZE_OPENING = "We are reviewing the activity of a wallet on {chain} as part of an assessment. This letter asserts no theft and names no victim: the wallet below is the subject of the review, not a complainant.";
+
+const FREEZE_SUBJECTS = {
+  incident_response: "Urgent: freeze and KYC preservation request - suspected fraud proceeds ({reference})",
+  defi_audit: "Review request: wallet activity under a DeFi protocol audit - freeze and record preservation ({reference})",
+  compliance_reporting: "Review request: wallet activity for compliance reporting - freeze and record preservation ({reference})",
+};
+
+const DEFAULT_FREEZE_SUBJECT = "Review request: wallet activity and record preservation ({reference})";
+
+function freezeOpening(profile, chainName) {
+  const template = FREEZE_OPENINGS[profile] || DEFAULT_FREEZE_OPENING;
+  return template.replace("{chain}", chainName);
+}
+
+function freezeSubject(profile, reference) {
+  const template = FREEZE_SUBJECTS[profile] || DEFAULT_FREEZE_SUBJECT;
+  return template.replace("{reference}", reference);
+}
+
 function exportFreezeRequest(payload) {
   const { exchanges } = exchangeTouchpoints(payload);
   if (!exchanges.length) {
@@ -2644,6 +2684,8 @@ function buildFreezeRequestHtml(payload, exchanges) {
   };
   const hopDepth = metadata.max_depth ?? "";
   const traced = `${chainName} blocks ${metadata.from_block} to ${metadata.to_block}`;
+  const profile = String(metadata.analysis_profile || "incident_response");
+  const reference = "[FIR / case number]";
 
   const letters = exchanges
     .map((exchange) => {
@@ -2669,13 +2711,13 @@ function buildFreezeRequestHtml(payload, exchanges) {
         <h1>Request to freeze traced funds and preserve records</h1>
         <div class="to">
           <p><b>To:</b> ${escapeHtml(exchange.name)} - Compliance / Law Enforcement Response Team</p>
-          <p><b>Subject:</b> Funds traced from ${escapeHtml(String(metadata.target || ""))} on ${escapeHtml(chainName)} - case reference [FIR / case number]</p>
+          <p><b>Subject:</b> ${escapeHtml(freezeSubject(profile, reference))}</p>
         </div>
 
-        <p>We are investigating the movement of funds taken from the wallet
-        <span class="addr">${escapeHtml(String(metadata.target || ""))}</span> on ${escapeHtml(chainName)}.
-        The trace covers ${escapeHtml(traced)} and the wallets up to ${escapeHtml(String(hopDepth))} hops from it, and was
-        generated on ${escapeHtml(generated)}.</p>
+        <p>${escapeHtml(freezeOpening(profile, chainName))}
+        The trace starts at the wallet <span class="addr">${escapeHtml(String(metadata.target || ""))}</span>
+        on ${escapeHtml(chainName)}, covers ${escapeHtml(traced)} and the wallets up to ${escapeHtml(String(hopDepth))} hops
+        from it, and was generated on ${escapeHtml(generated)}.</p>
 
         <p>${escapeHtml(countText(exchange.transfers.length, "transfer"))} in that trace reached
         ${escapeHtml(countText(wallets.length, "wallet"))} that block explorers list as belonging to
