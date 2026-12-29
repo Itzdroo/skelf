@@ -255,6 +255,31 @@ FREEZE_OPENINGS: dict[str, str] = {
 }
 
 
+FREEZE_SUBJECTS: dict[str, str] = {
+    "incident_response": "Urgent: freeze and KYC preservation request - suspected fraud proceeds ({reference})",
+    "defi_audit": (
+        "Review request: wallet activity under a DeFi protocol audit - freeze and record preservation ({reference})"
+    ),
+    "compliance_reporting": (
+        "Review request: wallet activity for compliance reporting - freeze and record preservation ({reference})"
+    ),
+}
+
+DEFAULT_FREEZE_SUBJECT = "Review request: wallet activity and record preservation ({reference})"
+
+
+def _freeze_subject(*, profile: AnalysisProfile, reference: str) -> str:
+    """The line a compliance team reads first, held to the same rule as the body.
+
+    If the body cannot claim a theft, the subject above it cannot either: the
+    audit and compliance profiles describe a review, and a profile added later
+    inherits that description rather than the fraud framing.
+    """
+
+    template = FREEZE_SUBJECTS.get(profile, DEFAULT_FREEZE_SUBJECT)
+    return template.format(reference=reference)
+
+
 # A profile added later inherits the cautious opening, never the theft framing:
 # the accident to avoid is a new review type quietly claiming a crime.
 DEFAULT_FREEZE_OPENING = (
@@ -295,7 +320,7 @@ def _build_freeze_request(
     reference = complaint_reference or "[complaint/FIR reference]"
     complainant = complainant_name or "[complainant name]"
     platform = touchpoint.exchange_name or "your platform"
-    subject = f"Urgent: freeze and KYC preservation request - suspected fraud proceeds ({reference})"
+    subject = _freeze_subject(profile=profile, reference=reference)
     body = (
         f"To the Compliance / Law Enforcement Response Team ({platform}),\n\n"
         + _freeze_opening(profile=profile, chain_name=chain_name)
