@@ -132,10 +132,20 @@ def estimate_root_load(
     if read_contract is None or read_participant is None:
         return
     blocks = max(1, int(to_block) - int(from_block) + 1)
+    # One block is a sample of a window, and a quiet block is a lie: the first
+    # WETH window looked empty because the block sampled happened to carry
+    # nothing for it, while the walk behind it still took minutes. Read both
+    # ends and the middle, and judge the window by its busiest.
+    samples = sorted({int(from_block), int(to_block), (int(from_block) + int(to_block)) // 2})
     started = time.monotonic()
+    probe = 0
+    root_logs: list[dict[str, Any]] = []
     try:
-        root_logs = read_contract(target, from_block, from_block)
-        probe = max(len(root_logs), len(read_participant(target, from_block, from_block)))
+        for block in samples:
+            block_logs = read_contract(target, block, block)
+            probe = max(probe, len(block_logs), len(read_participant(target, block, block)))
+            if len(block_logs) > len(root_logs):
+                root_logs = block_logs
     except AnalyzerError:
         # A provider that refuses the probe is a different failure, and the walk
         # reports it with its own message rather than this one guessing.

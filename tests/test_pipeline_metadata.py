@@ -231,3 +231,30 @@ def test_a_root_too_slow_to_probe_is_refused_without_the_walk() -> None:
         estimate_root_load("ethereum", Slow(), "0xWETH", 100, 150, 5_000, 400, 0.1)
     assert raised.value.details["probe_seconds"] >= 0.2
     assert raised.value.details["blocks"] == 51
+
+
+def test_a_quiet_first_block_does_not_hide_a_busy_window() -> None:
+    """The sampled block was empty for WETH and the guard waved through a
+    window that then took minutes. Both ends and the middle are read now."""
+
+    from app.core.exceptions import AnalysisTooLargeError
+    from app.services.pipeline import estimate_root_load
+
+    def topic(address: str) -> str:
+        return "0x" + "0" * 24 + address.removeprefix("0x")
+
+    class QuietStart:
+        def get_transfer_logs_for_contract(self, address, from_block, to_block):
+            if from_block == 100:
+                return []
+            return [
+                {"topics": ["0xddf2", topic(f"0x{'c' * 39}{n}"), topic(f"0x{'d' * 39}{n}")]}
+                for n in range(10)
+            ]
+
+        def get_transfer_logs_for_participant(self, address, from_block, to_block):
+            return []
+
+    with pytest.raises(AnalysisTooLargeError) as raised:
+        estimate_root_load("ethereum", QuietStart(), "0xWETH", 100, 150, 5_000, 400)
+    assert raised.value.details["addresses_in_first_block"] == 20
