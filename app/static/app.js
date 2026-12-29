@@ -627,7 +627,15 @@ function renderRankRow(row) {
   const transfers = Number.isFinite(row.transfers_used)
     ? ` \u00b7 ${row.transfers_used} transfer${row.transfers_used === 1 ? "" : "s"}`
     : "";
-  meta.textContent = `${row.band} risk${hops}${transfers}`;
+  // Which provider read this wallet's widened history, and whether it was a
+  // fallback. A score built on a stand-in provider is a different claim from
+  // one built on the primary, and the row is where the reader meets it.
+  const provider = row.history_source
+    ? ` \u00b7 history from ${row.history_source}${
+        row.history_fallback_from ? ` (fallback from ${row.history_fallback_from})` : ""
+      }`
+    : "";
+  meta.textContent = `${row.band} risk${hops}${transfers}${provider}`;
   const drivers = document.createElement("span");
   drivers.className = "rank-drivers";
   const ordered = [...(row.drivers || [])].sort((a, b) => b.contribution - a.contribution);
@@ -960,7 +968,12 @@ function renderReport(payload) {
     if (exchanges.length) {
       freeze.textContent = `${countText(exchanges.length, "exchange")} received funds in this trace. Export the freeze request letter from the Export menu above.`;
     } else {
-      freeze.textContent = "No exchange or custodian wallet was identified in this trace, so there is no freeze request to send.";
+      // The product does produce a freeze request; this trace has nowhere to
+      // address one. Saying "there is no freeze request" told a reader the
+      // feature does not exist, when what is missing is a touchpoint.
+      freeze.textContent =
+        "No exchange or custodian wallet was identified in this trace, so there is no touchpoint to address a freeze request to. " +
+        "Give us a case with a confirmed exchange touchpoint and we will send you one.";
     }
     if (unnamed.length) {
       freeze.textContent += ` ${countText(unnamed.length, "wallet")} ${agreeText(unnamed.length, "looks", "look")} like an exchange or custodian but ${agreeText(unnamed.length, "is", "are")} not in our list, so no letter is addressed to ${agreeText(unnamed.length, "it", "them")}.`;
@@ -2219,6 +2232,11 @@ function buildReportHtml(payload) {
             <td class="num">${escapeHtml(key)}${tieNote}</td>
             <td>${escapeHtml(row.band)}</td>
             <td class="num">${transfers}</td>
+            <td class="src">${escapeHtml(
+              row.history_source
+                ? `${row.history_source}${row.history_fallback_from ? ` (fallback from ${row.history_fallback_from})` : ""}`
+                : "\u2014",
+            )}</td>
             <td class="why">${why}</td>
           </tr>`;
         })
@@ -2249,7 +2267,7 @@ function buildReportHtml(payload) {
 
   const rankingSection = rankingAvailable
     ? `<table class="rank ranking">
-      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band</th><th>Transfers</th><th>Why it ranked</th></tr></thead>
+      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band</th><th>Transfers</th><th>History</th><th>Why it ranked</th></tr></thead>
       <tbody>${rankingRows}</tbody>
     </table>${tieFoot}${thinNote}${provisionalNote}`
     : `<p class="muted">${escapeHtml(
