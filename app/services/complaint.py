@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.core.chains import get_chain_config
 from app.models.schemas import (
+    AnalysisProfile,
     ComplaintPackage,
     ExchangeTouchpoint,
     FreezeRequestDraft,
@@ -181,6 +182,7 @@ def build_complaint_package(
             nodes=nodes,
             complaint_reference=complaint_reference,
             complainant_name=complainant_name,
+            profile=md.analysis_profile,
         )
         for touchpoint in touchpoints
     ]
@@ -236,6 +238,72 @@ def _node_label(payload: SankeyPayload, index: int) -> str:
     return f"node-{index}"
 
 
+FREEZE_OPENINGS: dict[str, str] = {
+    "incident_response": (
+        "We are investigating the movement of suspected criminal proceeds traced on {chain}."
+    ),
+    "defi_audit": (
+        "We are reviewing the activity of a wallet on {chain} as part of a DeFi protocol audit. "
+        "This letter asserts no theft and names no victim: the wallet below is the subject of the "
+        "review, not a complainant."
+    ),
+    "compliance_reporting": (
+        "We are reviewing the activity of a wallet on {chain} for compliance reporting. This letter "
+        "asserts no theft and names no victim: the wallet below is the subject of the review, not a "
+        "complainant."
+    ),
+}
+
+
+FREEZE_SUBJECTS: dict[str, str] = {
+    "incident_response": "Urgent: freeze and KYC preservation request - suspected fraud proceeds ({reference})",
+    "defi_audit": (
+        "Review request: wallet activity under a DeFi protocol audit - freeze and record preservation ({reference})"
+    ),
+    "compliance_reporting": (
+        "Review request: wallet activity for compliance reporting - freeze and record preservation ({reference})"
+    ),
+}
+
+DEFAULT_FREEZE_SUBJECT = "Review request: wallet activity and record preservation ({reference})"
+
+
+def _freeze_subject(*, profile: AnalysisProfile, reference: str) -> str:
+    """The line a compliance team reads first, held to the same rule as the body.
+
+    If the body cannot claim a theft, the subject above it cannot either: the
+    audit and compliance profiles describe a review, and a profile added later
+    inherits that description rather than the fraud framing.
+    """
+
+    template = FREEZE_SUBJECTS.get(profile, DEFAULT_FREEZE_SUBJECT)
+    return template.format(reference=reference)
+
+
+# A profile added later inherits the cautious opening, never the theft framing:
+# the accident to avoid is a new review type quietly claiming a crime.
+DEFAULT_FREEZE_OPENING = (
+    "We are reviewing the activity of a wallet on {chain} as part of an assessment. This letter "
+    "asserts no theft and names no victim: the wallet below is the subject of the review, not a "
+    "complainant."
+)
+
+
+def _freeze_opening(*, profile: AnalysisProfile, chain_name: str) -> str:
+    """The first sentence of a freeze letter, which has to match its profile.
+
+    Every letter used to open by asserting funds were taken from the traced
+    wallet. Under the audit and compliance profiles the entered address is the
+    subject of a review, not a victim, so that sentence stated a theft the case
+    never claimed - in the one document that leaves the tool and reaches an
+    outside party. A freeze request built on a misidentified victim is one the
+    exchange discards, or acts on.
+    """
+
+    template = FREEZE_OPENINGS.get(profile, DEFAULT_FREEZE_OPENING)
+    return template.format(chain=chain_name)
+
+
 def _build_freeze_request(
     *,
     touchpoint: ExchangeTouchpoint,
@@ -243,6 +311,7 @@ def _build_freeze_request(
     nodes: dict[str, object],
     complaint_reference: str | None,
     complainant_name: str | None,
+    profile: AnalysisProfile,
 ) -> FreezeRequestDraft:
     node = nodes.get(touchpoint.address.lower())
     tx_hashes: list[str] = []
@@ -251,10 +320,11 @@ def _build_freeze_request(
     reference = complaint_reference or "[complaint/FIR reference]"
     complainant = complainant_name or "[complainant name]"
     platform = touchpoint.exchange_name or "your platform"
-    subject = f"Urgent: freeze and KYC preservation request - suspected fraud proceeds ({reference})"
+    subject = _freeze_subject(profile=profile, reference=reference)
     body = (
         f"To the Compliance / Law Enforcement Response Team ({platform}),\n\n"
-        f"We are investigating the movement of suspected criminal proceeds traced on {chain_name}.\n"
+        + _freeze_opening(profile=profile, chain_name=chain_name)
+        + "\n"
         f"The following wallet, associated with your platform, received funds linked to this case:\n\n"
         f"  Address: {touchpoint.address}\n"
         f"  First seen: {_fmt_ts(touchpoint.first_seen_at)}\n"
