@@ -207,3 +207,27 @@ def test_a_root_that_fans_out_is_refused_on_addresses_not_logs() -> None:
     assert raised.value.details["estimated_transfers"] == 765
     assert raised.value.details["addresses_in_first_block"] == 20
     assert raised.value.details["estimated_addresses"] == 1_020
+
+
+def test_a_root_too_slow_to_probe_is_refused_without_the_walk() -> None:
+    """A root whose own activity takes longer than the probe budget to read is
+    too large whatever its counts say, and the refusal has to arrive before the
+    walk rather than after the request has spent its whole budget waiting."""
+
+    import time
+
+    from app.core.exceptions import AnalysisTooLargeError
+    from app.services.pipeline import estimate_root_load
+
+    class Slow:
+        def get_transfer_logs_for_contract(self, address, from_block, to_block):
+            time.sleep(0.25)
+            return []
+
+        def get_transfer_logs_for_participant(self, address, from_block, to_block):
+            return []
+
+    with pytest.raises(AnalysisTooLargeError) as raised:
+        estimate_root_load("ethereum", Slow(), "0xWETH", 100, 150, 5_000, 400, 0.1)
+    assert raised.value.details["probe_seconds"] >= 0.2
+    assert raised.value.details["blocks"] == 51
