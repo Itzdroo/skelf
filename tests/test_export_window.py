@@ -61,3 +61,12 @@ def test_an_empty_case_does_not_claim_what_it_never_read() -> None:
     # The model note and the ranking placeholder must not both repeat it.
     assert "!(transferCount === 0)" in text
     assert "No ranking: no transfers were read in this window." in text
+
+
+def test_the_empty_ranking_says_why_it_is_empty() -> None:
+    """A chain that ranks nothing and a window with nothing to rank are two
+    different facts, and the footer used to state the first for both."""
+
+    text = source()
+    assert "No wallet is scored because no transfer was read in this window" in text
+    assert "No wallet is scored on this chain" in text
