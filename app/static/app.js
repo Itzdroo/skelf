@@ -396,7 +396,7 @@ async function fetchAnalysis() {
 
 function renderPayload(payload) {
   renderStats(payload);
-  renderMlRisk(payload.ml_risk);
+  renderMlRisk(payload.ml_risk, payload.metadata || {});
   renderReport(payload);
   renderFindings(payload.anomalies || [], payload.rule_outcomes || []);
   renderWarnings(payload.metadata?.warnings || []);
@@ -488,7 +488,7 @@ const PROVISIONAL_SENTENCE =
   "The model is provisional. Its only false-positive measurement was taken on 16 December 2026, " +
   "before the frozen set and the read path changed, and it has not been re-taken.";
 
-function renderMlRisk(ml) {
+function renderMlRisk(ml, metadata = {}) {
   const panel = document.querySelector("#ml-panel");
   const hopBox = document.querySelector("#ml-exit-hop");
   const list = document.querySelector("#ml-ranking");
@@ -528,7 +528,11 @@ function renderMlRisk(ml) {
   } else {
     const empty = document.createElement("span");
     empty.className = "hop-meta";
-    empty.textContent = "No exit hop: every transfer out landed on an exchange or a contract.";
+    const transfers = Number(metadata.decoded_event_count || 0);
+    empty.textContent =
+      transfers === 0
+        ? "No transfers from this wallet appeared in the blocks read, so there is no exit hop to report."
+        : "No exit hop: every transfer out landed on an exchange or a contract.";
     hopBox.append(empty);
   }
 
@@ -552,9 +556,14 @@ function renderMlRisk(ml) {
   // "Ranking signal, not a probability" is a label for a list of scores. On a
   // chain with no ranking the note that says so opens the panel instead, rather
   // than a sentence describing a signal the panel does not show.
-  note.textContent = ranked
-    ? `Ranking signal, not a probability. ${mlNoteText(ml)}`
-    : mlNoteText(ml);
+  // With nothing read, the money panel already says so; repeating it here would
+  // be the same sentence twice on one page.
+  const nothingRead = Number(metadata.decoded_event_count || 0) === 0;
+  note.textContent = nothingRead
+    ? ""
+    : ranked
+      ? `Ranking signal, not a probability. ${mlNoteText(ml)}`
+      : mlNoteText(ml);
 
   // The flag sits with the scores, because it is a statement about them. A
   // chain with no ranking has no score to qualify.
@@ -716,6 +725,8 @@ function provenanceLines(payload) {
     return !text || text.startsWith("TKN-") ? "tokens" : text;
   };
 
+  const transfersRead = Number(payload?.metadata?.decoded_event_count || 0);
+
   if (coverage) {
     const seen = Number(coverage.wallets_discovered) || 0;
     const unqueried = Number(coverage.wallets_not_queried) || 0;
@@ -726,7 +737,7 @@ function provenanceLines(payload) {
         `${unqueried} of the ${seen} wallets this trace saw were never fetched, so nothing below them is proven.` +
           (percent > 0 ? ` ${percent}% of what arrived at the traced wallet came from wallets we did not read.` : ""),
       );
-    } else if (seen) {
+    } else if (seen && transfersRead > 0) {
       lines.push(`All ${seen} wallets this trace saw were fetched.`);
     }
     // By wallet, not by record. One wallet that hits both the page budget and the
@@ -770,7 +781,9 @@ function provenanceLines(payload) {
           `${named}${unexplained.length > 3 ? `, and ${unexplained.length - 3} more.` : "."}`,
       );
     }
-    if (!needing && !unexplained.length) {
+    if (!needing && !unexplained.length && transfersRead > 0) {
+      // With nothing read, nothing reconciled: the sentence would be a claim
+      // about transfers that are not in the case.
       lines.push(`Every wallet's inflow and outflow reconcile for ${token}, the token carrying most of this case.`);
     }
   }
@@ -791,6 +804,13 @@ function provenanceLines(payload) {
       lines.push(
         `Following ${followed}, ${formatAmount(attributed)} of the ${formatAmount(rootOutflow)} that left the traced wallet is ` +
           `placed on a specific transfer, ${countText(trail.attributed_depth, "hop")} out. The rest stops at an earlier hop or is still sitting in a wallet.`,
+      );
+    } else if (!hops && !rootOutflow && transfersRead === 0) {
+      // "The token carrying most of this case" implies there is one. On a window
+      // with nothing read there is no token to name and no trail to test.
+      lines.push(
+        "The trail follows one token at a time, and it was not tested here: no transfer was read in this window, so there " +
+          "is nothing to follow and nothing to place.",
       );
     } else if (!hops && !rootOutflow) {
       lines.push(
@@ -2135,13 +2155,28 @@ function buildReportHtml(payload) {
     hour12: false,
   });
 
+  // A capped window is the normal case for a range pasted from a case note, and
+  // the reader believes the top of the page long before they reach Warnings.
+  const requestedFrom = metadata.requested_from_block;
+  const requestedTo = metadata.requested_to_block;
+  const windowCut =
+    typeof requestedFrom === "number" &&
+    (requestedFrom !== metadata.from_block ||
+      (typeof requestedTo === "number" && requestedTo !== metadata.to_block));
+  const cutNotice = windowCut
+    ? `<p class="cut-notice"><b>Block window cut.</b> The request asked for blocks ${escapeHtml(String(requestedFrom))} - ${escapeHtml(String(requestedTo ?? metadata.to_block))}; this report read blocks ${escapeHtml(String(metadata.from_block))} - ${escapeHtml(String(metadata.to_block))} from the start of that range. Nothing outside the read range was fetched.</p>`
+    : "";
+
+  const transferCount = Number(metadata.decoded_event_count || 0);
   const hopBlock = ml && ml.exit_hop
     ? `<div class="hop">
          <div class="hop-label">Exit hop</div>
          <div class="hop-addr">${escapeHtml(ml.exit_hop.address)}</div>
          <div class="hop-meta">${escapeHtml(formatAmount(ml.exit_hop.amount))} ${tokenText(ml.exit_hop.token_symbol, ml.exit_hop.token_address || ml.exit_hop.contract_address)} left at block ${ml.exit_hop.block_number}</div>
        </div>`
-    : `<p class="muted">No exit hop: every transfer out of the traced wallet landed on an exchange or a contract.</p>`;
+    : transferCount === 0
+      ? `<p class="muted">No transfers from this wallet appeared in the blocks read (${escapeHtml(String(metadata.from_block))} - ${escapeHtml(String(metadata.to_block))}), so there is no exit hop to report.</p>`
+      : `<p class="muted">No exit hop: every transfer out of the traced wallet landed on an exchange or a contract.</p>`;
 
   // A case file that prints a Score / Band / Why it ranked table over an empty
   // list tells the reader to look at a ranking that was never produced. On a
@@ -2217,12 +2252,21 @@ function buildReportHtml(payload) {
       <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band</th><th>Transfers</th><th>Why it ranked</th></tr></thead>
       <tbody>${rankingRows}</tbody>
     </table>${tieFoot}${thinNote}${provisionalNote}`
-    : `<p class="muted">${escapeHtml((ml && ml.note) || "No ranking is produced for this case.")}</p>`;
+    : `<p class="muted">${escapeHtml(
+        transferCount === 0
+          ? "No ranking: no transfers were read in this window."
+          : (ml && ml.note) || "No ranking is produced for this case.",
+      )}</p>`;
 
+  // Two different reasons for an empty ranking, and they are not the same
+  // sentence: a chain that ranks nothing, and a window with nothing to rank.
   const rankingCaveat = rankingAvailable
     ? `Wallet scores rank suspects for triage. They are a ranking signal, not a probability, and each score
       lists the features that produced it. Rule findings are the substantiated evidence.`
-    : `No wallet is scored on this chain, so this case file carries no ranking. Rule findings are the
+    : transferCount === 0
+      ? `No wallet is scored because no transfer was read in this window, so this case file carries no
+      ranking. Rule findings are the substantiated evidence.`
+      : `No wallet is scored on this chain, so this case file carries no ranking. Rule findings are the
       substantiated evidence.`;
 
   // The highlights and the actions both tell the reader to look at the dispersal
@@ -2281,8 +2325,11 @@ function buildReportHtml(payload) {
         .join("")}`
     : "";
 
+  // A null here means "no transfer carried a block", and printing the word null
+  // in a case file is a defect the reader has to interpret.
+  const metricValue = (value) => (value === null || value === undefined || value === "" ? "\u2014" : String(value));
   const metricCells = Object.entries(report.key_metrics || {})
-    .map(([key, value]) => `<div class="metric"><span>${escapeHtml(titleCase(key))}</span>${escapeHtml(String(value))}</div>`)
+    .map(([key, value]) => `<div class="metric"><span>${escapeHtml(titleCase(key))}</span>${escapeHtml(metricValue(value))}</div>`)
     .join("");
 
   const list = (items, fallback) =>
@@ -2372,6 +2419,7 @@ function buildReportHtml(payload) {
         letter-spacing: 0.16em; text-transform: uppercase; color: #6f6a5f;
         padding-bottom: 6px; border-bottom: 1px solid #d6cfc1; }
       .rule-row { padding: 5px 0; border-bottom: 1px solid #e6e0d5;
+        .cut-notice { border-left: 3px solid #b45309; padding: 8px 12px; margin: 12px 0; background: #fffbeb; }
         break-inside: avoid; page-break-inside: avoid; }
       @media print { body { background: #fff; padding: 0; } }
     </style>
@@ -2383,6 +2431,7 @@ function buildReportHtml(payload) {
     </div>
     <h1>${escapeHtml(report.title || "Investigation Report")}</h1>
     <p class="lede">${escapeHtml(report.summary || "")}</p>
+    ${cutNotice}
     <div class="meta">
       <span>Chain <b>${escapeHtml(metadata.chain || "")}</b></span>
       <span>Target <b>${escapeHtml(metadata.target || "")}</b></span>
@@ -2424,7 +2473,7 @@ function buildReportHtml(payload) {
 
       <div class="caveat">
         ${rankingCaveat}
-        ${ml && ml.note ? `<p>${escapeHtml(ml.note)}</p>` : ""}
+        ${ml && ml.note && !(transferCount === 0) ? `<p>${escapeHtml(ml.note)}</p>` : ""}
       </div>
     </div>
   </body>

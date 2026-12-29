@@ -439,6 +439,7 @@ class MlRiskEngine:
                 recipients_total=recipients_total,
                 tied=tied,
                 tie_groups=tie_groups,
+                transfers_used=len(events),
             ),
         )
 
@@ -530,9 +531,17 @@ def _note(
     recipients_total: int = 0,
     tied: int = 0,
     tie_groups: int = 0,
+    transfers_used: int = 0,
 ) -> str:
     parts: list[str] = []
-    if exit_hop is None:
+    if exit_hop is None and transfers_used == 0:
+        # With nothing fetched, "every transfer landed on an exchange" is a
+        # claim about transfers that were never read.
+        parts.append(
+            "No transfers from this wallet appeared in the blocks read, so there is no exit hop to "
+            "report. The ranking covers the whole case instead."
+        )
+    elif exit_hop is None:
         parts.append(
             "No exit hop found: every transfer out of the traced wallet landed on an exchange, "
             "a token contract or a known protocol. The ranking covers the whole case instead."

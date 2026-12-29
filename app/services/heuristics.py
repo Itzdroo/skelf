@@ -330,6 +330,20 @@ class ForensicsHeuristicsEngine:
                 ),
             )
         )
+        if not events:
+            # A window with nothing in it did not exercise any rule. Reporting a
+            # nil result reads as a finding about transfers that are not there:
+            # "no forward transfer met the amount ratio" is a claim about
+            # transfers, and this case has none to make it about.
+            outcomes = [
+                outcome.model_copy(
+                    update={
+                        "note": "Not exercised: no transfers were read in this window, so this rule saw nothing to test.",
+                        "declined_by": "no transfers read",
+                    }
+                )
+                for outcome in outcomes
+            ]
         return outcomes
 
     def detect_peeling_chains(

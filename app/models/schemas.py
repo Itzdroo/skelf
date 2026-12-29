@@ -293,8 +293,13 @@ class AnalysisMetadata(BaseModel):
     target: str
     target_type: Literal["address", "transaction"]
     analysis_profile: AnalysisProfile
+    # The range that was actually read. A capped window is the normal case for
+    # anyone pasting a range from a case note, and the document has to print
+    # what it read, not what it was asked for.
     from_block: int
     to_block: int | Literal["latest"]
+    requested_from_block: int | None = None
+    requested_to_block: int | None = None
     max_depth: int
     raw_log_count: int
     decoded_event_count: int

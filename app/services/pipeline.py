@@ -127,6 +127,7 @@ def estimate_root_load(
     budget_logs: int,
     budget_addresses: int = 400,
     probe_seconds_budget: float = 15.0,
+    contract_root_max_blocks: int = 200,
 ) -> None:
     """Refuse a root whose own activity cannot fit the budget, before the walk.
 
@@ -145,6 +146,28 @@ def estimate_root_load(
     if read_contract is None or read_participant is None:
         return
     blocks = max(1, int(to_block) - int(from_block) + 1)
+    # A contract root's activity grows with the window and nothing else bounds
+    # it: a token contract at a thousand blocks was the case that walked past
+    # every estimate and held the demo. Wallets are bounded by the address cap;
+    # a contract is bounded here, by the window it is asked to read.
+    contract_check = getattr(client, "is_contract", None)
+    if callable(contract_check):
+        try:
+            is_contract_root = bool(contract_check(target))
+        except AnalyzerError:
+            is_contract_root = False
+        if is_contract_root and blocks > contract_root_max_blocks:
+            raise AnalysisTooLargeError(
+                f"This root is a contract, and a contract's activity grows with the window: {blocks} blocks "
+                f"is past the {contract_root_max_blocks} a single trace can read. Narrow the block window to "
+                f"{contract_root_max_blocks} blocks or fewer, or start from the wallet that received the funds.",
+                details={
+                    "chain": chain,
+                    "target": target,
+                    "blocks": blocks,
+                    "contract_root_max_blocks": contract_root_max_blocks,
+                },
+            )
     # One block is a sample of a window, and a quiet block is a lie: the first
     # WETH window looked empty because the block sampled happened to carry
     # nothing for it, while the walk behind it still took minutes. Read both
@@ -369,6 +392,8 @@ class FlowAnalyzer:
                 min(resolved_to, resolved_from + client.max_block_range - 1),
                 int(getattr(self.settings, "analysis_log_budget", 5_000)),
                 int(getattr(self.settings, "analysis_address_budget", 400)),
+                float(getattr(self.settings, "analysis_probe_seconds", 15)),
+                int(getattr(self.settings, "contract_root_max_blocks", 200)),
             )
         if budget is not None:
             budget.check("before the walk")
@@ -475,8 +500,10 @@ class FlowAnalyzer:
             target=request.target,
             target_type=request.target_type,
             analysis_profile=request.analysis_profile,
-            from_block=request.from_block,
-            to_block=request.to_block,
+            from_block=ingestion_result.from_block,
+            to_block=ingestion_result.to_block,
+            requested_from_block=request.from_block,
+            requested_to_block=request.to_block if isinstance(request.to_block, int) else None,
             max_depth=min(request.max_depth, 4),
             raw_log_count=len(ingestion_result.raw_logs),
             decoded_event_count=len(decoded_events),

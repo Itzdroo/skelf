@@ -310,3 +310,21 @@ def test_the_thin_note_is_one_sentence_and_names_no_threshold() -> None:
     )
     assert _thin_evidence_note(20) is None
     assert _thin_evidence_note(400) is None
+
+
+def test_the_note_does_not_describe_transfers_that_were_never_read() -> None:
+    """With nothing fetched, "every transfer landed on an exchange" is a claim
+    about transfers that do not exist in the case."""
+
+    from app.services.ml.engine import _note
+
+    class Model:
+        caveat = ""
+        provisional = True
+
+    empty = _note(None, 0, Model(), 0, transfers_used=0)
+    assert "No transfers from this wallet appeared in the blocks read" in empty
+    assert "every transfer out of the traced wallet" not in empty
+
+    quiet = _note(None, 0, Model(), 0, transfers_used=12)
+    assert "every transfer out of the traced wallet landed on an exchange" in quiet
