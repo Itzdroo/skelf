@@ -396,7 +396,7 @@ async function fetchAnalysis() {
 
 function renderPayload(payload) {
   renderStats(payload);
-  renderMlRisk(payload.ml_risk);
+  renderMlRisk(payload.ml_risk, payload.metadata || {});
   renderReport(payload);
   renderFindings(payload.anomalies || [], payload.rule_outcomes || []);
   renderWarnings(payload.metadata?.warnings || []);
@@ -488,7 +488,7 @@ const PROVISIONAL_SENTENCE =
   "The model is provisional. Its only false-positive measurement was taken on 16 December 2026, " +
   "before the frozen set and the read path changed, and it has not been re-taken.";
 
-function renderMlRisk(ml) {
+function renderMlRisk(ml, metadata = {}) {
   const panel = document.querySelector("#ml-panel");
   const hopBox = document.querySelector("#ml-exit-hop");
   const list = document.querySelector("#ml-ranking");
@@ -528,7 +528,11 @@ function renderMlRisk(ml) {
   } else {
     const empty = document.createElement("span");
     empty.className = "hop-meta";
-    empty.textContent = "No exit hop: every transfer out landed on an exchange or a contract.";
+    const transfers = Number(metadata.decoded_event_count || 0);
+    empty.textContent =
+      transfers === 0
+        ? "No transfers from this wallet appeared in the blocks read, so there is no exit hop to report."
+        : "No exit hop: every transfer out landed on an exchange or a contract.";
     hopBox.append(empty);
   }
 
@@ -2135,13 +2139,28 @@ function buildReportHtml(payload) {
     hour12: false,
   });
 
+  // A capped window is the normal case for a range pasted from a case note, and
+  // the reader believes the top of the page long before they reach Warnings.
+  const requestedFrom = metadata.requested_from_block;
+  const requestedTo = metadata.requested_to_block;
+  const windowCut =
+    typeof requestedFrom === "number" &&
+    (requestedFrom !== metadata.from_block ||
+      (typeof requestedTo === "number" && requestedTo !== metadata.to_block));
+  const cutNotice = windowCut
+    ? `<p class="cut-notice"><b>Block window cut.</b> The request asked for blocks ${escapeHtml(String(requestedFrom))} - ${escapeHtml(String(requestedTo ?? metadata.to_block))}; this report read blocks ${escapeHtml(String(metadata.from_block))} - ${escapeHtml(String(metadata.to_block))} from the start of that range. Nothing outside the read range was fetched.</p>`
+    : "";
+
+  const transferCount = Number(metadata.decoded_event_count || 0);
   const hopBlock = ml && ml.exit_hop
     ? `<div class="hop">
          <div class="hop-label">Exit hop</div>
          <div class="hop-addr">${escapeHtml(ml.exit_hop.address)}</div>
          <div class="hop-meta">${escapeHtml(formatAmount(ml.exit_hop.amount))} ${tokenText(ml.exit_hop.token_symbol, ml.exit_hop.token_address || ml.exit_hop.contract_address)} left at block ${ml.exit_hop.block_number}</div>
        </div>`
-    : `<p class="muted">No exit hop: every transfer out of the traced wallet landed on an exchange or a contract.</p>`;
+    : transferCount === 0
+      ? `<p class="muted">No transfers from this wallet appeared in the blocks read (${escapeHtml(String(metadata.from_block))} - ${escapeHtml(String(metadata.to_block))}), so there is no exit hop to report.</p>`
+      : `<p class="muted">No exit hop: every transfer out of the traced wallet landed on an exchange or a contract.</p>`;
 
   // A case file that prints a Score / Band / Why it ranked table over an empty
   // list tells the reader to look at a ranking that was never produced. On a
@@ -2372,6 +2391,7 @@ function buildReportHtml(payload) {
         letter-spacing: 0.16em; text-transform: uppercase; color: #6f6a5f;
         padding-bottom: 6px; border-bottom: 1px solid #d6cfc1; }
       .rule-row { padding: 5px 0; border-bottom: 1px solid #e6e0d5;
+        .cut-notice { border-left: 3px solid #b45309; padding: 8px 12px; margin: 12px 0; background: #fffbeb; }
         break-inside: avoid; page-break-inside: avoid; }
       @media print { body { background: #fff; padding: 0; } }
     </style>
@@ -2383,6 +2403,7 @@ function buildReportHtml(payload) {
     </div>
     <h1>${escapeHtml(report.title || "Investigation Report")}</h1>
     <p class="lede">${escapeHtml(report.summary || "")}</p>
+    ${cutNotice}
     <div class="meta">
       <span>Chain <b>${escapeHtml(metadata.chain || "")}</b></span>
       <span>Target <b>${escapeHtml(metadata.target || "")}</b></span>
