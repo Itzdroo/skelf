@@ -261,6 +261,21 @@ def _trace_state_snapshot() -> dict[str, object]:
     }
 
 
+def _child_request_payload(request: AnalyzeRequest) -> dict:
+    """The request as the child can read it back.
+
+    A plain dump carries derived keys (target_type among them) that the request
+    forbids as input; the first version of this killed the child on one of them
+    before it read a single transfer.
+    """
+
+    return {
+        name: value
+        for name, value in request.model_dump(mode="json").items()
+        if name in AnalyzeRequest.model_fields
+    }
+
+
 def _stop_child(proc: "multiprocessing.process.BaseProcess") -> None:
     """Make sure the analysis process is gone, whatever state it is in."""
 
@@ -325,9 +340,13 @@ async def _analyze_with_deadline(analyzer: FlowAnalyzer, request: AnalyzeRequest
 
     context = multiprocessing.get_context("spawn")
     parent_conn, child_conn = context.Pipe(duplex=False)
+    # Only the fields the model accepts as input: a dump carries derived keys
+    # (target_type among them) that the request forbids, and the child died on
+    # one before it read a single transfer.
+    request_payload = _child_request_payload(request)
     proc = context.Process(
         target=_analyze_in_child,
-        args=(request.model_dump(mode="json"), budget_seconds, child_conn),
+        args=(request_payload, budget_seconds, child_conn),
         daemon=True,
     )
     try:
