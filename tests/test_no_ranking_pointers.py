@@ -129,8 +129,12 @@ def test_the_panel_does_not_open_with_a_ranking_label_when_there_is_none() -> No
     should describe one."""
 
     app = APP_JS.read_text()
-    assert 'note.textContent = ranked\n    ? `Ranking signal, not a probability. ${mlNoteText(ml)}`\n    : mlNoteText(ml);' in app
-    assert 'note.textContent = `Ranking signal, not a probability. ${mlNoteText(ml)}`;' not in app
+    # The label is added only when there is a ranking to describe; without one
+    # the panel opens on the note itself, and with nothing read at all it opens
+    # on nothing rather than repeating the money panel.
+    assert "note.textContent = nothingRead" in app
+    assert "? `Ranking signal, not a probability. ${mlNoteText(ml)}`" in app
+    assert "note.textContent = `Ranking signal, not a probability. ${mlNoteText(ml)}`;" not in app
 
 
 def test_the_candidate_list_is_not_called_ranked() -> None:

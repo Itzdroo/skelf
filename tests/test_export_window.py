@@ -40,3 +40,24 @@ def test_no_exit_hop_is_not_claimed_when_nothing_was_read() -> None:
     # Both the case file and the live panel decide on the transfer count.
     assert text.count("transferCount === 0") >= 1
     assert "transfers === 0" in text
+
+
+def test_an_empty_case_does_not_claim_what_it_never_read() -> None:
+    """A zero-transfer case must not print a null block, nor say the wallets
+    reconciled, nor repeat the no-transfers sentence three times.
+
+    The first version of this fix was rendered against a payload that still had
+    transfers in it, and the page contradicted itself twice on one page. These
+    assertions exist because the page, not the line, is what a reader sees.
+    """
+
+    text = source()
+    # A null block prints as an em dash, not the word null.
+    assert "const metricValue = (value) =>" in text
+    assert "\\u2014" in text
+    # The reconciliation claim needs transfers behind it.
+    assert "if (!needing && !unexplained.length && transfersRead > 0) {" in text
+    assert "} else if (seen && transfersRead > 0) {" in text
+    # The model note and the ranking placeholder must not both repeat it.
+    assert "!(transferCount === 0)" in text
+    assert "No ranking: no transfers were read in this window." in text
