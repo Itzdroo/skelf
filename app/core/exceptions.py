@@ -37,5 +37,18 @@ class RateLimitError(AnalyzerError):
     status_code = 429
 
 
+class UnsupportedTargetError(AnalyzerError):
+    """A trace root the chain cannot follow, such as a token contract on TRON.
+
+    TRON's address-scoped transfer endpoint answers for a contract with every
+    transfer of that contract, so tracing one as a root produced a report that
+    read USDT's whole activity as one wallet's dispersal: thousands of nodes, a
+    suspicious root wallet that was a token, and freeze actions addressed to
+    exchanges for a case that did not exist. The request is refused instead.
+    """
+
+    status_code = 422
+
+
 class ChainUnavailableError(AnalyzerError):
     status_code = 400

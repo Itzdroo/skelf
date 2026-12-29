@@ -269,3 +269,57 @@ def test_tron_cap_differs_from_the_evm_cap() -> None:
     client = TronClient(settings, api_url="https://tron.example", session=StubSession(10, [], {}))
     assert client.max_block_range == 50_000
     assert client.max_trace_addresses == settings.tron_max_trace_addresses
+
+
+class ContractStubSession(StubSession):
+    """The same stub, plus /wallet/getcontract for the addresses given."""
+
+    def __init__(self, head_number: int, transfers: list[dict], contracts: set[str]) -> None:
+        super().__init__(head_number, transfers, {})
+        self.contracts = contracts
+
+    def request(self, method, url, params=None, json=None, headers=None, timeout=None):  # noqa: A002
+        if url.endswith("/wallet/getcontract"):
+            value = str((json or {}).get("value", ""))
+            if value in self.contracts:
+                return StubResponse({"contract_address": value, "bytecode": "6080"})
+            return StubResponse({})
+        return super().request(method, url, params=params, json=json, headers=headers, timeout=timeout)
+
+
+def build_contract_client(contracts: set[str]) -> TronClient:
+    return TronClient(Settings(), api_url="https://tron.example", session=ContractStubSession(2000, [], contracts))
+
+
+def test_a_token_contract_is_refused_as_a_tron_root() -> None:
+    """The USDT contract as a root once produced a report describing USDT as a
+    suspicious wallet with 3,585 nodes below it. It is a request error."""
+
+    import pytest
+
+    from app.core.exceptions import UnsupportedTargetError
+    from app.services.pipeline import refuse_contract_root
+
+    client = build_contract_client({USDT_CONTRACT})
+    assert client.is_contract(USDT_CONTRACT) is True
+    assert client.is_contract(VICTIM) is False
+
+    with pytest.raises(UnsupportedTargetError) as raised:
+        refuse_contract_root("tron", client, USDT_CONTRACT)
+    assert "token contract, not a wallet" in raised.value.message
+    assert raised.value.status_code == 422
+
+    # A wallet root is untouched.
+    refuse_contract_root("tron", client, VICTIM)
+
+
+def test_the_evm_path_is_not_gated_by_the_tron_rule() -> None:
+    """A token contract as an EVM root is a real question, and it still runs."""
+
+    from app.services.pipeline import refuse_contract_root
+
+    class RefusingClient:
+        def is_contract(self, address: str) -> bool:  # pragma: no cover - must not be called
+            raise AssertionError("the EVM path must not consult the TRON contract check")
+
+    refuse_contract_root("ethereum", RefusingClient(), "0xdAC17F958D2ee523a2206206994597C13D831ec7")

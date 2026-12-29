@@ -194,6 +194,24 @@ class TronClient:
             )
         return from_block, end_block
 
+    def is_contract(self, address: str) -> bool:
+        """Whether an address has contract code.
+
+        A TRON trace follows a wallet: the address-scoped transfer endpoint
+        answers for a contract with the contract's own transfers, which for a
+        token like USDT is every transfer on the chain. The caller uses this to
+        refuse a contract as a root and to step over one met deeper in.
+        """
+
+        payload = self._request(
+            "post",
+            "/wallet/getcontract",
+            body={"value": self.normalize_address(address), "visible": True},
+        )
+        if not payload:
+            return False
+        return bool(payload.get("bytecode") or payload.get("contract_address"))
+
     def get_transfer_logs_for_participant(self, participant_address: str, from_block: int, to_block: int) -> list[dict[str, Any]]:
         address = self.normalize_address(participant_address)
         logs = self._transfers_in_window(address, from_block, to_block)
