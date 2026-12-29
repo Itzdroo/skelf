@@ -110,36 +110,32 @@ def test_health_reports_the_trace_state(monkeypatch, tmp_path):
     assert stuck.json()["status"] == "stuck"
 
 
-def test_a_timed_out_trace_releases_the_slot(monkeypatch, tmp_path):
-    """An aborted run must give the demo back, or one oversized root keeps
-    every visitor out until the instance restarts."""
+def test_a_trace_that_outlives_its_budget_is_killed_and_the_slot_comes_back(monkeypatch, tmp_path):
+    """The guarantee: the parent owns the clock and the process, so nothing
+    inside the analysis can hold the demo past its budget."""
+
+    import time as clock
 
     from app.api import routes
-    from app.core.exceptions import AnalysisTimeoutError
-    from app.services.pipeline import FlowAnalyzer
 
     monkeypatch.setenv("PUBLIC_DEMO", "true")
     monkeypatch.setenv("PERSISTENCE_PATH", str(tmp_path / "slot.sqlite3"))
+    monkeypatch.setenv("ANALYSIS_TIMEOUT_SECONDS", "5")
+    # A child that never answers, which is what a provider retry loop looks
+    # like from outside.
+    monkeypatch.setenv("SKELF_ANALYSIS_TEST_STALL", "1")
     client = TestClient(create_app())
 
-    def explode(self, request, budget=None):
-        raise AnalysisTimeoutError("too slow", details={"stage": "the walk"})
-
-    monkeypatch.setattr(FlowAnalyzer, "analyze", explode)
-    first = client.post(
+    started = clock.monotonic()
+    response = client.post(
         "/api/analyze",
         json={"target": "0x30dadfcbcf672a3be8fb67aacf001d56929ff7ea", "from_block": 16905890, "to_block": 16905894},
     )
-    assert first.status_code == 504
-    assert "too slow" in first.json()["detail"]["message"]
-    assert routes._demo_trace_slot.locked() is False, "the slot must come back when a run is aborted"
-
-    # And the next visitor is served rather than told the demo is busy.
-    def payload(self, request, budget=None):
-        raise AnalysisTimeoutError("again", details={})
-
-    second = client.post(
-        "/api/analyze",
-        json={"target": "0x30dadfcbcf672a3be8fb67aacf001d56929ff7ea", "from_block": 16905890, "to_block": 16905894},
-    )
-    assert second.status_code == 504, "a second request must reach the analyzer, not the busy message"
+    elapsed = clock.monotonic() - started
+    assert response.status_code == 504
+    detail = response.json()["detail"]
+    assert "too large" in detail["message"]
+    assert "Narrow the block window" in detail["message"]
+    assert elapsed < 20, f"the kill must land at the budget, took {elapsed:.1f}s"
+    assert routes._demo_trace_slot.locked() is False, "the slot must come back when the process is killed"
+    assert routes._trace_state_snapshot() == {"status": "ok", "busy": False}

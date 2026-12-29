@@ -38,6 +38,7 @@ def test_visit_recorded_on_home_page(client):
 
 
 def test_analysis_event_recorded(client, monkeypatch, empty_payload):
+    monkeypatch.setenv("SKELF_ANALYSIS_INPROCESS", "1")
     monkeypatch.setattr(FlowAnalyzer, "analyze", lambda self, request, budget=None: empty_payload)
     response = client.get("/api/analyze", params={"target": ADDR, "from_block": 0})
     assert response.status_code == 200

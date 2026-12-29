@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import multiprocessing
+import os
 import secrets
 import threading
 import time
 from datetime import datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, Response
@@ -12,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.chains import describe_chains
 from app.services.analytics import EVENT_ANALYSIS, EVENT_TOKEN_CHECK, AnalyticsStore
-from app.core.exceptions import AnalyzerError
+from app.core.exceptions import AnalysisTimeoutError, AnalyzerError
 from app.models.schemas import (
     AnalysisProfile,
     AnalyzeRequest,
@@ -255,6 +258,101 @@ def _trace_state_snapshot() -> dict[str, object]:
     }
 
 
+def _stop_child(proc: "multiprocessing.process.BaseProcess") -> None:
+    """Make sure the analysis process is gone, whatever state it is in."""
+
+    if proc.is_alive():
+        proc.terminate()
+        proc.join(5)
+    if proc.is_alive():
+        proc.kill()
+        proc.join(2)
+    else:
+        proc.join(1)
+
+
+def _analyze_in_child(request_payload: dict, budget_seconds: float, conn: Any) -> None:
+    """Run one analysis in a process the parent can kill.
+
+    A thread cannot be stopped from outside. The overrun this exists for happens
+    inside a provider call whose retry loop and limiter wait know nothing about
+    our clock, so every check we added around it was a label: the run kept the
+    demo's only slot for minutes past its budget. A process can be terminated,
+    so the parent enforces the budget whatever the library is doing.
+    """
+
+    try:
+        from app.core.config import Settings
+        from app.services.pipeline import AnalysisBudget, FlowAnalyzer
+
+        if os.environ.get("SKELF_ANALYSIS_TEST_STALL"):
+            time.sleep(600)
+        analyzer = FlowAnalyzer(Settings.from_env())
+        payload = analyzer.analyze(AnalyzeRequest(**request_payload), AnalysisBudget(budget_seconds))
+        body = payload.model_dump(mode="json") if hasattr(payload, "model_dump") else payload
+        conn.send(("ok", body))
+    except AnalyzerError as exc:
+        conn.send(("error", exc.status_code, exc.message, exc.details))
+    except BaseException as exc:  # noqa: BLE001 - reported to the parent, not to the visitor
+        conn.send(("crash", f"{type(exc).__name__}: {exc}"))
+    finally:
+        try:
+            conn.close()
+        except Exception:  # noqa: BLE001 - closing a pipe that is already gone is fine
+            pass
+
+
+async def _analyze_with_deadline(analyzer: FlowAnalyzer, request: AnalyzeRequest, budget_seconds: float) -> SankeyPayload:
+    """Run the analysis in a child process and kill it at the budget.
+
+    The parent owns the clock. When the child has not answered by the budget it
+    is terminated, the slot is released by the caller, and the visitor gets a
+    504 that says the trace was too large and what to narrow. Nothing inside
+    the child - a provider retry loop, a limiter wait, a socket timeout - can
+    keep the demo past its budget, because the process is gone.
+    """
+
+    if os.environ.get("SKELF_ANALYSIS_INPROCESS"):
+        # Test and single-user paths only: this is the shape that could not be
+        # stopped, so it is never what the public demo runs.
+        return analyzer.analyze(request, AnalysisBudget(budget_seconds))
+
+    context = multiprocessing.get_context("spawn")
+    parent_conn, child_conn = context.Pipe(duplex=False)
+    proc = context.Process(
+        target=_analyze_in_child,
+        args=(request.model_dump(mode="json"), budget_seconds, child_conn),
+        daemon=True,
+    )
+    try:
+        proc.start()
+    except Exception:  # noqa: BLE001 - a platform that cannot start a process still gets an answer
+        child_conn.close()
+        parent_conn.close()
+        return analyzer.analyze(request, AnalysisBudget(budget_seconds))
+    child_conn.close()
+    try:
+        ready = await run_in_threadpool(parent_conn.poll, budget_seconds)
+        if not ready:
+            raise AnalysisTimeoutError(
+                f"This trace was too large for the demo: it passed its {int(budget_seconds)}-second budget and was "
+                "stopped. Narrow the block window, lower the trace depth, or start from a smaller wallet.",
+                details={"stage": "the whole analysis", "budget_seconds": int(budget_seconds), "stopped": "process terminated"},
+            )
+        message = parent_conn.recv()
+    except EOFError as exc:
+        raise HTTPException(status_code=500, detail={"message": "The analysis stopped without an answer.", "details": {}}) from exc
+    finally:
+        _stop_child(proc)
+        parent_conn.close()
+
+    if message[0] == "ok":
+        return SankeyPayload.model_validate(message[1])
+    if message[0] == "error":
+        raise HTTPException(status_code=int(message[1]), detail={"message": message[2], "details": message[3]})
+    raise HTTPException(status_code=500, detail={"message": "The analysis stopped unexpectedly.", "details": {}})
+
+
 async def _run_analysis(
     analyzer: FlowAnalyzer,
     request: AnalyzeRequest,
@@ -272,40 +370,24 @@ async def _run_analysis(
             headers={"Retry-After": "120"},
         )
     budget_seconds = float(getattr(settings, "analysis_timeout_seconds", 120) or 120)
-    budget = AnalysisBudget(budget_seconds)
     if held:
         _trace_state.update(
             {
-                "started_at": budget.started,
+                "started_at": time.monotonic(),
                 "target": request.target,
                 "chain": request.chain,
                 "budget_seconds": budget_seconds,
             }
         )
-    # The thread owns the slot, not the request. A client that disconnects
-    # cancels the await but not the walk, so releasing here would let the next
-    # visitor start a second trace beside the orphan. The worker releases when
-    # the run actually ends, and its budget ends an orphaned run at the next
-    # stage boundary.
-    started = threading.Event()
-
-    def _run() -> SankeyPayload:
-        started.set()
-        try:
-            return analyzer.analyze(request, budget)
-        finally:
-            _trace_state.update({"started_at": None, "target": None, "chain": None, "budget_seconds": None})
-            if held:
-                _demo_trace_slot.release()
-
     try:
-        payload = await run_in_threadpool(_run)
+        payload = await _analyze_with_deadline(analyzer, request, budget_seconds)
     except AnalyzerError as exc:
         raise HTTPException(status_code=exc.status_code, detail={"message": exc.message, "details": exc.details}) from exc
     finally:
-        # Only when the thread never got to run at all: otherwise the worker
-        # above is the one that gives the slot back.
-        if held and not started.is_set():
+        # The slot comes back here on every path: success, an error, a
+        # cancellation. The process it guarded is already gone by now, because
+        # the runner kills it before it returns or raises.
+        if held:
             _trace_state.update({"started_at": None, "target": None, "chain": None, "budget_seconds": None})
             _demo_trace_slot.release()
     if analytics is not None:
