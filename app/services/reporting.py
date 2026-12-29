@@ -307,7 +307,8 @@ class UseCaseReportBuilder:
             )
         else:
             actions.append(
-                "No exchange candidate appeared in this window, so no freeze request can be drafted from it."
+                "No exchange candidate appeared in this window, so this trace has no touchpoint to address a freeze "
+                "request to. Give us a case with a confirmed exchange touchpoint and we will send you one."
             )
         if bridge_roles:
             actions.append(
