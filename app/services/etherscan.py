@@ -8,6 +8,7 @@ import urllib.request
 from typing import Any
 
 from app.core.exceptions import RateLimitError, RpcQueryError
+from app.core.exceptions import AnalysisTimeoutError
 from app.services.backoff import CallsPerSecondLimiter, is_retryable_message
 
 
@@ -17,6 +18,7 @@ class EtherscanClient:
         self.base_url = base_url
         self.limiter = CallsPerSecondLimiter(min(calls_per_second, 5))
         self._abi_cache: dict[str, list[dict[str, Any]] | None] = {}
+        self._deadline: float | None = None
 
     @property
     def enabled(self) -> bool:
@@ -51,14 +53,36 @@ class EtherscanClient:
         self._abi_cache[cache_key] = abi
         return abi
 
+    def set_deadline(self, deadline: float | None) -> None:
+        """Give this client the instant the trace must stop by, or clear it.
+
+        A rate-limited read retries five times with backoff, and one of those
+        can outlast the whole analysis budget: the walk then looks stuck from
+        outside while nothing of ours is running.
+        """
+        self._deadline = deadline
+
+    def _remaining(self) -> float | None:
+        if self._deadline is None:
+            return None
+        return self._deadline - time.monotonic()
+
     def _request(self, params: dict[str, str]) -> str | None:
         query = urllib.parse.urlencode(params)
         url = f"{self.base_url}?{query}"
         last_error: Exception | None = None
         for attempt in range(5):
+            remaining = self._remaining()
+            if remaining is not None and remaining <= 0:
+                raise AnalysisTimeoutError(
+                    "The trace ran out of time while reading from the provider. "
+                    "Narrow the block window, lower the trace depth, or start from a smaller wallet.",
+                    details={"stage": "a provider read", "budget_exhausted": True},
+                )
             self.limiter.wait()
+            timeout = 20.0 if remaining is None else max(1.0, min(20.0, remaining))
             try:
-                with urllib.request.urlopen(url, timeout=20) as response:
+                with urllib.request.urlopen(url, timeout=timeout) as response:
                     payload = response.read().decode("utf-8")
             except urllib.error.HTTPError as exc:
                 last_error = exc

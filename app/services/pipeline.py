@@ -91,6 +91,19 @@ class AnalysisBudget:
     def elapsed(self) -> float:
         return time.monotonic() - self.started
 
+    @property
+    def deadline(self) -> float:
+        """The monotonic instant the trace must stop by.
+
+        Stage boundaries are not enough on their own: one provider call can sit
+        in a retry loop for longer than the whole budget, so the client reads
+        this too and gives up inside the call.
+        """
+        return self.started + self.seconds
+
+    def remaining(self) -> float:
+        return self.seconds - self.elapsed
+
     def check(self, stage: str) -> None:
         if self.elapsed <= self.seconds:
             return
@@ -359,6 +372,12 @@ class FlowAnalyzer:
             )
         if budget is not None:
             budget.check("before the walk")
+            # The walk reads through the client, and the client retries on a
+            # rate limit. Hand it the deadline so a throttled read cannot spend
+            # the budget inside one call that never comes back to this loop.
+            setter = getattr(client, "set_deadline", None)
+            if setter is not None:
+                setter(budget.deadline)
 
         # Only hand the clock over when there is one: a stub ingestion in the
         # tests keeps the two-argument shape, and production always passes it.
