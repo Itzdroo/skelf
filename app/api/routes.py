@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import multiprocessing
 import os
 import secrets
@@ -14,6 +15,8 @@ from pydantic import BaseModel, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from app.core.chains import describe_chains
+
+logger = logging.getLogger(__name__)
 from app.services.analytics import EVENT_ANALYSIS, EVENT_TOKEN_CHECK, AnalyticsStore
 from app.core.exceptions import AnalysisTimeoutError, AnalyzerError
 from app.models.schemas import (
@@ -294,6 +297,9 @@ def _analyze_in_child(request_payload: dict, budget_seconds: float, conn: Any) -
     except AnalyzerError as exc:
         conn.send(("error", exc.status_code, exc.message, exc.details))
     except BaseException as exc:  # noqa: BLE001 - reported to the parent, not to the visitor
+        import traceback
+
+        logger.error("analysis child crashed: %s: %s\n%s", type(exc).__name__, exc, traceback.format_exc())
         conn.send(("crash", f"{type(exc).__name__}: {exc}"))
     finally:
         try:
@@ -350,6 +356,7 @@ async def _analyze_with_deadline(analyzer: FlowAnalyzer, request: AnalyzeRequest
         return SankeyPayload.model_validate(message[1])
     if message[0] == "error":
         raise HTTPException(status_code=int(message[1]), detail={"message": message[2], "details": message[3]})
+    logger.error("analysis child reported: %s", message[1] if len(message) > 1 else message)
     raise HTTPException(status_code=500, detail={"message": "The analysis stopped unexpectedly.", "details": {}})
 
 
