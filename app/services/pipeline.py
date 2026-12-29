@@ -113,6 +113,7 @@ def estimate_root_load(
     to_block: int,
     budget_logs: int,
     budget_addresses: int = 400,
+    probe_seconds_budget: float = 15.0,
 ) -> None:
     """Refuse a root whose own activity cannot fit the budget, before the walk.
 
@@ -131,6 +132,7 @@ def estimate_root_load(
     if read_contract is None or read_participant is None:
         return
     blocks = max(1, int(to_block) - int(from_block) + 1)
+    started = time.monotonic()
     try:
         root_logs = read_contract(target, from_block, from_block)
         probe = max(len(root_logs), len(read_participant(target, from_block, from_block)))
@@ -138,6 +140,23 @@ def estimate_root_load(
         # A provider that refuses the probe is a different failure, and the walk
         # reports it with its own message rather than this one guessing.
         return
+    # The probe reads one block. When even that is slow, the window behind it
+    # is not something a single trace can answer: the request would spend its
+    # budget waiting on the provider before the walk had read anything.
+    probe_seconds = time.monotonic() - started
+    if probe_seconds > probe_seconds_budget:
+        raise AnalysisTooLargeError(
+            f"This root is too large for one trace: reading one block of its activity took "
+            f"{probe_seconds:.0f}s, and the {blocks}-block window asks for {blocks} times that. "
+            "Narrow the block window, lower the trace depth, or start from the wallet that received the funds.",
+            details={
+                "chain": chain,
+                "target": target,
+                "blocks": blocks,
+                "probe_seconds": round(probe_seconds, 1),
+                "probe_seconds_budget": probe_seconds_budget,
+            },
+        )
     estimate = probe * blocks
     # Transfers are the visible cost; addresses are the real one. Every
     # counterparty is another provider call, and one block of a busy contract
