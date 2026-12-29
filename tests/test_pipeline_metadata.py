@@ -258,3 +258,39 @@ def test_a_quiet_first_block_does_not_hide_a_busy_window() -> None:
     with pytest.raises(AnalysisTooLargeError) as raised:
         estimate_root_load("ethereum", QuietStart(), "0xWETH", 100, 150, 5_000, 400)
     assert raised.value.details["addresses_in_first_block"] == 20
+
+
+def test_a_contract_root_is_bounded_by_its_window() -> None:
+    """A token contract at a thousand blocks is the case that walked past every
+    estimate: its activity grows with the window, so the window is what is
+    capped."""
+
+    from app.core.exceptions import AnalysisTooLargeError
+    from app.services.pipeline import estimate_root_load
+
+    class Token:
+        def is_contract(self, address):
+            return True
+
+        def get_transfer_logs_for_contract(self, address, from_block, to_block):
+            return []
+
+        def get_transfer_logs_for_participant(self, address, from_block, to_block):
+            return []
+
+    with pytest.raises(AnalysisTooLargeError) as raised:
+        estimate_root_load("ethereum", Token(), "0xWETH", 21000000, 21001000, 5_000, 400, 15.0, 200)
+    assert raised.value.status_code == 422
+    assert raised.value.details["blocks"] == 1_001
+    assert raised.value.details["contract_root_max_blocks"] == 200
+
+    # A wallet root of the same width is refused on the address estimate
+    # instead, which is the bound a wallet has: one read per address.
+    class Wallet(Token):
+        def is_contract(self, address):
+            return False
+
+    with pytest.raises(AnalysisTooLargeError) as wallet_raised:
+        estimate_root_load("ethereum", Wallet(), "0xwallet", 21000000, 21001000, 5_000, 400, 15.0, 200)
+    assert "contract_root_max_blocks" not in wallet_raised.value.details
+    assert wallet_raised.value.details["estimated_addresses"] == 1_001

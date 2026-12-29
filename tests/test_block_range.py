@@ -104,13 +104,15 @@ def test_reversed_range_is_a_caller_error_not_a_gateway_failure():
         assert caught.value.details == {"from_block": 200, "to_block": 100}
 
 
-def test_an_api_refusal_keeps_the_range_message_and_status():
+def test_an_api_refusal_keeps_the_range_message_and_status(monkeypatch):
     """The 422 survives the route's error mapping, with its message intact."""
 
     from fastapi.testclient import TestClient
 
     from app.core.exceptions import InvalidRangeError
     from app.main import create_app
+
+    monkeypatch.setenv("SKELF_ANALYSIS_INPROCESS", "1")
 
     class Analyzer:
         def __init__(self, settings):
