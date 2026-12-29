@@ -404,6 +404,9 @@ class MlRiskAssessment(BaseModel):
     # complete data, and the count says how much of the list took two asks.
     history_retry_note: str | None = None
     wallets_scored: int = Field(default=0, ge=0)
+    # The artifact's own flag, carried so a machine reading this response can
+    # tell a provisional ranking from a settled one without reading the card.
+    provisional: bool = False
     note: str
 
 
