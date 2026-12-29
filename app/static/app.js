@@ -805,6 +805,13 @@ function provenanceLines(payload) {
         `Following ${followed}, ${formatAmount(attributed)} of the ${formatAmount(rootOutflow)} that left the traced wallet is ` +
           `placed on a specific transfer, ${countText(trail.attributed_depth, "hop")} out. The rest stops at an earlier hop or is still sitting in a wallet.`,
       );
+    } else if (!hops && !rootOutflow && transfersRead === 0) {
+      // "The token carrying most of this case" implies there is one. On a window
+      // with nothing read there is no token to name and no trail to test.
+      lines.push(
+        "The trail follows one token at a time, and it was not tested here: no transfer was read in this window, so there " +
+          "is nothing to follow and nothing to place.",
+      );
     } else if (!hops && !rootOutflow) {
       lines.push(
         `The trail follows one token at a time. It followed ${followed}, and no ${transferNoun} out of the traced wallet in this ` +
