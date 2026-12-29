@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.core.chains import get_chain_config
 from app.models.schemas import (
+    AnalysisProfile,
     ComplaintPackage,
     ExchangeTouchpoint,
     FreezeRequestDraft,
@@ -181,6 +182,7 @@ def build_complaint_package(
             nodes=nodes,
             complaint_reference=complaint_reference,
             complainant_name=complainant_name,
+            profile=md.analysis_profile,
         )
         for touchpoint in touchpoints
     ]
@@ -236,6 +238,47 @@ def _node_label(payload: SankeyPayload, index: int) -> str:
     return f"node-{index}"
 
 
+FREEZE_OPENINGS: dict[str, str] = {
+    "incident_response": (
+        "We are investigating the movement of suspected criminal proceeds traced on {chain}."
+    ),
+    "defi_audit": (
+        "We are reviewing the activity of a wallet on {chain} as part of a DeFi protocol audit. "
+        "This letter asserts no theft and names no victim: the wallet below is the subject of the "
+        "review, not a complainant."
+    ),
+    "compliance_reporting": (
+        "We are reviewing the activity of a wallet on {chain} for compliance reporting. This letter "
+        "asserts no theft and names no victim: the wallet below is the subject of the review, not a "
+        "complainant."
+    ),
+}
+
+
+# A profile added later inherits the cautious opening, never the theft framing:
+# the accident to avoid is a new review type quietly claiming a crime.
+DEFAULT_FREEZE_OPENING = (
+    "We are reviewing the activity of a wallet on {chain} as part of an assessment. This letter "
+    "asserts no theft and names no victim: the wallet below is the subject of the review, not a "
+    "complainant."
+)
+
+
+def _freeze_opening(*, profile: AnalysisProfile, chain_name: str) -> str:
+    """The first sentence of a freeze letter, which has to match its profile.
+
+    Every letter used to open by asserting funds were taken from the traced
+    wallet. Under the audit and compliance profiles the entered address is the
+    subject of a review, not a victim, so that sentence stated a theft the case
+    never claimed - in the one document that leaves the tool and reaches an
+    outside party. A freeze request built on a misidentified victim is one the
+    exchange discards, or acts on.
+    """
+
+    template = FREEZE_OPENINGS.get(profile, DEFAULT_FREEZE_OPENING)
+    return template.format(chain=chain_name)
+
+
 def _build_freeze_request(
     *,
     touchpoint: ExchangeTouchpoint,
@@ -243,6 +286,7 @@ def _build_freeze_request(
     nodes: dict[str, object],
     complaint_reference: str | None,
     complainant_name: str | None,
+    profile: AnalysisProfile,
 ) -> FreezeRequestDraft:
     node = nodes.get(touchpoint.address.lower())
     tx_hashes: list[str] = []
@@ -254,7 +298,8 @@ def _build_freeze_request(
     subject = f"Urgent: freeze and KYC preservation request - suspected fraud proceeds ({reference})"
     body = (
         f"To the Compliance / Law Enforcement Response Team ({platform}),\n\n"
-        f"We are investigating the movement of suspected criminal proceeds traced on {chain_name}.\n"
+        + _freeze_opening(profile=profile, chain_name=chain_name)
+        + "\n"
         f"The following wallet, associated with your platform, received funds linked to this case:\n\n"
         f"  Address: {touchpoint.address}\n"
         f"  First seen: {_fmt_ts(touchpoint.first_seen_at)}\n"
