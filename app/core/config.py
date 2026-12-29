@@ -34,6 +34,7 @@ class Settings(BaseModel):
     # estimate comes from one block of the window, so an oversized root is
     # refused in a second rather than after the instance is already stuck.
     analysis_log_budget: int = Field(default=5_000, ge=100, le=100_000)
+    analysis_address_budget: int = Field(default=400, ge=10, le=10_000)
     max_block_range: int = Field(default=5, ge=1, le=100_000)
     tron_api_url: str = Field(default="https://api.trongrid.io")
     tron_api_key: str | None = None
@@ -114,6 +115,7 @@ class Settings(BaseModel):
             max_block_range=int(os.getenv("MAX_BLOCK_RANGE", "5")),
             analysis_timeout_seconds=int(os.getenv("ANALYSIS_TIMEOUT_SECONDS", "120")),
             analysis_log_budget=int(os.getenv("ANALYSIS_LOG_BUDGET", "5000")),
+            analysis_address_budget=int(os.getenv("ANALYSIS_ADDRESS_BUDGET", "400")),
             tron_api_url=os.getenv("TRON_API_URL", "https://api.trongrid.io"),
             tron_api_key=os.getenv("TRON_API_KEY") or None,
             tron_max_block_range=int(os.getenv("TRON_MAX_BLOCK_RANGE", "50000")),

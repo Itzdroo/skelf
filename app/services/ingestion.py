@@ -159,7 +159,15 @@ class IngestionEngine:
                         )
                     )
             else:
-                fetched = [client.get_transfer_logs_for_participant(address, from_block, to_block) for address, _ in to_read]
+                # One provider call per address, one address at a time: the
+                # clock has to be read between them. Checking only at the depth
+                # boundary let a single level of a busy root run for minutes
+                # past its budget before anyone noticed.
+                fetched = []
+                for address, _depth in to_read:
+                    if clock is not None:
+                        clock.check("mid-walk")
+                    fetched.append(client.get_transfer_logs_for_participant(address, from_block, to_block))
 
             if clock is not None:
                 clock.check(f"depth {depth} of the walk")

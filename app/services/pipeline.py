@@ -112,6 +112,7 @@ def estimate_root_load(
     from_block: int,
     to_block: int,
     budget_logs: int,
+    budget_addresses: int = 400,
 ) -> None:
     """Refuse a root whose own activity cannot fit the budget, before the walk.
 
@@ -131,30 +132,47 @@ def estimate_root_load(
         return
     blocks = max(1, int(to_block) - int(from_block) + 1)
     try:
-        probe = max(
-            len(read_contract(target, from_block, from_block)),
-            len(read_participant(target, from_block, from_block)),
-        )
+        root_logs = read_contract(target, from_block, from_block)
+        probe = max(len(root_logs), len(read_participant(target, from_block, from_block)))
     except AnalyzerError:
         # A provider that refuses the probe is a different failure, and the walk
         # reports it with its own message rather than this one guessing.
         return
     estimate = probe * blocks
-    if estimate <= budget_logs:
+    # Transfers are the visible cost; addresses are the real one. Every
+    # counterparty is another provider call, and one block of a busy contract
+    # can hold dozens of them. A root that fans out to a thousand addresses
+    # spends the whole budget waiting on latency, whatever its log count says.
+    counterparties = {
+        neighbor for log in root_logs for neighbor in _neighbors(log) if neighbor
+    }
+    estimate_addresses = max(1, len(counterparties)) * blocks
+    if estimate <= budget_logs and estimate_addresses <= budget_addresses:
         return
     raise AnalysisTooLargeError(
-        f"This root is too large for one trace: one block of the window holds {probe} transfer(s), "
-        f"so the {blocks}-block window is about {estimate:,} against a budget of {budget_logs:,}. "
-        "Narrow the block window, lower the trace depth, or start from the wallet that received the funds.",
+        f"This root is too large for one trace: one block of the window holds {probe} transfer(s) "
+        f"across {len(counterparties)} address(es), so the {blocks}-block window is about {estimate:,} "
+        f"transfer(s) and {estimate_addresses:,} address reads against a budget of {budget_logs:,} "
+        f"and {budget_addresses:,}. Narrow the block window, lower the trace depth, or start from the "
+        "wallet that received the funds.",
         details={
             "chain": chain,
             "target": target,
             "transfers_in_first_block": probe,
+            "addresses_in_first_block": len(counterparties),
             "blocks": blocks,
             "estimated_transfers": estimate,
+            "estimated_addresses": estimate_addresses,
             "budget_logs": budget_logs,
+            "budget_addresses": budget_addresses,
         },
     )
+
+
+def _neighbors(log: dict[str, Any]) -> list[str]:
+    from app.services.ingestion import extract_transfer_neighbors
+
+    return extract_transfer_neighbors(log)
 
 
 def refuse_contract_root(chain: str, client: Any, target: str) -> None:
@@ -308,6 +326,7 @@ class FlowAnalyzer:
                 resolved_from,
                 min(resolved_to, resolved_from + client.max_block_range - 1),
                 int(getattr(self.settings, "analysis_log_budget", 5_000)),
+                int(getattr(self.settings, "analysis_address_budget", 400)),
             )
         if budget is not None:
             budget.check("before the walk")
