@@ -126,3 +126,17 @@ def test_model_card_names_every_rejected_feature() -> None:
     assert rejected
     missing = [name for name in rejected if f"`{name}`" not in card]
     assert not missing, f"the card does not name these zero-weight features: {missing}"
+
+
+def test_the_provisional_flag_reaches_the_response_schema() -> None:
+    """A flag only the artifact and the card carry is a claim nobody reading a
+    ranking ever sees. The API field is what the panel and the case file read."""
+
+    from app.models.schemas import MlRiskAssessment
+    from app.services.ml.model import RiskModel
+
+    artifact = json.loads(ARTIFACT.read_text())
+    model = RiskModel.load(ARTIFACT)
+    assert model.provisional is PROVISIONAL
+    assert "provisional" in MlRiskAssessment.model_fields
+    assert artifact["provisional"] is PROVISIONAL

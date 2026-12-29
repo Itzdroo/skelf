@@ -53,6 +53,11 @@ class RiskModel:
     bands: dict[str, float]
     caveat: str
     dataset: dict
+    # The artifact says whether the model is provisional, and the API, the panel
+    # and the case file all say it where a reader meets a score. A flag that
+    # only the artifact and the card carry is a claim nobody reading a ranking
+    # ever sees.
+    provisional: bool = False
 
     @classmethod
     def load(cls, path: Path) -> "RiskModel":
@@ -96,6 +101,7 @@ class RiskModel:
                 for key, value in (payload.get("bands") or {"high": 0.75, "medium": 0.5}).items()
             },
             caveat=str(payload.get("caveat", "")),
+            provisional=bool(payload.get("provisional", False)),
             dataset=dict(payload.get("dataset") or {}),
         )
 
