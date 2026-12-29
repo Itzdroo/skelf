@@ -262,7 +262,13 @@
           <li>Paid tiers, team case management, and an API with an uptime commitment.</li>
           <li>A curated label corpus or named-entity attribution.</li>
           <li>Other EVM chains: they are wired through the same registry but have only been smoke-tested.</li>
-          <li>TRC-721 (NFT) transfers on TRON, and TRON contract addresses as a trace root.</li>
+          <li>TRC-721 (NFT) transfers on TRON.</li>
+          <li>
+            TRON contract addresses as a trace root: they are refused with a message rather than traced,
+            because the address-scoped endpoint answers for a contract with the contract's own transfers,
+            which for a token is its whole activity on the chain. On Ethereum a token contract as the root
+            is a real question and still runs.
+          </li>
         </ul>
       </section>
 
