@@ -70,7 +70,11 @@ def test_the_served_file_carries_the_shipped_provisional_sentence(served_text: s
 def test_the_served_file_carries_the_re_taken_figure(served_text: str) -> None:
     """The figure in the file is the one the caveat states, not an older probe."""
 
-    assert squash("6.3% land in the high band") in squash(served_text)
+    # The figure is taken from the sentence itself, so a re-taken number does not
+    # need a second place updated - only a regenerated file.
+    share = re.search(r"(\d+\.\d+)% land in the high band", shipped_sentence())
+    assert share, "the shipped sentence no longer states the false-positive share"
+    assert squash(f"{share.group(1)}% land in the high band") in squash(served_text)
     assert squash("has not been re-taken") not in squash(served_text)
 
 
