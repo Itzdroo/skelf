@@ -685,3 +685,8 @@ html[data-theme="editorial"] .owner-panel {
   font-size: 11.5px;
   line-height: 1.45;
 }
+
+.tier-terms {
+    min-height: 0;
+  }
+}
