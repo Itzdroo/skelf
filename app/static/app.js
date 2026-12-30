@@ -1015,6 +1015,13 @@ function renderReport(payload) {
   title.textContent = report.title;
   const summary = document.createElement("p");
   summary.textContent = report.summary;
+  // The paragraph a complainant reads first, before the profile's own summary.
+  if (report.plain_summary) {
+    const plain = document.createElement("p");
+    plain.className = "plain-summary";
+    plain.textContent = report.plain_summary;
+    reportPanel.append(plain);
+  }
   const metricGrid = document.createElement("div");
   metricGrid.className = "mini-metrics";
 
@@ -2611,6 +2618,7 @@ function buildReportHtml(payload) {
       <span>${escapeHtml(generated)}</span>
     </div>
     <h1>${escapeHtml(report.title || "Investigation Report")}</h1>
+    ${report.plain_summary ? `<p class="plain-summary">${escapeHtml(report.plain_summary)}</p>` : ""}
     <p class="lede">${escapeHtml(report.summary || "")}</p>
     ${cutNotice}
     <div class="meta">

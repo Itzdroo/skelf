@@ -1003,3 +1003,12 @@ html[data-theme="editorial"] .rank-row {
   line-height: 1.4;
   color: var(--muted);
 }
+
+/* The paragraph a complainant reads first: larger than body text, and quieter
+   than a heading, so it reads as an explanation rather than a claim. */
+.plain-summary {
+  font-size: 1.02rem;
+  line-height: 1.55;
+  margin: 0.2rem 0 0.9rem;
+  max-width: 68ch;
+}
