@@ -487,7 +487,7 @@ function mlNoteWithFallback(ml) {
  * reader cannot see.
  */
 const PROVISIONAL_SENTENCE =
-  "The model is provisional. On 126 ordinary wallets it never saw, 6.3% land in the high band, " +
+  "The model is provisional. On 126 ordinary wallets it never saw, 5.6% land in the high band, " +
   "and the precision figures are measured on a sample missing the busiest ordinary wallets.";
 
 function renderMlRisk(ml, metadata = {}) {
