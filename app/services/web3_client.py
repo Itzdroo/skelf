@@ -47,6 +47,11 @@ PROVIDER_MARKERS = (
 # that the next trace asks the primary again.
 PRIMARY_REFUSAL_WINDOW_SECONDS = 60.0
 
+# How long to wait before the second decimals() attempt. A refusal that clears is
+# usually a rate limit or a provider hiccup, so one short retry covers it; a
+# contract that reverts will refuse again immediately.
+DECIMALS_RETRY_SECONDS = 0.5
+
 
 def provider_label(url: str | None) -> str:
     """A name for the provider an endpoint belongs to, safe to log."""
@@ -333,7 +338,15 @@ class EthereumClient:
 
         symbol = self._read_symbol(checksum) or f"TKN-{checksum[2:8]}"
         decimals = self._read_decimals(checksum)
-        metadata = TokenMetadata(contract_address=checksum, symbol=symbol, decimals=decimals)
+        metadata = TokenMetadata(
+            contract_address=checksum,
+            symbol=symbol,
+            # 18 is the arithmetic default the ERC-20 standard names, and it is
+            # used only to keep the vector shaped; the flag says the number was
+            # never read, so the amounts are marked rather than trusted.
+            decimals=decimals if decimals is not None else 18,
+            decimals_assumed=decimals is None,
+        )
         self._token_cache[cache_key] = metadata
         return metadata
 
@@ -361,18 +374,31 @@ class EthereumClient:
             return value.rstrip(b"\x00").decode("utf-8", errors="ignore") or None
         return str(value)[:32] if value is not None else None
 
-    def _read_decimals(self, contract_address: str) -> int:
-        try:
-            value = self._rpc_call(
-                lambda: self.w3.eth.contract(address=contract_address, abi=ERC20_STRING_ABI)
-                .functions.decimals()
-                .call(),
-                "read token decimals",
-            )
-            decimals = int(value)
-            return decimals if 0 <= decimals <= 255 else 18
-        except Exception:
-            return 18
+    def _read_decimals(self, contract_address: str) -> int | None:
+        """The token's decimals, or None when no provider would answer.
+
+        None is the honest answer and it is what the caller gets: an earlier
+        version returned 18 on any failure, which turned "we could not ask" into
+        a real number and made every amount for that token wrong by a factor of
+        10^(d-18). The read is attempted twice - the second attempt is the retry
+        a transient refusal needs - and only then given up on.
+        """
+
+        for attempt in range(2):
+            try:
+                value = self._rpc_call(
+                    lambda: self.w3.eth.contract(address=contract_address, abi=ERC20_STRING_ABI)
+                    .functions.decimals()
+                    .call(),
+                    "read token decimals",
+                )
+                decimals = int(value)
+                return decimals if 0 <= decimals <= 255 else None
+            except Exception:
+                if attempt == 0:
+                    time.sleep(DECIMALS_RETRY_SECONDS)
+                    continue
+        return None
 
     def _block_chunks(self, from_block: int, to_block: int) -> Iterable[tuple[int, int]]:
         chunk_size = self.settings.block_chunk_size
