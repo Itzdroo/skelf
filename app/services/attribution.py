@@ -73,6 +73,25 @@ def _steps(events: Iterable[DecodedTransferEvent], token_symbol: str | None) -> 
     return sorted(steps, key=lambda step: (step.timestamp or 0, step.block_number, step.log_index))
 
 
+def _gross_flow_note(case_value: float, root_outflow: float) -> list[str]:
+    """A sentence when the case's transfers carry far more than the root sent.
+
+    ``case_value`` sums every transfer of the followed token, so value that cycles
+    back through the case is counted again on the way in. Euler's window carries
+    twice the loss that way, and a share computed against the gross reads as half
+    of what it is. The number stays - it is what the trace read - but the reader
+    is told why it can exceed the money at stake.
+    """
+
+    if root_outflow <= 0 or case_value <= root_outflow * 1.5:
+        return []
+    return [
+        f"The transfers in this case carry {case_value:,.4f}, which is more than the "
+        f"{root_outflow:,.4f} that left the traced wallet: value that cycles back through the case is counted "
+        "again on the way in, so a share measured against the total understates it."
+    ]
+
+
 def build_trail(
     events: Iterable[DecodedTransferEvent],
     *,
@@ -226,7 +245,7 @@ def build_trail(
         value_share=round(min(1.0, attributed_value / case_value), 6) if case_value else 0.0,
         dust_threshold=dust_threshold,
         unattributed_outflows=unattributed,
-        notes=notes,
+        notes=notes + _gross_flow_note(case_value, root_outflow),
     )
 
 
