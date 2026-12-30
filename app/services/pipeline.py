@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import time
+from dataclasses import dataclass
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
@@ -120,6 +121,14 @@ class AnalysisBudget:
         )
 
 
+@dataclass(frozen=True)
+class RootBound:
+    """The window a root's measured activity allows, and the reason it was cut."""
+
+    blocks: int
+    message: str
+
+
 def estimate_root_load(
     chain: str,
     client: Any,
@@ -129,8 +138,8 @@ def estimate_root_load(
     budget_logs: int,
     budget_addresses: int = 400,
     probe_seconds_budget: float = 15.0,
-    contract_root_max_blocks: int = 200,
-) -> None:
+    budget_seconds: float = 120.0,
+) -> RootBound | None:
     """Refuse a root whose own activity cannot fit the budget, before the walk.
 
     One block of the window is read from both directions and multiplied by the
@@ -148,28 +157,12 @@ def estimate_root_load(
     if read_contract is None or read_participant is None:
         return
     blocks = max(1, int(to_block) - int(from_block) + 1)
-    # A contract root's activity grows with the window and nothing else bounds
-    # it: a token contract at a thousand blocks was the case that walked past
-    # every estimate and held the demo. Wallets are bounded by the address cap;
-    # a contract is bounded here, by the window it is asked to read.
-    contract_check = getattr(client, "is_contract", None)
-    if callable(contract_check):
-        try:
-            is_contract_root = bool(contract_check(target))
-        except AnalyzerError:
-            is_contract_root = False
-        if is_contract_root and blocks > contract_root_max_blocks:
-            raise AnalysisTooLargeError(
-                f"This root is a contract, and a contract's activity grows with the window: {blocks} blocks "
-                f"is past the {contract_root_max_blocks} a single trace can read. Narrow the block window to "
-                f"{contract_root_max_blocks} blocks or fewer, or start from the wallet that received the funds.",
-                details={
-                    "chain": chain,
-                    "target": target,
-                    "blocks": blocks,
-                    "contract_root_max_blocks": contract_root_max_blocks,
-                },
-            )
+    # Being a contract says nothing about load: a Safe multisig root holds value
+    # and emits almost nothing, while a token contract churns thousands of rows a
+    # block. The rule that used to sit here refused any contract root past a fixed
+    # block count, which would have refused the WazirX case from its multisig
+    # while saying nothing about the token contract that actually hurt. What
+    # bounds a trace is measured activity, so that is what is used below.
     # One block is a sample of a window, and a quiet block is a lie: the first
     # WETH window looked empty because the block sampled happened to carry
     # nothing for it, while the walk behind it still took minutes. Read both
@@ -205,7 +198,6 @@ def estimate_root_load(
                 "probe_seconds_budget": probe_seconds_budget,
             },
         )
-    estimate = probe * blocks
     # Transfers are the visible cost; addresses are the real one. Every
     # counterparty is another provider call, and one block of a busy contract
     # can hold dozens of them. A root that fans out to a thousand addresses
@@ -213,26 +205,52 @@ def estimate_root_load(
     counterparties = {
         neighbor for log in root_logs for neighbor in _neighbors(log) if neighbor
     }
-    estimate_addresses = max(1, len(counterparties)) * blocks
-    if estimate <= budget_logs and estimate_addresses <= budget_addresses:
-        return
-    raise AnalysisTooLargeError(
-        f"This root is too large for one trace: one block of the window holds {probe} transfer(s) "
-        f"across {len(counterparties)} address(es), so the {blocks}-block window is about {estimate:,} "
-        f"transfer(s) and {estimate_addresses:,} address reads against a budget of {budget_logs:,} "
-        f"and {budget_addresses:,}. Narrow the block window, lower the trace depth, or start from the "
-        "wallet that received the funds.",
-        details={
-            "chain": chain,
-            "target": target,
-            "transfers_in_first_block": probe,
-            "addresses_in_first_block": len(counterparties),
-            "blocks": blocks,
-            "estimated_transfers": estimate,
-            "estimated_addresses": estimate_addresses,
-            "budget_logs": budget_logs,
-            "budget_addresses": budget_addresses,
-        },
+    per_block_logs = max(1, probe)
+    per_block_addresses = max(1, len(counterparties))
+
+    # Three bounds, all measured on this root's own busiest sampled block: rows
+    # against the log budget, address reads against the address budget, and the
+    # time the probe took against the analysis clock. The tightest one wins.
+    by_logs = budget_logs // per_block_logs
+    by_addresses = budget_addresses // per_block_addresses
+    by_time = int(budget_seconds / probe_seconds) if probe_seconds > 0 else blocks
+    allowed = min(by_logs, by_addresses, by_time)
+
+    if allowed >= blocks:
+        return None
+    if allowed < 1:
+        # Not a window that can be narrowed: a single block of this root is past
+        # a budget, so no trace of it fits. This is the only refusal left.
+        raise AnalysisTooLargeError(
+            f"This root is too large for one trace: one block of the window holds {probe} transfer(s) "
+            f"across {len(counterparties)} address(es), and one block alone is past a budget of "
+            f"{budget_logs:,} transfer(s), {budget_addresses:,} address reads and {budget_seconds:.0f}s. "
+            "Lower the trace depth, or start from the wallet that received the funds.",
+            details={
+                "chain": chain,
+                "target": target,
+                "transfers_in_first_block": probe,
+                "addresses_in_first_block": len(counterparties),
+                "blocks": blocks,
+                "budget_logs": budget_logs,
+                "budget_addresses": budget_addresses,
+                "budget_seconds": budget_seconds,
+            },
+        )
+
+    reason = min(
+        [("log budget", by_logs), ("address budget", by_addresses), ("time budget", by_time)],
+        key=lambda pair: pair[1],
+    )[0]
+    return RootBound(
+        blocks=allowed,
+        message=(
+            f"The window was narrowed from {blocks} to {allowed} blocks: the busiest sampled block of this "
+            f"root carried {probe} transfer(s) across {len(counterparties)} address(es) in {probe_seconds:.1f}s, "
+            f"so the full window would be about {probe * blocks:,} transfer(s) and "
+            f"{len(counterparties) * blocks:,} address reads. The {reason} is what limits it "
+            f"({budget_logs:,} transfers, {budget_addresses:,} address reads, {budget_seconds:.0f}s)."
+        ),
     )
 
 
@@ -397,10 +415,11 @@ class FlowAnalyzer:
             reset_credits_spent()
         refuse_contract_root(request.chain, client, request.target)
 
+        root_bound_warning: str | None = None
         resolver = getattr(client, "resolve_block_range", None)
         if resolver is not None:
             resolved_from, resolved_to = resolver(request.from_block, request.to_block)
-            estimate_root_load(
+            root_bound = estimate_root_load(
                 request.chain,
                 client,
                 request.target,
@@ -409,8 +428,13 @@ class FlowAnalyzer:
                 int(getattr(self.settings, "analysis_log_budget", 5_000)),
                 int(getattr(self.settings, "analysis_address_budget", 400)),
                 float(getattr(self.settings, "analysis_probe_seconds", 15)),
-                int(getattr(self.settings, "contract_root_max_blocks", 200)),
+                float(getattr(self.settings, "analysis_timeout_seconds", 120)),
             )
+            if root_bound is not None:
+                # Bounded, not refused: the trace runs on the window its own
+                # measured activity can answer, and says what it left out.
+                resolved_to = min(resolved_to, resolved_from + root_bound.blocks - 1)
+                root_bound_warning = root_bound.message
         if budget is not None:
             budget.check("before the walk")
             # The walk reads through the client, and the client retries on a
@@ -430,6 +454,9 @@ class FlowAnalyzer:
             budget.check("after the transfer fetch")
         decoded_events: list[DecodedTransferEvent] = []
         warnings = list(ingestion_result.warnings)
+        if root_bound_warning:
+            warnings.append(root_bound_warning)
+        assumed_decimals: dict[str, str] = {}
         if not ingestion_result.raw_logs and get_chain_config(request.chain).family == "tron":
             warnings.append(
                 "No TRC-20 transfers involving this address in the block window. TRON traces start from a "
@@ -440,6 +467,10 @@ class FlowAnalyzer:
             try:
                 block_timestamp = client.get_block_timestamp(int(raw_log["blockNumber"]))
                 token_metadata = client.get_token_metadata(raw_log["address"])
+                if getattr(token_metadata, "decimals_assumed", False):
+                    assumed_decimals.setdefault(
+                        token_metadata.contract_address.lower(), token_metadata.symbol
+                    )
                 explicit_abi = self._safe_contract_abi(request.chain, raw_log["address"], warnings)
                 decoded_event = self.decoder.decode(
                     raw_log,
@@ -489,6 +520,12 @@ class FlowAnalyzer:
             token_symbol=dominant_token(decoded_events),
         )
         warnings.extend(_coverage_warnings(coverage, conservation))
+        # An amount built on a decimals count nobody could read is an assumption,
+        # not a measurement: name the tokens so a reader knows which numbers in
+        # this case are not what they appear to be.
+        assumed_warning = _assumed_decimals_warning(assumed_decimals)
+        if assumed_warning and len(warnings) < 25:
+            warnings.append(assumed_warning)
         feature_result = self.feature_store.analyze(
             graph,
             decoded_events,
@@ -703,6 +740,25 @@ def _dominant_contract(events: list[DecodedTransferEvent]) -> str | None:
     if not totals:
         return None
     return max(totals.items(), key=lambda item: item[1])[0]
+
+
+def _assumed_decimals_warning(assumed: dict[str, str]) -> str | None:
+    """Name the tokens whose amounts rest on a decimals count nobody read.
+
+    An amount built on an assumed decimals count is not a measurement, and the
+    reader has to be able to tell which numbers in this case are assumptions.
+    """
+
+    if not assumed:
+        return None
+    symbols = sorted(assumed.values())
+    named = ", ".join(symbols[:3])
+    more = "" if len(symbols) <= 3 else f" and {len(symbols) - 3} more"
+    return (
+        f"Amounts for {named}{more} assume 18 decimals: the contract did not answer decimals() "
+        "after a retry, so those amounts may be wrong by a factor of ten, and they are left out "
+        "of the risk model's value features."
+    )
 
 
 def _coverage_warnings(coverage: Any, conservation: Any) -> list[str]:
