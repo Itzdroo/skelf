@@ -70,6 +70,23 @@ def _user_for_refresh_token(url: str, key: str, refresh_token: str) -> dict[str,
     }
 
 
+@router.get("/config")
+def auth_config(request: Request) -> dict[str, str]:
+    """What the page needs to start a sign-in. Both values are public by design.
+
+    The anon key goes in the browser anyway - Row Level Security is what stops one
+    account reading another's rows - so serving it here keeps one source of truth
+    for it instead of a copy pasted into a script tag.
+    """
+
+    settings = request.app.state.settings
+    return {
+        "supabase_url": (getattr(settings, "supabase_url", "") or "").rstrip("/"),
+        "supabase_anon_key": getattr(settings, "supabase_anon_key", "") or "",
+        "providers": ["github"],
+    }
+
+
 @router.post("/session")
 def create_session(body: SessionRequest, request: Request, response: Response) -> dict[str, Any]:
     """Turn the tokens Supabase handed the browser into one cookie."""

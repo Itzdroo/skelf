@@ -5,8 +5,18 @@
 // privacy page says the only cookie we set is the session one, and this keeps
 // that sentence true.
 
-const SUPABASE_URL = window.SKELF_SUPABASE_URL || "";
-const SUPABASE_KEY = window.SKELF_SUPABASE_ANON_KEY || "";
+// Fetched rather than baked into the page: one source of truth for the public
+// key, and a deployment without it can say so instead of showing a dead button.
+let SUPABASE_URL = "";
+let SUPABASE_KEY = "";
+
+async function loadConfig() {
+  const response = await fetch("/api/auth/config");
+  if (!response.ok) return;
+  const config = await response.json();
+  SUPABASE_URL = config.supabase_url || "";
+  SUPABASE_KEY = config.supabase_anon_key || "";
+}
 const errorNode = document.getElementById("login-error");
 
 function showError(message) {
@@ -34,6 +44,7 @@ async function challengeFor(verifier) {
 }
 
 async function startGithub() {
+  if (!SUPABASE_URL || !SUPABASE_KEY) await loadConfig();
   if (!SUPABASE_URL || !SUPABASE_KEY) {
     showError("Sign-in is not configured on this deployment.");
     return;
@@ -82,6 +93,8 @@ async function finishPkce(code) {
 document.getElementById("github-signin")?.addEventListener("click", () => {
   startGithub().catch(() => showError("Sign-in could not start. Try again."));
 });
+
+loadConfig().catch(() => showError("Sign-in is not configured on this deployment."));
 
 const params = new URLSearchParams(window.location.search);
 const code = params.get("code");
