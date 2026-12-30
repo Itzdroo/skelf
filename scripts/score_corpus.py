@@ -62,14 +62,41 @@ def _run(case: dict, value_following: bool):
     ids = {str(node.get("id", "")).lower() for node in body.get("nodes", [])}
     found = [wallet for wallet in case["reached"] if wallet.lower() in ids]
     meta = body.get("metadata") or {}
-    return {
-        "found": found,
-        "missing": [wallet for wallet in case["reached"] if wallet.lower() not in ids],
-        "nodes": meta.get("graph_node_count"),
-        "links": meta.get("graph_link_count"),
-        "seconds": round(elapsed, 1),
-        "warnings": len(meta.get("warnings") or []),
-    }
+    return (
+        {
+            "found": found,
+            "missing": [wallet for wallet in case["reached"] if wallet.lower() not in ids],
+            "nodes": meta.get("graph_node_count"),
+            "links": meta.get("graph_link_count"),
+            "seconds": round(elapsed, 1),
+            "warnings": len(meta.get("warnings") or []),
+        },
+        list(meta.get("warnings") or []),
+    )
+
+
+def _miss_reason(outcome: dict, warnings: list[str]) -> str:
+    """Why a labelled wallet did not appear, in the words of the run itself.
+
+    A miss with no reason is a dead end: the point of recording it is to know
+    whether the tracer stopped at a contract, ran out of budget, was refused by a
+    provider, or simply does not model that hop yet.
+    """
+
+    text = " ".join(warnings).lower()
+    if not outcome.get("nodes"):
+        return "the window read came back empty: no transfers, no nodes"
+    if "no token transfers in this window" in text:
+        return "the token read returned nothing for this window"
+    if "could not be completed" in text or "provider refused" in text:
+        return "a provider refused a read the case needed"
+    if "address cap" in text:
+        return "the address budget ran out before the wallet was reached"
+    if "is a contract" in text:
+        return "the trail stopped at a contract that was not followed"
+    if "not fetched" in text:
+        return "a hop below the traced depth was not fetched"
+    return "not reached, and the run does not say why"
 
 
 def main() -> None:
@@ -77,17 +104,45 @@ def main() -> None:
     parser.add_argument("--corpus", default=str(ROOT / "corpus" / "cases.json"))
     parser.add_argument("--value-following", choices=("on", "off"), default="off")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument(
+        "--misses-out",
+        default="",
+        help="write one JSON record per labelled wallet the run did not reach, with the reason",
+    )
     args = parser.parse_args()
 
     cases = _load(Path(args.corpus))
     results = []
+    misses: list[dict] = []
     for case in cases:
+        warnings: list[str] = []
         try:
-            outcome = _run(case, args.value_following == "on")
+            outcome, warnings = _run(case, args.value_following == "on")
         except Exception as exc:  # noqa: BLE001 - a case that cannot run is a result, not a crash
             outcome = {"found": [], "missing": case["reached"], "error": f"{type(exc).__name__}: {exc}"}
         outcome["id"] = case["id"]
         results.append(outcome)
+        for wallet in outcome["missing"]:
+            misses.append(
+                {
+                    "case_id": case["id"],
+                    "wallet": wallet.lower(),
+                    "chain": case["chain"],
+                    "start": case["start"],
+                    "window": [case["from_block"], case["to_block"]],
+                    "value_following": args.value_following == "on",
+                    "reason": _miss_reason(outcome, warnings),
+                    "warnings": warnings,
+                    "source": case["source"]["url"],
+                }
+            )
+
+    if args.misses_out:
+        target = Path(args.misses_out)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("w") as handle:
+            for record in misses:
+                handle.write(json.dumps(record, sort_keys=True) + "\n")
 
     if args.json:
         print(json.dumps(results, indent=2))
