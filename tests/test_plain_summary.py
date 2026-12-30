@@ -217,3 +217,42 @@ def test_a_non_fungible_exit_hop_is_not_reported_as_an_amount() -> None:
     fungible = SimpleNamespace(amount=1.0, token_symbol="USDT", entity=None, asset_standard="ERC20")
     money = build_plain_summary(exit_hop=fungible, trail=trail(), has_events=True)
     assert "Money left the wallet" in money
+
+
+def test_a_fan_out_counts_the_wallets_the_money_reached() -> None:
+    """One hop, ten recipients, one sender. Counting senders printed "passed
+    through 1 wallet" and then pointed at a single wallet that is not in the
+    list - on a case whose actual finding is a root paying ten wallets."""
+
+    hops = [step("root", f"recipient{index}") for index in range(10)]
+    text = build_plain_summary(
+        exit_hop=hop(symbol="USDT"),
+        trail=trail(hops),
+        has_events=True,
+        token_symbol="USDT",
+    )
+    assert "reached 10 wallets" in text
+    assert "1 wallet" not in text
+    assert "each of those wallets" in text
+
+
+def test_a_single_chain_counts_the_wallets_it_reached_too() -> None:
+    """The same sentence has to be true on a chain: three steps, three wallets
+    reached, and a singular sentence when only one wallet was."""
+
+    chain = build_plain_summary(
+        exit_hop=hop(symbol="USDT"),
+        trail=trail([step("root", "a"), step("a", "b"), step("b", "c")]),
+        has_events=True,
+        token_symbol="USDT",
+    )
+    assert "reached 3 wallets" in chain
+
+    single = build_plain_summary(
+        exit_hop=hop(symbol="USDT"),
+        trail=trail([step("root", "a")]),
+        has_events=True,
+        token_symbol="USDT",
+    )
+    assert "reached 1 wallet before" in single
+    assert "that wallet did with it" in single

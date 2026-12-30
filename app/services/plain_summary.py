@@ -80,6 +80,21 @@ def where_it_stopped(
     return STOPPED_AT_WALLET
 
 
+def _reached_wallets(hops: list[Any]) -> int:
+    """How many wallets the trail's value reached, not how many wallets sent it.
+
+    Counting distinct senders made a one-hop fan-out read as a single wallet: every
+    transfer in it comes from the traced wallet, so the paragraph said the money
+    "was passed through 1 wallet" while the report listed ten recipients. A root
+    paying ten wallets is a different finding from a clean chain through one
+    intermediary, and it is the one an investigator acts on.
+    """
+
+    recipients = {str(getattr(hop, "to_address", "") or "").lower() for hop in hops}
+    recipients.discard("")
+    return len(recipients)
+
+
 def build_plain_summary(
     *,
     exit_hop: Any,
@@ -97,7 +112,7 @@ def build_plain_summary(
         protocol_addresses=protocol_addresses,
     )
     hops = list(getattr(trail, "hops", []) or [])
-    depth = len({hop.from_address for hop in hops}) if hops else 0
+    reached = _reached_wallets(hops)
 
     if situation == NOT_FOLLOWED:
         if not has_events:
@@ -135,21 +150,23 @@ def build_plain_summary(
     if situation == STOPPED_AT_CONTRACT:
         return (
             f"Money left the wallet into a contract this case called, rather than into another person's wallet, so "
-            f"the trace follows it through that contract's own transfers. It reaches {depth} "
-            f"{'wallet' if depth == 1 else 'wallets'} on the way. A contract is not a place money sits: it is a step, "
+            f"the trace follows it through that contract's own transfers. It reaches {reached} "
+            f"{'wallet' if reached == 1 else 'wallets'} on the way. A contract is not a place money sits: it is a step, "
             "and the trace says what came out of it."
         )
 
     # STOPPED_AT_WALLET
     if _is_non_fungible(exit_hop):
         return (
-            f"A non-fungible token left the wallet - {_amount(exit_hop)} - and was passed through {depth} "
-            f"{'wallet' if depth == 1 else 'wallets'} before this trace lost sight of it. It is one asset rather "
-            "than an amount, so there is no sum to report; the report lists what each of those wallets did with it."
+            f"A non-fungible token left the wallet - {_amount(exit_hop)} - and reached {reached} "
+            f"{'wallet' if reached == 1 else 'wallets'} before this trace lost sight of it. It is one asset rather "
+            "than an amount, so there is no sum to report; the report lists what "
+            f"{'that wallet' if reached == 1 else 'each of those wallets'} did with it."
         )
     token = token_symbol or str(getattr(exit_hop, "token_symbol", "") or "the value")
     return (
-        f"Money left the wallet as {token} and was passed through {depth} "
-        f"{'wallet' if depth == 1 else 'wallets'} before this trace lost sight of it. The report lists what each of "
-        "those wallets did with it, which is what an investigator reads first."
+        f"Money left the wallet as {token} and reached {reached} "
+        f"{'wallet' if reached == 1 else 'wallets'} before this trace lost sight of it. The report lists what "
+        f"{'that wallet' if reached == 1 else 'each of those wallets'} did with it, which is what an investigator "
+        "reads first."
     )
