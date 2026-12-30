@@ -487,8 +487,8 @@ function mlNoteWithFallback(ml) {
  * reader cannot see.
  */
 const PROVISIONAL_SENTENCE =
-  "The model is provisional. On 126 ordinary wallets it never saw, 5.6% land in the high band, " +
-  "and the precision figures are measured on a sample missing the busiest ordinary wallets.";
+  "The model is provisional. On 177 ordinary wallets it never saw, 7.3% land in the high band, " +
+  "against 49.7% of scam wallets in the same set.";
 
 function renderMlRisk(ml, metadata = {}) {
   const panel = document.querySelector("#ml-panel");
