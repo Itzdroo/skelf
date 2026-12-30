@@ -5,8 +5,8 @@ trained 2026-12-15. The artifact that ships is `risk_model.json`; every version 
 under `models/` with its metrics in `models/manifest.json`.
 
 The artifact ships with `provisional: true`. Its false-positive measurement is reported under
-**False positives on the active end** below, re-taken on the shipped build on 30 December 2026: 126
-ordinary wallets from the frozen set, none of them used in training, averaging 0.20 with 5.6% in the
+**False positives on the active end** below, re-taken on the shipped build on 30 December 2026 on full
+histories: 177 ordinary wallets from the frozen set, none of them used in training, 7.3% of them in the
 high band. That is worse than the 16 December probe it replaces (127 wallets, 0.12, 2.4%), and it is
 the figure this card stands behind. What keeps the word provisional is a precision figure measured on a
 sample missing its hardest cases, the busiest ordinary wallets, and the fact that below about twenty
@@ -223,23 +223,39 @@ and 43% for known scam wallets. Activity alone is not what pushes a wallet up th
 **Re-taken on the shipped build, 30 December 2026.** The probe above describes the 16 December build,
 and the frozen set and the read path both changed after it. Re-run against the artifact that ships, on
 the frozen set's own ordinary wallets - 126 rows not cut at the page cap, none of them used in training
-- the same statistic is worse than the probe suggested: they average 0.20, their median is 0.07, and
-5.6% land in the high band against 48.7% of the set's scam wallets. The 51 censored ordinary rows, whose
+- the same statistic is worse than the probe suggested: 7.3% land in the high band against 49.7% of the
+set's scam wallets. The 51 censored ordinary rows, whose
 history was cut at the cap, average 0.31 with 3.9% in the high band; they are excluded from the figure
 above for the same reason they are excluded everywhere else in this card.
 
 That is a false-positive rate about two and a half times the one the earlier probe reported, on the
 population this model is most likely to flag by mistake, so the earlier number should not be quoted.
-`scripts/ml/frozen_eval.py` prints the same figures, and `tests/test_model_card_false_positive.py`
-holds this paragraph to them, so the card cannot drift from the artifact again.
+`scripts/ml/frozen_eval.py` prints the same figures on the rows it has, and
+`tests/test_model_card_false_positive.py` holds this card to them and to the full-history rows, so the card
+cannot drift from the artifact again.
+
+**The full-history re-read, 30 December 2026: the rate was 5.6% and it is 7.3%.** The frozen set was
+built with a 100-transfer cap, and 51 of its 177 ordinary wallets ran past it and were dropped - the
+busiest ones, which are the wallets most likely to be flagged by mistake. That made the published rate a
+measurement of the easy half. Every one of the 58 censored rows (51 ordinary, 7 scam) was re-read past the
+cap through Routescan, at up to a thousand transfers; the median wallet in that group turned out to have
+712. Features were rebuilt with the app's own builder and scored with the shipped artifact. On the
+censored rows the ordinary high-band share goes from 3.9% to 11.8%, and on the whole set the honest figure
+is 7.3% of 177 ordinary wallets in the high band against 49.7% of 165 scam wallets. The published number
+was flattering itself, and this is the number that replaces it. `app/data/ml/frozen_full_history.json`
+holds the re-read rows so the figure can be recomputed rather than trusted.
+
+The re-read reads the censored rows through Routescan while the uncensored rows keep their stored
+Blockscout features, so the measurement mixes two providers. On busy histories that costs little - the
+provider comparison above puts agreement above twenty transfers within 0.004 AUC - and every wallet in
+this group has hundreds.
 
 **The high band moved on 30 December 2026, from 0.947746 to 0.955.** The old boundary was set from the
-training holdout's distribution, and on the frozen set it put eight ordinary wallets in the high band.
-The two boundaries were compared on the same rows, with nothing else changed: 0.947746 flags 8 of 126
-ordinary wallets and catches 77 of 158 scam wallets; 0.955 flags 7 and catches the same 77. Exactly one
-wallet sits between the two boundaries and it is ordinary, so the move costs no detection. It is a small
-step and it is the last free one: on this sample the next whole wallet costs detections - 0.96 loses 7 of
-the 77, 0.99 loses 33.
+training holdout's distribution. The two boundaries were compared on the same rows, with nothing else
+changed: on full histories 0.947746 flags 14 of 177 ordinary wallets and catches 82 of 165 scam wallets;
+0.955 flags 13 and catches the same 82. Exactly one wallet sits between the two boundaries and it is
+ordinary, so the move costs no detection. It is a small step and it is the last free one: on the same
+rows 0.96 loses 7 of the 82 and 0.99 loses 35.
 
 The external-validation and scoring-view tables below were measured at the previous boundary, 0.947746,
 and their high-band shares have not been re-taken at 0.955.
