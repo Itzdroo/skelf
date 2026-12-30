@@ -90,3 +90,14 @@ def test_the_numerator_can_be_restricted_to_what_left_the_root() -> None:
 
     assert read_totals([outbound, inbound]) == {"ETH": 20.0}
     assert read_totals([outbound, inbound], root=root) == {"ETH": 10.0}
+
+
+def test_every_case_says_whether_it_is_held_out_and_why() -> None:
+    cases = load_cases()
+    for case_id, case in cases.items():
+        assert "held_out" in case, case_id
+        assert case.get("held_out_reason"), case_id
+    # The working cases are named, so a fix cannot quietly be tuned against a
+    # held-out one and still call it a holdout.
+    working = {case_id for case_id, case in cases.items() if case["held_out"] is False}
+    assert working == {"wazirx", "euler", "bybit"}

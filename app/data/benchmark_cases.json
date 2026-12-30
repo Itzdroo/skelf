@@ -10,7 +10,18 @@
       "to_block": 20331938,
       "depth": 2,
       "published_usd": 235000000,
-      "published": [{"symbol": "SHIB", "amount": 5430000000000}, {"symbol": "PEPE", "amount": 640000000000}]
+      "published": [
+        {
+          "symbol": "SHIB",
+          "amount": 5430000000000
+        },
+        {
+          "symbol": "PEPE",
+          "amount": 640000000000
+        }
+      ],
+      "held_out": false,
+      "held_out_reason": "Working case: this build has been debugged against it, so it cannot judge it."
     },
     {
       "id": "euler",
@@ -18,7 +29,14 @@
       "from_block": 16817993,
       "to_block": 16818102,
       "depth": 2,
-      "published": [{"symbol": "ETH", "amount": 96832}]
+      "published": [
+        {
+          "symbol": "ETH",
+          "amount": 96832
+        }
+      ],
+      "held_out": false,
+      "held_out_reason": "Working case: this build has been debugged against it, so it cannot judge it."
     },
     {
       "id": "poly",
@@ -28,7 +46,9 @@
       "depth": 2,
       "published_usd": 611000000,
       "published": [],
-      "note": "Assets sat in the bridge's lock contract rather than the published affected contract, so the traced root did not move them."
+      "note": "Assets sat in the bridge's lock contract rather than the published affected contract, so the traced root did not move them.",
+      "held_out": true,
+      "held_out_reason": "Held out from tuning. Measured once for value coverage on 30 December before any fix was written against it; not used to choose or adjust a fix."
     },
     {
       "id": "bybit",
@@ -37,11 +57,25 @@
       "to_block": 21895260,
       "depth": 2,
       "published": [
-        {"symbol": "ETH", "amount": 401346.77},
-        {"symbol": "stETH", "amount": 90375.5},
-        {"symbol": "mETH", "amount": 8000},
-        {"symbol": "cmETH", "amount": 15000}
-      ]
+        {
+          "symbol": "ETH",
+          "amount": 401346.77
+        },
+        {
+          "symbol": "stETH",
+          "amount": 90375.5
+        },
+        {
+          "symbol": "mETH",
+          "amount": 8000
+        },
+        {
+          "symbol": "cmETH",
+          "amount": 15000
+        }
+      ],
+      "held_out": false,
+      "held_out_reason": "Working case: this build has been debugged against it, so it cannot judge it."
     },
     {
       "id": "kucoin",
@@ -51,7 +85,9 @@
       "depth": 2,
       "published_usd": 275000000,
       "published": [],
-      "note": "Published as a dollar figure across three hot wallets; the traced root is one of them."
+      "note": "Published as a dollar figure across three hot wallets; the traced root is one of them.",
+      "held_out": true,
+      "held_out_reason": "Held out from tuning. Measured once for value coverage on 30 December before any fix was written against it; not used to choose or adjust a fix."
     },
     {
       "id": "poloniex",
@@ -60,7 +96,9 @@
       "to_block": 18541030,
       "depth": 2,
       "published_usd": 126000000,
-      "published": []
+      "published": [],
+      "held_out": true,
+      "held_out_reason": "Held out from tuning. Measured once for value coverage on 30 December before any fix was written against it; not used to choose or adjust a fix."
     },
     {
       "id": "cream",
@@ -70,7 +108,9 @@
       "depth": 2,
       "published_usd": 130000000,
       "published": [],
-      "note": "A flash loan in the window moves more value in and out than the loss itself, so a gross figure here is not a loss figure."
+      "note": "A flash loan in the window moves more value in and out than the loss itself, so a gross figure here is not a loss figure.",
+      "held_out": true,
+      "held_out_reason": "Held out and never measured by this build."
     },
     {
       "id": "beanstalk",
@@ -79,7 +119,14 @@
       "to_block": 14595370,
       "depth": 2,
       "published_usd": 182000000,
-      "published": [{"symbol": "ETH", "amount": 24830}]
+      "published": [
+        {
+          "symbol": "ETH",
+          "amount": 24830
+        }
+      ],
+      "held_out": true,
+      "held_out_reason": "Held out and never measured by this build."
     },
     {
       "id": "nomad",
@@ -89,12 +136,29 @@
       "depth": 2,
       "published_usd": 190000000,
       "published": [],
-      "note": "A 50-block slice of a roughly 750-block drain; the slice is the window measured, not the whole loss."
+      "note": "A 50-block slice of a roughly 750-block drain; the slice is the window measured, not the whole loss.",
+      "held_out": true,
+      "held_out_reason": "Held out and never measured by this build."
     },
     {
       "id": "thedao",
-      "published": [{"symbol": "ETH", "amount": 3600000}],
-      "note": "The DAO predates the window model used here; the payload has no ETH at all, which is the gap this case exists to show."
+      "published": [
+        {
+          "symbol": "ETH",
+          "amount": 3600000
+        }
+      ],
+      "note": "The DAO predates the window model used here; the payload has no ETH at all, which is the gap this case exists to show.",
+      "held_out": true,
+      "held_out_reason": "Held out and never measured by this build."
     }
-  ]
+  ],
+  "holdout_policy": {
+    "statement": "Working cases are the ones this build has been debugged against: WazirX, Euler and Bybit. Everything else is held out: not tuned against, and measured once when a build is ready to be judged.",
+    "weakness": "Every one of these cases has had its published figure read by the people building this. A holdout whose answer is already known is a weak holdout: it can catch a regression, and it cannot prove the pipeline generalises. The stronger version is a public incident that has never been run at all, added here before the first measurement and measured once.",
+    "rule": "A held-out case is measured, never tuned against. If a fix is developed against a held-out case, that case stops being held out and the file says so.",
+    "unseen_cases_to_add": [
+      "Two or three public incidents with clean published figures that this build has never run, added here before their first measurement."
+    ]
+  }
 }
