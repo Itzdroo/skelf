@@ -117,3 +117,28 @@ def test_a_walk_inside_its_budget_reports_no_stop() -> None:
     assert result.stopped_reason == ""
     assert result.stopped_note == ""
     assert len(result.queried_addresses) == 4
+
+
+def test_a_parallel_level_also_stops_at_the_clock() -> None:
+    """pool.map blocked until every address in the level finished, so a level of
+    a thousand wallets ran minutes past its budget with the clock never read."""
+
+    clock = ExpiringClock(after=3)
+    logs = {CASE_ROOT: [_log(address, index + 1) for index, address in enumerate(COUNTERPARTIES)]}
+    client = CountingClient(clock, logs=logs, settings=Settings(max_block_range=5))
+    client.max_trace_addresses = 100
+    client.parallel_fetch_workers = 4
+
+    result = IngestionEngine()._trace_address(
+        client=client,
+        root_address=CASE_ROOT,
+        from_block=20331571,
+        to_block=20331575,
+        max_depth=2,
+        max_logs=5_000,
+        clock=clock,
+    )
+
+    assert result.stopped_reason == "time"
+    assert "120-second budget" in result.stopped_note
+    assert result.raw_logs

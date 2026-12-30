@@ -509,12 +509,53 @@ class IngestionEngine:
             # time waiting on latency than on the rate limit the client enforces.
             workers = min(int(getattr(client, "parallel_fetch_workers", 1)), len(to_read) or 1)
             if workers > 1:
+                # Parallel reads still have to respect the clock. pool.map blocks
+                # until every address in the level is done, so a level of a
+                # thousand wallets ran minutes past its budget with the clock
+                # never consulted - the failure this guard exists to stop. The
+                # submissions are checked instead, and the rest are cancelled.
+                fetched = []
+                stopped_here = False
                 with ThreadPoolExecutor(max_workers=workers) as pool:
-                    fetched = list(
-                        pool.map(
-                            lambda item: client.get_transfer_logs_for_participant(item[0], from_block, to_block),
-                            to_read,
-                        )
+                    pending = []
+                    queue = list(to_read)
+                    while queue or pending:
+                        while queue and len(pending) < workers:
+                            if clock is not None and getattr(clock, "expired", False):
+                                stopped_here = True
+                                queue = []
+                                break
+                            address, _depth = queue.pop(0)
+                            pending.append(
+                                pool.submit(
+                                    client.get_transfer_logs_for_participant, address, from_block, to_block
+                                )
+                            )
+                        if not pending:
+                            break
+                        done = pending.pop(0)
+                        try:
+                            fetched.append(done.result())
+                        except Exception:  # noqa: BLE001 - a failed read is reported by the caller's own path
+                            fetched.append([])
+                        if stopped_here and not queue:
+                            # Let the reads already in flight finish, then stop.
+                            for future in pending:
+                                try:
+                                    fetched.append(future.result())
+                                except Exception:  # noqa: BLE001
+                                    fetched.append([])
+                            pending = []
+                            break
+                if stopped_here:
+                    for address, _depth in to_read[len(fetched):]:
+                        seen_addresses.discard(_address_key(client, address))
+                    to_read = to_read[: len(fetched)]
+                    _stop(
+                        clock,
+                        f"the trace stopped at its {int(getattr(clock, 'seconds', 0))}-second budget mid-walk, "
+                        f"after reading {len(fetched)} address(es) at depth {depth_reached}; "
+                        "everything above this line was read",
                     )
             else:
                 # One provider call per address, one address at a time: the
