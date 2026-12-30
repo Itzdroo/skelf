@@ -868,6 +868,13 @@ function provenanceLines(payload) {
   const transfersRead = Number(payload?.metadata?.decoded_event_count || 0);
 
   if (coverage) {
+    // A window the cap cut is the largest single caveat a case can carry: most of
+    // the blocks were never asked about, so every total here is a floor. The
+    // payload states it with numbers; the case file prints it first, before the
+    // wallet-level coverage, because it bounds everything below it.
+    if (coverage.window_cut_note) {
+      lines.push(coverage.window_cut_note);
+    }
     const seen = Number(coverage.wallets_discovered) || 0;
     const unqueried = Number(coverage.wallets_not_queried) || 0;
     const share = Number(coverage.inflow_from_unqueried_share) || 0;
