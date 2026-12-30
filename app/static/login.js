@@ -10,12 +10,41 @@
 let SUPABASE_URL = "";
 let SUPABASE_KEY = "";
 
+// The button label per provider. A provider that is switched on but has no label
+// here is one this page cannot start, so it is left out rather than guessed at.
+const PROVIDER_LABELS = {
+  github: "Continue with GitHub",
+  google: "Continue with Google",
+};
+
 async function loadConfig() {
   const response = await fetch("/api/auth/config");
-  if (!response.ok) return;
+  if (!response.ok) return [];
   const config = await response.json();
   SUPABASE_URL = config.supabase_url || "";
   SUPABASE_KEY = config.supabase_anon_key || "";
+  return Array.isArray(config.providers) ? config.providers : [];
+}
+
+function renderProviders(providers) {
+  const box = document.getElementById("login-providers");
+  const pending = document.getElementById("login-pending");
+  if (!box) return;
+  const usable = providers.filter((name) => PROVIDER_LABELS[name]);
+  box.replaceChildren(
+    ...usable.map((name) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "login-provider";
+      button.textContent = PROVIDER_LABELS[name];
+      button.addEventListener("click", () => {
+        startProvider(name).catch(() => showError("Sign-in could not start. Try again."));
+      });
+      return button;
+    }),
+  );
+  box.hidden = usable.length === 0;
+  if (pending) pending.hidden = usable.length > 0;
 }
 const errorNode = document.getElementById("login-error");
 
@@ -43,7 +72,7 @@ async function challengeFor(verifier) {
   return base64url(digest);
 }
 
-async function startGithub() {
+async function startProvider(provider) {
   if (!SUPABASE_URL || !SUPABASE_KEY) await loadConfig();
   if (!SUPABASE_URL || !SUPABASE_KEY) {
     showError("Sign-in is not configured on this deployment.");
@@ -54,7 +83,7 @@ async function startGithub() {
   sessionStorage.setItem("skelf_pkce_verifier", verifier);
   const redirectTo = `${window.location.origin}/login?flow=pkce`;
   const url = new URL(`${SUPABASE_URL}/auth/v1/authorize`);
-  url.searchParams.set("provider", "github");
+  url.searchParams.set("provider", provider);
   url.searchParams.set("redirect_to", redirectTo);
   url.searchParams.set("code_challenge", challenge);
   url.searchParams.set("code_challenge_method", "s256");
@@ -90,11 +119,9 @@ async function finishPkce(code) {
   window.location.assign("/");
 }
 
-document.getElementById("github-signin")?.addEventListener("click", () => {
-  startGithub().catch(() => showError("Sign-in could not start. Try again."));
-});
-
-loadConfig().catch(() => showError("Sign-in is not configured on this deployment."));
+loadConfig()
+  .then(renderProviders)
+  .catch(() => renderProviders([]));
 
 const params = new URLSearchParams(window.location.search);
 const code = params.get("code");

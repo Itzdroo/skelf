@@ -74,3 +74,50 @@ def test_no_cookie_is_nobody(monkeypatch) -> None:
     with TestClient(app) as http:
         assert http.get("/api/auth/me").status_code == 401
         assert http.post("/api/auth/signout").json() == {"signed_in": False}
+
+
+def test_the_page_is_told_only_about_providers_that_are_switched_on(monkeypatch) -> None:
+    """A button for a provider that is off is a dead end.
+
+    Supabase knows which providers are enabled and the page does not, so the config
+    endpoint asks it. GitHub off and Google on must produce exactly one provider:
+    the one that will work.
+    """
+
+    def settings(url, headers=None, timeout=None):
+        return FakeResponse(200, {"external": {"github": False, "google": True, "email": True}})
+
+    monkeypatch.setattr(auth_module.requests, "get", settings)
+    auth_module._settings_cache.update({"at": 0.0, "providers": []})
+    app = _app()
+    with TestClient(app, base_url="https://testserver") as http:
+        body = http.get("/api/auth/config").json()
+    assert body["providers"] == ["google"]
+    assert body["supabase_anon_key"] == "anon"
+
+
+def test_a_config_read_that_fails_offers_no_button_rather_than_a_broken_one(monkeypatch) -> None:
+    def unreachable(url, headers=None, timeout=None):
+        raise auth_module.requests.RequestException("no route")
+
+    monkeypatch.setattr(auth_module.requests, "get", unreachable)
+    auth_module._settings_cache.update({"at": 0.0, "providers": []})
+    app = _app()
+    with TestClient(app, base_url="https://testserver") as http:
+        response = http.get("/api/auth/config")
+    assert response.status_code == 200
+    assert response.json()["providers"] == []
+
+
+def test_the_login_page_has_no_provider_button_of_its_own(monkeypatch) -> None:
+    """The buttons come from the config, so the page cannot advertise a dead one."""
+
+    monkeypatch.setattr(auth_module.requests, "get", lambda *a, **k: FakeResponse(200, {"external": {}}))
+    auth_module._settings_cache.update({"at": 0.0, "providers": []})
+    app = _app()
+    with TestClient(app, base_url="https://testserver") as http:
+        page = http.get("/login")
+    assert page.status_code == 200
+    assert 'id="login-providers"' in page.text
+    assert "github-signin" not in page.text
+    assert "Continue with GitHub" not in page.text

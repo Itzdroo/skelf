@@ -15,6 +15,7 @@ session stops working at the next refresh.
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any
 
 import requests
@@ -70,8 +71,42 @@ def _user_for_refresh_token(url: str, key: str, refresh_token: str) -> dict[str,
     }
 
 
+# The providers this page knows how to start. Supabase's own settings say which
+# of them are switched on; a provider that is off never gets a button.
+PROVIDER_ALLOWLIST = ("github", "google")
+SETTINGS_TTL_SECONDS = 60
+_settings_cache: dict[str, Any] = {"at": 0.0, "providers": []}
+
+
+def enabled_providers(url: str, key: str) -> list[str]:
+    """The third-party providers this project has switched on, cached for a minute.
+
+    A button for a provider that is not enabled is a dead end, and the page cannot
+    tell from the outside, so the answer comes from Supabase itself. Any failure
+    answers with no providers: a page with no button is honest, one with a button
+    that errors is not.
+    """
+
+    now = time.monotonic()
+    if now - float(_settings_cache["at"]) < SETTINGS_TTL_SECONDS:
+        return list(_settings_cache["providers"])
+    providers: list[str] = []
+    try:
+        response = requests.get(f"{url}/auth/v1/settings", headers={"apikey": key}, timeout=5)
+        if response.status_code == 200:
+            external = (response.json() or {}).get("external") or {}
+            providers = [name for name in PROVIDER_ALLOWLIST if external.get(name)]
+        else:
+            logger.warning("supabase_settings_status=%s", response.status_code)
+    except (requests.RequestException, ValueError):
+        logger.warning("supabase_settings_unreachable")
+    _settings_cache["at"] = now
+    _settings_cache["providers"] = providers
+    return list(providers)
+
+
 @router.get("/config")
-def auth_config(request: Request) -> dict[str, str]:
+def auth_config(request: Request) -> dict[str, Any]:
     """What the page needs to start a sign-in. Both values are public by design.
 
     The anon key goes in the browser anyway - Row Level Security is what stops one
@@ -80,10 +115,12 @@ def auth_config(request: Request) -> dict[str, str]:
     """
 
     settings = request.app.state.settings
+    url = (getattr(settings, "supabase_url", "") or "").rstrip("/")
+    key = getattr(settings, "supabase_anon_key", "") or ""
     return {
-        "supabase_url": (getattr(settings, "supabase_url", "") or "").rstrip("/"),
-        "supabase_anon_key": getattr(settings, "supabase_anon_key", "") or "",
-        "providers": ["github"],
+        "supabase_url": url,
+        "supabase_anon_key": key,
+        "providers": enabled_providers(url, key) if url and key else [],
     }
 
 

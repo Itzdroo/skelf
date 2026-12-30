@@ -24,14 +24,18 @@
       <section class="login-card" aria-label="Sign in">
         <h2>Sign in</h2>
         <p class="login-lede">
-          Skelf traces stolen funds. Sign in to run a trace and keep the case on your account.
+          Skelf traces stolen funds. Sign in to keep the case on your account.
         </p>
 
-        <!-- Only a provider that is switched on gets a button here: a button that
-             errors is worse than one provider. Google joins it when its client exists. -->
-        <button type="button" id="github-signin" class="login-provider">
-          Continue with GitHub
-        </button>
+        <!-- Filled from /api/auth/config: only a provider that is switched on gets
+             a button here, because a button that errors is worse than none. Google
+             joins GitHub the moment its client exists, with no change to this file. -->
+        <div class="login-providers" id="login-providers" hidden></div>
+
+        <p class="login-note" id="login-pending" hidden>
+          Sign-in is being set up on this deployment. You can still run a free trace; it just is not
+          kept on an account yet.
+        </p>
 
         <p class="login-note">
           We receive the email address on that account and the times you sign in. We never see the
