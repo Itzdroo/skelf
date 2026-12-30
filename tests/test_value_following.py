@@ -90,6 +90,7 @@ def test_the_pass_adds_the_matching_transfer_and_says_it_did() -> None:
 
     _follow_value_through_contracts(
         client=client,
+        chain="ethereum",
         seen_logs=seen,
         skipped_contracts=[(POOL, 1)],
         from_block=26728078,
@@ -111,6 +112,7 @@ def test_a_contract_with_no_matching_outflow_stops_the_trail_and_says_so() -> No
 
     _follow_value_through_contracts(
         client=client,
+        chain="ethereum",
         seen_logs=seen,
         skipped_contracts=[(POOL, 1)],
         from_block=26728078,
@@ -120,3 +122,35 @@ def test_a_contract_with_no_matching_outflow_stops_the_trail_and_says_so() -> No
     )
 
     assert any("no transfer out of it" in w for w in warnings)
+
+
+def test_a_conversion_hop_follows_the_other_side_of_the_same_transaction() -> None:
+    """Swerve: USDC arrives at the pool contract and ETH leaves it, so a
+    same-asset match finds nothing. The price is the transaction's own pairing,
+    not a feed: the outflow in the transaction that took the value in."""
+
+    from app.services.ingestion import NATIVE_TOKEN, match_conversion_hop
+
+    contract = POOL
+    incoming = {"token": TOKEN, "amount": 69_549_077_695}
+    parts = [
+        # the value arriving, in this transaction
+        {"token": TOKEN, "amount": 69_549_077_695, "from": "0x" + "44" * 20, "to": contract, "tx": "0xswap"},
+        # and what the contract sent out in it
+        {"token": NATIVE_TOKEN, "amount": 37_750_098_754_125_524_000, "from": contract, "to": "0x" + "55" * 20, "tx": "0xswap"},
+        # another user of the same pool, different transaction
+        {"token": NATIVE_TOKEN, "amount": 5, "from": contract, "to": "0x" + "66" * 20, "tx": "0xother"},
+    ]
+    matched = match_conversion_hop(incoming, contract, parts)
+    assert [part["to"] for part in matched] == ["0x" + "55" * 20]
+
+
+def test_a_transaction_that_took_a_different_amount_is_not_paired() -> None:
+    from app.services.ingestion import NATIVE_TOKEN, match_conversion_hop
+
+    incoming = {"token": TOKEN, "amount": 1000}
+    parts = [
+        {"token": TOKEN, "amount": 5000, "from": "0x" + "44" * 20, "to": POOL, "tx": "0xbig"},
+        {"token": NATIVE_TOKEN, "amount": 10, "from": POOL, "to": "0x" + "55" * 20, "tx": "0xbig"},
+    ]
+    assert match_conversion_hop(incoming, POOL, parts) == []

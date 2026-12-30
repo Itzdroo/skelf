@@ -40,6 +40,10 @@ class IngestionResult:
     # second pass, over the window the caller asked for, and they are kept apart
     # from raw_logs so nothing downstream can mistake one for a Transfer log.
     native_events: list[DecodedTransferEvent] = field(default_factory=list)
+    # Native movements the value-following pass added while crossing a contract.
+    # Kept apart from native_events until the native read has run, so the two
+    # cannot overwrite each other.
+    followed_native_events: list[DecodedTransferEvent] = field(default_factory=list)
     native_window: tuple[int, int] | None = None
     native_source: str = ""
     native_status: str = ""
@@ -109,6 +113,7 @@ class IngestionEngine:
             )
         result = self._trace_address(
             client=client,
+            chain=request.chain,
             root_address=request.target,
             from_block=from_block,
             to_block=to_block,
@@ -137,6 +142,16 @@ class IngestionEngine:
                 token_window=(from_block, to_block),
                 token_warnings=list(range_warnings),
                 clock=clock,
+            )
+        if result.followed_native_events:
+            # These came from crossing a contract, not from the native walk, so
+            # they are added after it and named: a reader has to know which
+            # movements were followed by amount match through a swap.
+            result.native_events = list(result.native_events) + list(result.followed_native_events)
+            result.warnings.append(
+                f"{len(result.followed_native_events)} native movement(s) came from following the value through a "
+                "contract that converted the asset; they are the other side of that swap, not a wallet-to-wallet "
+                "transfer."
             )
         result.warnings = result.warnings + _client_warnings(client)
         if clock is not None and getattr(clock, "stopped_reason", ""):
@@ -459,6 +474,7 @@ class IngestionEngine:
         max_depth: int,
         max_logs: int,
         clock: Any = None,
+        chain: str = "ethereum",
     ) -> IngestionResult:
         """Breadth-first walk out from the root, one depth level at a time.
 
@@ -641,15 +657,19 @@ class IngestionEngine:
             for address, depth, _ in ordered:
                 queued.add(_address_key(client, address))
 
+        followed_native: list[DecodedTransferEvent] = []
         if skipped_contracts and bool(getattr(client.settings, "value_following_through_contracts", False)):
             _follow_value_through_contracts(
                 client=client,
+                chain=chain,
                 seen_logs=seen_logs,
                 skipped_contracts=skipped_contracts,
                 from_block=from_block,
                 to_block=to_block,
                 discovered=discovered,
                 warnings=warnings,
+                native_provider=self.native_provider,
+                native_events_out=followed_native,
             )
 
         logs = sorted(seen_logs.values(), key=lambda item: (int(item["blockNumber"]), int(item["logIndex"])))
@@ -667,6 +687,7 @@ class IngestionEngine:
         if stopped_note and stopped_note not in warnings:
             warnings.append(stopped_note)
         return IngestionResult(
+            followed_native_events=followed_native,
             raw_logs=logs,
             warnings=warnings,
             queried_addresses=set(seen_addresses),
@@ -677,15 +698,103 @@ class IngestionEngine:
         )
 
 
+VALUE_FOLLOW_TOLERANCE = 0.02
+VALUE_FOLLOW_MAX_OUTFLOWS = 25
+VALUE_FOLLOW_MAX_HOPS = 3
+
+
+NATIVE_TOKEN = "native"
+
+
+def _native_parts(row: dict[str, Any]) -> dict[str, Any] | None:
+    """One native value movement as a transfer part, or None."""
+
+    try:
+        amount = int(row.get("value_wei") or 0)
+    except (TypeError, ValueError):
+        return None
+    sender = str(row.get("from") or "").lower()
+    recipient = str(row.get("to") or "").lower()
+    if not sender or not recipient or amount <= 0:
+        return None
+    return {
+        "token": NATIVE_TOKEN,
+        "amount": amount,
+        "from": sender,
+        "to": recipient,
+        "tx": str(row.get("tx_hash") or "").lower(),
+    }
+
+
+def match_conversion_hop(
+    incoming: dict[str, Any],
+    contract: str,
+    parts: list[dict[str, Any]],
+    *,
+    tolerance: float = VALUE_FOLLOW_TOLERANCE,
+    limit: int = VALUE_FOLLOW_MAX_OUTFLOWS,
+) -> list[dict[str, Any]]:
+    """What the contract sent out in the transaction that took the value in.
+
+    The price is observed rather than looked up: in the transaction where the
+    contract received the value, the other side of that same transaction is what
+    it converted to. No oracle, no price feed, nothing to be stale - the pairing
+    is the venue's own quote, executed. That matters because a swap hop changes
+    the asset: USDC arrives at Swerve and ETH leaves it, so a same-asset amount
+    match cannot cross the hop at all.
+
+    The tolerance applies to the inflow that identifies the transaction, not to
+    the outflow, because the outflow's size is a fact of that transaction.
+    """
+
+    key = contract.lower()
+    token = str(incoming.get("token") or "").lower()
+    amount = float(incoming.get("amount") or 0)
+    if not key or amount <= 0:
+        return []
+
+    by_tx: dict[str, list[dict[str, Any]]] = {}
+    for part in parts:
+        tx = str(part.get("tx") or "").lower()
+        if tx:
+            by_tx.setdefault(tx, []).append(part)
+
+    best: tuple[float, list[dict[str, Any]]] | None = None
+    for tx, rows in by_tx.items():
+        arrivals = [
+            row
+            for row in rows
+            if row["to"] == key and (not token or str(row["token"]).lower() == token)
+        ]
+        if not arrivals:
+            continue
+        nearest = min(arrivals, key=lambda row: abs(float(row["amount"]) - amount))
+        if abs(float(nearest["amount"]) - amount) > tolerance * amount:
+            continue
+        outflows = [row for row in rows if row.get("from") == key and row["to"] != key]
+        if not outflows:
+            continue
+        distance = abs(float(nearest["amount"]) - amount)
+        if best is None or distance < best[0]:
+            best = (distance, outflows)
+
+    if best is None:
+        return []
+    return sorted(best[1], key=lambda row: float(row["amount"]), reverse=True)[:limit]
+
+
 def _follow_value_through_contracts(
     *,
     client: Any,
+    chain: str,
     seen_logs: dict[tuple[str, int], dict[str, Any]],
     skipped_contracts: list[tuple[str, int]],
     from_block: int,
     to_block: int,
     discovered: set[str],
     warnings: list[str],
+    native_provider: Any = None,
+    native_events_out: list[Any] | None = None,
 ) -> None:
     """Follow the value through a contract the walk refused, by amount match.
 
@@ -704,6 +813,7 @@ def _follow_value_through_contracts(
     hops = 0
     queue = list(skipped_contracts)
     followed: set[str] = set()
+    incoming_by: dict[str, dict[str, Any]] = {}
     while queue and hops < VALUE_FOLLOW_MAX_HOPS:
         address, depth = queue.pop(0)
         key = address.lower()
@@ -711,13 +821,14 @@ def _follow_value_through_contracts(
             continue
         followed.add(key)
 
-        incoming = None
-        for log in seen_logs.values():
-            parts = erc20_transfer_parts(log)
-            if parts is None or parts["to"].lower() != key:
-                continue
-            if incoming is None or parts["amount"] > incoming["amount"]:
-                incoming = parts
+        incoming = incoming_by.get(key)
+        if incoming is None:
+            for log in seen_logs.values():
+                parts = erc20_transfer_parts(log)
+                if parts is None or parts["to"].lower() != key:
+                    continue
+                if incoming is None or parts["amount"] > incoming["amount"]:
+                    incoming = parts
         if incoming is None:
             continue
 
@@ -732,6 +843,56 @@ def _follow_value_through_contracts(
 
         parsed = [parts for parts in (erc20_transfer_parts(log) for log in candidates) if parts]
         matched = match_value_outflows(incoming, parsed)
+        if not matched:
+            # The asset may have changed at this contract - USDC in, ETH out on a
+            # swap - so the same-asset match finds nothing. The conversion is
+            # observed, not quoted: the transaction that took the value in is the
+            # one whose other side carries it on.
+            native_parts: list[dict[str, Any]] = []
+            supports = getattr(native_provider, "supports", None)
+            if native_provider is not None and (not callable(supports) or supports(chain)):
+                try:
+                    fetched = native_provider._fetch(address, chain, from_block, to_block)
+                    native_parts = [part for part in (_native_parts(row) for row in fetched.rows) if part]
+                except Exception:  # noqa: BLE001 - a refused read is reported below
+                    native_parts = []
+            converted = match_conversion_hop(incoming, address, parsed + native_parts)
+            if converted:
+                # The other side of the swap is where the value went, so it is the
+                # next thing to follow: the events that carry it are recorded, and
+                # a contract among them goes back on the queue for another hop.
+                if native_provider is not None and native_events_out is not None:
+                    try:
+                        events, _fetch = native_provider.events_for(
+                            address, chain, from_block, to_block, depth=depth + 1
+                        )
+                    except Exception:  # noqa: BLE001 - a refused read is reported below
+                        events = []
+                    wanted = {
+                        (part["to"].lower(), int(part["amount"]))
+                        for part in converted
+                        if part["token"] == NATIVE_TOKEN
+                    }
+                    for event in events:
+                        if (event.to_address.lower(), int(event.amount)) in wanted:
+                            native_events_out.append(event)
+                wallets = sorted({part["to"] for part in converted if part.get("to")})
+                warnings.append(
+                    f"{address} is a contract that converted the asset: in the transaction that took the value "
+                    f"in, it sent out {', '.join(part['token'] if part['token'] == NATIVE_TOKEN else part['token'] for part in converted[:3])} "
+                    f"to {len(wallets)} address(es), followed by the transaction's own pairing rather than a price "
+                    "feed. Those addresses are the other side of the swap, not a wallet-to-wallet transfer."
+                )
+                for part in converted:
+                    wallet = str(part.get("to") or "")
+                    if not wallet:
+                        continue
+                    discovered.add(wallet.lower())
+                    incoming_by[wallet.lower()] = part
+                    if hops + 1 < VALUE_FOLLOW_MAX_HOPS:
+                        queue.append((wallet, depth + 1))
+                hops += 1
+                continue
         if not matched:
             warnings.append(
                 f"{address} is a contract: no transfer out of it in this window carries on the value that arrived, "
@@ -820,11 +981,6 @@ def _client_warnings(client: object) -> list[str]:
     return list(take()) if callable(take) else []
 
 
-VALUE_FOLLOW_TOLERANCE = 0.02
-VALUE_FOLLOW_MAX_OUTFLOWS = 25
-VALUE_FOLLOW_MAX_HOPS = 3
-
-
 def erc20_transfer_parts(log: dict[str, Any]) -> dict[str, Any] | None:
     """Token, amount and recipient of one ERC-20 transfer log, or None."""
 
@@ -838,7 +994,9 @@ def erc20_transfer_parts(log: dict[str, Any]) -> dict[str, Any] | None:
     return {
         "token": str(log.get("address") or "").lower(),
         "amount": amount,
+        "from": "0x" + str(topics[1]).removeprefix("0x")[-40:],
         "to": "0x" + str(topics[2]).removeprefix("0x")[-40:],
+        "tx": str(log.get("transactionHash") or "").lower(),
     }
 
 
