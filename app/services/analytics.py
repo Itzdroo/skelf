@@ -13,6 +13,10 @@ logger = logging.getLogger(__name__)
 
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 
+MAX_ENQUIRY_NAME = 80
+MAX_ENQUIRY_EMAIL = 254
+MAX_ENQUIRY_MESSAGE = 1200
+
 EVENT_VISIT = "visit"
 EVENT_ANALYSIS = "analysis"
 EVENT_TOKEN_CHECK = "token_check"
@@ -91,6 +95,18 @@ class AnalyticsStore:
                     """
                 )
                 connection.execute("create unique index if not exists signups_email_unique on signups (lower(email))")
+                connection.execute(
+                    """
+                    create table if not exists enquiries (
+                        id bigserial primary key,
+                        name text not null,
+                        email text not null,
+                        message text not null,
+                        created_at timestamptz not null default now()
+                    )
+                    """
+                )
+                connection.execute("create index if not exists enquiries_created on enquiries (created_at)")
         else:
             with self._sqlite() as connection:
                 connection.execute(
@@ -115,6 +131,18 @@ class AnalyticsStore:
                     """
                 )
                 connection.execute("create unique index if not exists signups_email_unique on signups (email collate nocase)")
+                connection.execute(
+                    """
+                    create table if not exists enquiries (
+                        id integer primary key autoincrement,
+                        name text not null,
+                        email text not null,
+                        message text not null,
+                        created_at text not null
+                    )
+                    """
+                )
+                connection.execute("create index if not exists enquiries_created on enquiries (created_at)")
 
     # -- events ---------------------------------------------------------------
 
@@ -197,6 +225,83 @@ class AnalyticsStore:
             writer.writerow([row["id"], row["email"], row["consent"], row["created_at"]])
         return buffer.getvalue()
 
+    # -- enquiries ----------------------------------------------------------------
+
+    def add_enquiry(self, *, name: str, email: str, message: str) -> dict[str, object]:
+        """A contact message from the landing page, kept in the same store as signups.
+
+        Nothing here is emailed anywhere: the row is the record, so a message is
+        never lost because a mail client was not set up.
+        """
+        name = (name or "").strip()
+        email = (email or "").strip().lower()
+        message = (message or "").strip()
+        if not name:
+            raise ValueError("a name is required")
+        if not EMAIL_RE.match(email):
+            raise ValueError("invalid email address")
+        if not message:
+            raise ValueError("a message is required")
+        if len(name) > MAX_ENQUIRY_NAME:
+            raise ValueError("name is too long")
+        if len(email) > MAX_ENQUIRY_EMAIL:
+            raise ValueError("email is too long")
+        if len(message) > MAX_ENQUIRY_MESSAGE:
+            raise ValueError("message is too long")
+        self._insert_enquiry(name=name, email=email, message=message)
+        return {"ok": True}
+
+    def _insert_enquiry(self, *, name: str, email: str, message: str) -> None:
+        if self.database_url:
+            import psycopg
+
+            with psycopg.connect(self.database_url) as connection:
+                connection.execute(
+                    "insert into enquiries(name, email, message) values (%s, %s, %s)",
+                    (name, email, message),
+                )
+            return
+        with self._sqlite() as connection:
+            connection.execute(
+                "insert into enquiries(name, email, message, created_at) values (?, ?, ?, ?)",
+                (name, email, message, datetime.now(timezone.utc).isoformat()),
+            )
+
+    def list_enquiries(self) -> list[dict[str, object]]:
+        if self.database_url:
+            import psycopg
+
+            with psycopg.connect(self.database_url) as connection:
+                rows = connection.execute(
+                    "select id, name, email, message, created_at from enquiries order by id"
+                ).fetchall()
+                return [
+                    {
+                        "id": row[0],
+                        "name": row[1],
+                        "email": row[2],
+                        "message": row[3],
+                        "created_at": row[4].isoformat(),
+                    }
+                    for row in rows
+                ]
+        with self._sqlite() as connection:
+            rows = connection.execute(
+                "select id, name, email, message, created_at from enquiries order by id"
+            ).fetchall()
+            return [
+                {"id": row[0], "name": row[1], "email": row[2], "message": row[3], "created_at": row[4]}
+                for row in rows
+            ]
+
+    def enquiries_csv(self) -> str:
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+        writer.writerow(["id", "name", "email", "message", "created_at"])
+        for row in self.list_enquiries():
+            writer.writerow([row["id"], row["name"], row["email"], row["message"], row["created_at"]])
+        return buffer.getvalue()
+
     # -- summary ------------------------------------------------------------------
 
     def summary(self) -> dict[str, object]:
@@ -211,6 +316,7 @@ class AnalyticsStore:
             "token_checks": token_checks,
             "unique_token_checkers": unique_checkers,
             "signups": len(self.list_signups()),
+            "enquiries": len(self.list_enquiries()),
             "daily": self._daily_counts(),
             "backend": self.backend,
         }

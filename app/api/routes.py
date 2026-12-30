@@ -17,7 +17,14 @@ from starlette.concurrency import run_in_threadpool
 from app.core.chains import describe_chains
 
 logger = logging.getLogger(__name__)
-from app.services.analytics import EVENT_ANALYSIS, EVENT_TOKEN_CHECK, AnalyticsStore
+from app.services.analytics import (
+    EVENT_ANALYSIS,
+    EVENT_TOKEN_CHECK,
+    MAX_ENQUIRY_EMAIL,
+    MAX_ENQUIRY_MESSAGE,
+    MAX_ENQUIRY_NAME,
+    AnalyticsStore,
+)
 from app.core.exceptions import AnalysisTimeoutError, AnalyzerError
 from app.models.schemas import (
     AnalysisProfile,
@@ -74,6 +81,40 @@ class SignupRequest(BaseModel):
     consent: bool = True
 
 
+class EnquiryRequest(BaseModel):
+    name: str
+    email: str
+    message: str
+    # Honeypot: the landing page hides this field from people and leaves it
+    # empty. Anything in it came from a form-filling bot, and is dropped.
+    company: str | None = None
+
+
+# One in-process sliding window per client address. The demo runs as a single
+# instance on Render, so a process-local counter is enough to stop a script
+# filling the enquiries table; it is not a shared limiter across instances.
+ENQUIRY_WINDOW_SECONDS = 600
+ENQUIRY_MAX_PER_WINDOW = 5
+_enquiry_hits: dict[str, list[float]] = {}
+_enquiry_lock = threading.Lock()
+
+
+def enquiry_rate_limited(client_ip: str) -> bool:
+    """True when this address has already sent its allowance of messages."""
+    now = time.monotonic()
+    with _enquiry_lock:
+        hits = [stamp for stamp in _enquiry_hits.get(client_ip, []) if now - stamp < ENQUIRY_WINDOW_SECONDS]
+        if len(hits) >= ENQUIRY_MAX_PER_WINDOW:
+            _enquiry_hits[client_ip] = hits
+            return True
+        hits.append(now)
+        _enquiry_hits[client_ip] = hits
+        if len(_enquiry_hits) > 2048:
+            for key in [k for k, v in _enquiry_hits.items() if not v]:
+                _enquiry_hits.pop(key, None)
+        return False
+
+
 def require_not_demo(request: Request) -> None:
     """Block stateful investigation features on public demo instances.
 
@@ -111,6 +152,71 @@ async def signup(
         return await run_in_threadpool(analytics.add_signup, email=payload.email, consent=payload.consent)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail={"message": "Enter a valid email address."}) from exc
+
+
+@router.post("/enquiry", status_code=201)
+async def enquiry(
+    payload: EnquiryRequest,
+    request: Request,
+    analytics: AnalyticsStore = Depends(get_analytics),
+) -> dict[str, object]:
+    """A contact message from the landing page.
+
+    Stored in the same database as the signups so nothing depends on a mail
+    client being set up. Open like the signup box, but capped in length and
+    rate-limited per address, because it is the one endpoint that writes text
+    a stranger composed.
+    """
+    if payload.company:
+        return {"ok": True}
+    client_ip = request.client.host if request.client else "unknown"
+    if enquiry_rate_limited(client_ip):
+        raise HTTPException(
+            status_code=429,
+            detail={"message": "Too many messages from this address just now. Try again in a few minutes."},
+        )
+    if (
+        len(payload.name) > MAX_ENQUIRY_NAME
+        or len(payload.email) > MAX_ENQUIRY_EMAIL
+        or len(payload.message) > MAX_ENQUIRY_MESSAGE
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": (
+                    f"Keep the name under {MAX_ENQUIRY_NAME} characters, the email under "
+                    f"{MAX_ENQUIRY_EMAIL} and the message under {MAX_ENQUIRY_MESSAGE}."
+                )
+            },
+        )
+    try:
+        return await run_in_threadpool(
+            analytics.add_enquiry,
+            name=payload.name,
+            email=payload.email,
+            message=payload.message,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"message": "Enter a name, a valid email address and a message."},
+        ) from exc
+
+
+@router.get("/enquiries")
+async def list_enquiries(
+    request: Request,
+    key: str | None = Query(None),
+    format: str = Query("json", pattern="^(json|csv)$"),
+    analytics: AnalyticsStore = Depends(get_analytics),
+) -> object:
+    """Private export of the landing-page contact messages."""
+    require_admin(request, key)
+    if format == "csv":
+        csv_text = await run_in_threadpool(analytics.enquiries_csv)
+        return PlainTextResponse(csv_text, media_type="text/csv")
+    enquiries = await run_in_threadpool(analytics.list_enquiries)
+    return {"enquiries": enquiries, "count": len(enquiries)}
 
 
 @router.get("/analytics/summary")
