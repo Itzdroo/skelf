@@ -9,7 +9,12 @@ from web3 import Web3
 
 from app.core.addressing import EVM_CODEC
 from app.core.config import Settings
-from app.core.exceptions import InvalidRangeError, RpcConnectionError, RpcQueryError
+from app.core.exceptions import (
+    AnalyzerError,
+    InvalidRangeError,
+    RpcConnectionError,
+    RpcQueryError,
+)
 from app.models.schemas import TokenMetadata
 from app.services.backoff import is_retryable_message, retry_with_backoff
 
@@ -383,6 +388,32 @@ class EthereumClient:
             end = min(to_block, start + chunk_size - 1)
             yield start, end
             start = end + 1
+
+    def is_contract(self, address: str) -> bool:
+        """True when the address holds code, so a contract root can be bounded.
+
+        One eth_getCode is cheap next to the trace it protects, and it is the
+        only way to tell a token contract from a wallet on this chain: the
+        provider answers both with transfers.
+        """
+
+        try:
+            code = self._rpc_call(
+                lambda: self.w3.eth.get_code(self.w3.to_checksum_address(address)),
+                "fetch address code",
+            )
+        except AnalyzerError as exc:
+            # Fail open for the trace but never silently: a code read that fails
+            # turns the contract-root window cap off, and the trace then spends
+            # its whole budget on a root the cap would have refused.
+            logger.warning(
+                "contract_check_failed address=%s error=%s detail=%s",
+                address,
+                type(exc).__name__,
+                str(getattr(exc, "message", exc))[:200],
+            )
+            return False
+        return bool(code and code not in (b"", b"0x", "0x"))
 
     def set_deadline(self, deadline: float | None) -> None:
         """The instant this trace must stop by, from the pipeline's own budget.

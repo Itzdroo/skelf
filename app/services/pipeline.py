@@ -230,6 +230,10 @@ def estimate_root_load(
     # every estimate and held the demo. Wallets are bounded by the address cap;
     # a contract is bounded here, by the window it is asked to read.
     contract_check = getattr(client, "is_contract", None)
+    if not callable(contract_check):
+        # Never silent: without this probe the contract-root window cap is off,
+        # and a contract root walks the whole window it was asked for.
+        logger.warning("contract_check_unavailable client=%s", type(client).__name__)
     if callable(contract_check):
         try:
             is_contract_root = bool(contract_check(target))
