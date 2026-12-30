@@ -7,6 +7,7 @@ token rather than the access token, and a request with no cookie is nobody.
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -121,3 +122,16 @@ def test_the_login_page_has_no_provider_button_of_its_own(monkeypatch) -> None:
     assert 'id="login-providers"' in page.text
     assert "github-signin" not in page.text
     assert "Continue with GitHub" not in page.text
+
+
+def test_the_exchange_waits_for_the_config_it_needs(monkeypatch) -> None:
+    """A race that read as a failed sign-in: the page exchanged the code before
+    the config fetch had filled in the Supabase URL, so the token request went to
+    our own origin and 404ed. The exchange must hold a config before it runs, and
+    the page must not start it from outside that order."""
+
+    script = (Path(__file__).resolve().parents[1] / "app" / "static" / "login.js").read_text()
+    exchange = script.split("async function finishPkce", 1)[1].split("async function startProvider", 1)[0]
+    assert "await loadConfig()" in exchange
+    assert exchange.index("await loadConfig()") < exchange.index("grant_type=pkce")
+    assert "boot()" in script

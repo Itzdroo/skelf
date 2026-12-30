@@ -91,6 +91,14 @@ async function startProvider(provider) {
 }
 
 async function finishPkce(code) {
+  // The config has to be in hand before the exchange: called too early, the
+  // token URL is built from an empty base and the exchange lands on our own
+  // origin as a 404, which reads to the reader as a failed sign-in.
+  if (!SUPABASE_URL || !SUPABASE_KEY) await loadConfig();
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
+    showError("Sign-in is not configured on this deployment.");
+    return;
+  }
   const verifier = sessionStorage.getItem("skelf_pkce_verifier");
   if (!verifier) {
     showError("That sign-in link expired. Try again.");
@@ -119,12 +127,13 @@ async function finishPkce(code) {
   window.location.assign("/");
 }
 
-loadConfig()
-  .then(renderProviders)
-  .catch(() => renderProviders([]));
-
-const params = new URLSearchParams(window.location.search);
-const code = params.get("code");
-if (code) {
-  finishPkce(code).catch(() => showError("That sign-in did not complete. Try again."));
+async function boot() {
+  const providers = await loadConfig().catch(() => []);
+  renderProviders(providers);
+  const code = new URLSearchParams(window.location.search).get("code");
+  if (code) {
+    await finishPkce(code).catch(() => showError("That sign-in did not complete. Try again."));
+  }
 }
+
+boot().catch(() => showError("Sign-in could not start. Try again."));
