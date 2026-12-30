@@ -36,6 +36,9 @@ class IngestionResult:
     native_window: tuple[int, int] | None = None
     native_source: str = ""
     native_status: str = ""
+    # Addresses whose native list was cut at the per-address row cap. Their
+    # totals in the case are partial, and the report says so on the row.
+    native_cut_addresses: set[str] = field(default_factory=set)
 
 
 class IngestionEngine:
@@ -155,7 +158,7 @@ class IngestionEngine:
             return
         max_blocks = int(getattr(settings, "native_max_blocks", 2000) or 2000)
         native_to = min(int(requested_to), int(requested_from) + max_blocks - 1)
-        events, warnings, source, status, depth, queried, discovered = self._trace_native(
+        events, warnings, source, status, depth, queried, discovered, cut = self._trace_native(
             client=client,
             provider=native_provider,
             chain=request.chain,
@@ -175,6 +178,7 @@ class IngestionEngine:
             )
         result.native_source = source
         result.native_status = status
+        result.native_cut_addresses = {address.lower() for address in cut}
         # The native walk asked these addresses itself, so coverage has to count
         # them: without this the root's own inflow reads as coming from a wallet
         # nobody fetched, which is the opposite of what happened.
@@ -224,7 +228,7 @@ class IngestionEngine:
         max_addresses: int,
         rows_per_address: int = 100,
         clock: Any = None,
-    ) -> tuple[list[DecodedTransferEvent], list[str], str, str, int, set[str], set[str]]:
+    ) -> tuple[list[DecodedTransferEvent], list[str], str, str, int, set[str], set[str], set[str]]:
         """Breadth-first over native value, with the token walk's budget rules.
 
         The same three rules apply, because they are about a trace and not about
@@ -365,7 +369,16 @@ class IngestionEngine:
             )
             kept.sort(key=lambda event: (event.block_number, event.log_index))
             events = kept
-        return events, warnings, source, status, depth_reached, seen_addresses, discovered
+        return (
+            events,
+            warnings,
+            source,
+            status,
+            depth_reached,
+            seen_addresses,
+            discovered,
+            {address for address, _total, _kept in cut_rows},
+        )
 
     def _trace_address(
         self,

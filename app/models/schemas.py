@@ -420,6 +420,11 @@ class NativeStructuralRank(BaseModel):
     last_block: int = Field(ge=0)
     tx_hashes: list[str] = Field(default_factory=list)
     justification: str
+    # The received and sent totals are sums over the rows this case kept. When
+    # the address's own list was cut, those totals are partial, and a partial
+    # value must never be readable as a whole one.
+    partial: bool = False
+    partial_note: str | None = None
 
 
 class MlRiskAssessment(BaseModel):

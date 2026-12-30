@@ -644,6 +644,14 @@ function renderStructuralRow(row) {
   why.className = "rank-drivers";
   why.textContent = row.justification;
   body.append(address, meta, why);
+  if (row.partial_note) {
+    // The totals on this row are sums over the rows the case kept. A partial
+    // value must not read as a whole one, so the row says it itself.
+    const partial = document.createElement("span");
+    partial.className = "rank-evidence";
+    partial.textContent = row.partial_note;
+    body.append(partial);
+  }
   item.append(index, body);
   return item;
 }
