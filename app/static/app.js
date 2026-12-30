@@ -1105,7 +1105,16 @@ function renderReport(payload) {
       const named = exchanges.filter((entry) => entry.entity);
       const names = named
         .slice(0, 3)
-        .map((entry) => entitySummary({ ...entry.entity, kind: entry.entity.kind || "exchange" }))
+        // The label is the specific wallet ("Binance 14"), the name is the entity
+        // ("Binance"). A freeze letter is addressed to the wallet, so the specific
+        // one is what a reader needs.
+        .map((entry) =>
+          entitySummary({
+            ...entry.entity,
+            name: entry.entity.label || entry.entity.name,
+            kind: entry.entity.kind || "exchange",
+          }),
+        )
         .join("; ");
       const more = named.length > 3 ? ` and ${named.length - 3} more` : "";
       freeze.textContent = names
