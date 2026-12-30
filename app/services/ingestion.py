@@ -29,6 +29,13 @@ class IngestionResult:
     to_block: int = 0
     to_block_is_head: bool = False
     truncations: list[Any] = field(default_factory=list)
+    # Blocks the caller asked for, blocks read for tokens, and why the rest were
+    # not read: "cap" when our own range cap cut the window, "provider" when a
+    # read was refused or failed, "none" when nothing was left unread. A reader
+    # deciding whether to trust a total needs to know which of the two happened.
+    blocks_requested: int = 0
+    blocks_read_for_tokens: int = 0
+    blocks_not_read_reason: str = "none"
     # A window that moved the chain's own coin and no tokens. These are read by a
     # second pass, over the window the caller asked for, and they are kept apart
     # from raw_logs so nothing downstream can mistake one for a Transfer log.
@@ -65,6 +72,8 @@ class IngestionEngine:
         range_warnings: list[str] = []
         cap = client.max_block_range
         requested = to_block - from_block + 1
+        blocks_requested = requested
+        blocks_cut_by_cap = 0
         to_block_is_head = requested_to_block == "latest"
         if requested > cap:
             # Wide ranges make free-tier RPC providers reject the log fetch.
@@ -73,6 +82,7 @@ class IngestionEngine:
                 f"Block range capped to {cap} blocks per analysis on this deployment "
                 f"(requested {requested}). Adjust From/To block to scan a different window."
             )
+            blocks_cut_by_cap = requested - cap
             to_block = from_block + cap - 1
             # A clamped window stops short of the head block, which matters for
             # conservation: a balance read now would include later transfers.
@@ -102,6 +112,9 @@ class IngestionEngine:
             clock=clock,
         )
         result.warnings = range_warnings + result.warnings
+        result.blocks_requested = blocks_requested
+        result.blocks_read_for_tokens = max(0, to_block - from_block + 1)
+        result.blocks_not_read_reason = "cap" if blocks_cut_by_cap > 0 else "none"
         result.from_block = from_block
         result.to_block = to_block
         result.requested_depth = min(request.max_depth, 4)

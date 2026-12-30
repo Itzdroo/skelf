@@ -72,4 +72,49 @@ def build_coverage(
         inflow_from_unqueried_wallets=round(unproven_inflow, 6),
         inflow_from_unqueried_share=round(min(1.0, unproven_inflow / root_inflow), 6) if root_inflow else 0.0,
         truncated=truncated,
+        **_window_cut(result),
     )
+
+
+def _window_cut(result: Any) -> dict[str, Any]:
+    """Blocks requested, blocks read for tokens, and why the rest were not.
+
+    The two reasons are different admissions and are never merged: "cap" is our
+    own range cap stopping the read, "provider" is a read that was refused or
+    failed. A total built on part of a window is a floor either way, and the
+    sentence says which.
+    """
+
+    requested = int(getattr(result, "blocks_requested", 0) or 0)
+    read = int(getattr(result, "blocks_read_for_tokens", 0) or 0)
+    reason = str(getattr(result, "blocks_not_read_reason", "none") or "none")
+    if reason not in {"cap", "provider", "none"}:
+        reason = "cap"
+    if requested <= 0 or read >= requested:
+        return {
+            "blocks_requested": max(requested, read),
+            "blocks_read_for_tokens": read,
+            "blocks_not_read": 0,
+            "blocks_not_read_reason": "none",
+            "window_cut_note": None,
+        }
+    missing = requested - read
+    if reason == "cap":
+        note = (
+            f"Tokens were read for {read} of the {requested} blocks requested; the other {missing} were not "
+            "read because this deployment caps a trace at a fixed number of blocks, so any token total here is "
+            "a floor rather than a whole."
+        )
+    else:
+        note = (
+            f"Tokens were read for {read} of the {requested} blocks requested; the other {missing} were not "
+            "read because a provider refused or failed the read, so any token total here is a floor rather than "
+            "a whole."
+        )
+    return {
+        "blocks_requested": requested,
+        "blocks_read_for_tokens": read,
+        "blocks_not_read": missing,
+        "blocks_not_read_reason": reason,
+        "window_cut_note": note,
+    }

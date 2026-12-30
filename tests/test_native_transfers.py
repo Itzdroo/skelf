@@ -417,7 +417,13 @@ def test_a_token_window_reads_exactly_what_it_read_before(tmp_path, monkeypatch)
         key: getattr(payload.metadata, key)
         for key in ("from_block", "to_block", "raw_log_count", "decoded_event_count", "graph_node_count", "graph_link_count", "max_depth")
     } == baseline["metadata"]
-    assert payload.coverage.model_dump() == baseline["coverage"]
+    # Every field the baseline recorded must be unchanged. A field the payload
+    # gained since is not a change in what this case read, and failing on one
+    # would mean a fixture nobody can extend without rewriting recorded data.
+    recorded = baseline["coverage"]
+    current = payload.coverage.model_dump()
+    for key, expected in recorded.items():
+        assert current[key] == expected, key
     assert payload.conservation is not None and payload.conservation.token_symbol == baseline["conservation_token"]
     assert payload.trail is not None and payload.trail.token_symbol == baseline["trail_token"]
 
