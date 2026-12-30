@@ -165,6 +165,10 @@ def _analyzer(
         native_cache_path=tmp_path / "native.sqlite3",
         native_max_depth=native_depth,
         native_transfers_enabled=native_enabled,
+        # The token-only baseline: these stubs refuse every native call on
+        # purpose, so the mixed-window read stays off here. It is on by default in
+        # the shipped settings, and tests/test_mixed_window_native.py covers it.
+        native_read_root_when_tokens=False,
         max_block_range=max_block_range,
     )
     flow = FlowAnalyzer(settings)
