@@ -358,12 +358,24 @@ def test_a_wallet_that_sends_eth_gets_an_exit_hop(tmp_path, monkeypatch) -> None
 
 
 def test_a_token_window_reads_exactly_what_it_read_before(tmp_path, monkeypatch) -> None:
-    """The WazirX case, pinned to the payload the live demo returned on 30 Dec."""
+    """The WazirX case, pinned to the payload the live demo returned on 30 Dec.
+
+    Scope, because it changed on 30 December: this pins what a token window reads
+    with the mixed-window native read OFF, which is the default a test builds. The
+    deployed demo runs that read ON, so its payload for this case is no longer
+    this one - it carries the traced wallet's own coin as well. The ON path is
+    covered by tests/test_mixed_window_native.py, which asserts one call to the
+    traced wallet and no walk past it. Re-rendering this baseline from the live
+    demo would mean pinning a payload these stubs cannot produce, because the
+    stubs refuse every native call on purpose.
+    """
 
     baseline = _fixture("wazirx_baseline.json")
 
     def refuse(*args, **kwargs):
-        raise AssertionError("a token window must not spend a call on the native read")
+        raise AssertionError(
+            "with the mixed-window read off, a token window must not spend a call on the native read"
+        )
 
     monkeypatch.setattr(native_transfers, "_get_json", refuse)
     flow = _analyzer(
