@@ -8,6 +8,8 @@ taking 16 seconds one minute and 85 the next.
 
 from __future__ import annotations
 
+import pytest
+
 from app.core.config import Settings
 from app.services.ingestion import IngestionEngine
 from tests.test_native_transfers import (
@@ -203,3 +205,27 @@ def test_decoding_stops_at_the_clock_too(tmp_path, monkeypatch) -> None:
     assert "while decoding transfers" in (payload.coverage.stopped_note or "")
 
 
+
+
+def test_a_retry_does_not_start_after_the_deadline() -> None:
+    """Five attempts across two providers is up to 24 seconds per address. On a
+    case with thousands of addresses that is how a trace with a deadline still
+    ran past two minutes, so a retry that would start after the deadline is not
+    attempted."""
+
+    import time
+
+    from app.services.backoff import retry_with_backoff
+
+    calls = {"n": 0}
+
+    def always_fails() -> None:
+        calls["n"] += 1
+        raise RuntimeError("rate limited")
+
+    started = time.monotonic()
+    with pytest.raises(RuntimeError):
+        retry_with_backoff(always_fails, deadline=started + 0.05)
+    # One attempt, then the deadline check refused the first backoff sleep.
+    assert calls["n"] == 1
+    assert time.monotonic() - started < 1.0

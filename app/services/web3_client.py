@@ -147,6 +147,8 @@ class EthereumClient:
             self._providers.append(self._build_provider(self.fallback_rpc_url))
         self._active_provider = 0
         self._prefer_fallback_until = 0.0
+        # Set by the pipeline when a trace has a budget; None means no deadline.
+        self._deadline: float | None = None
         self._warnings: list[str] = []
         self._noted_providers: set[str] = set()
         self._timestamp_cache: dict[int, int] = {}
@@ -382,13 +384,28 @@ class EthereumClient:
             yield start, end
             start = end + 1
 
+    def set_deadline(self, deadline: float | None) -> None:
+        """The instant this trace must stop by, from the pipeline's own budget.
+
+        Without it the retry loop is bounded only by its attempt count: five
+        attempts across two providers is up to 24 seconds per address, which on a
+        case with thousands of addresses is how a trace that had a deadline still
+        ran past two minutes.
+        """
+
+        self._deadline = deadline
+
     def _rpc_call(self, operation: Any, action: str) -> Any:
         last_error: Exception | None = None
         for index in self._provider_order():
             label, _w3 = self._providers[index]
             self._active_provider = index
             try:
-                result = retry_with_backoff(operation, should_retry=lambda exc: is_retryable_message(str(exc)))
+                result = retry_with_backoff(
+                    operation,
+                    should_retry=lambda exc: is_retryable_message(str(exc)),
+                    deadline=getattr(self, "_deadline", None),
+                )
             except Exception as exc:
                 last_error = exc
                 logger.info(

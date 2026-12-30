@@ -99,6 +99,7 @@ def retry_with_backoff(
     base_delay_seconds: float = 0.4,
     max_delay_seconds: float = 8.0,
     should_retry: Callable[[Exception], bool] | None = None,
+    deadline: float | None = None,
 ) -> T:
     last_error: Exception | None = None
     for attempt in range(max_attempts):
@@ -111,6 +112,11 @@ def retry_with_backoff(
                 raise
             jitter = random.uniform(0, base_delay_seconds)
             delay = min(max_delay_seconds, base_delay_seconds * (2**attempt)) + jitter
+            if deadline is not None and time.monotonic() + delay > deadline:
+                # The trace is out of time: a retry that starts after the budget
+                # cannot help it, and five attempts across two providers is up to
+                # 24 seconds per address on a case with thousands of them.
+                raise
             time.sleep(delay)
     if last_error is not None:
         raise last_error
