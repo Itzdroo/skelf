@@ -637,17 +637,6 @@ class FlowAnalyzer:
         payload.wallet_features = feature_result.wallet_features
         payload.rule_outcomes = feature_result.rule_outcomes
         payload.value_read = value_read_rows(decoded_events)
-        payload.report.plain_summary = build_plain_summary(
-            exit_hop=(payload.ml_risk.exit_hop if payload.ml_risk else None),
-            trail=trail,
-            has_events=bool(decoded_events),
-            token_symbol=dominant_token(decoded_events),
-            protocol_addresses=frozenset(
-                role.address
-                for role in payload.report.protocol_roles
-                if role.role in {"swap_router_candidate", "liquidity_pool_candidate"}
-            ),
-        )
         payload.ml_risk = self.ml_risk.assess(
             graph,
             decoded_events,
@@ -672,6 +661,23 @@ class FlowAnalyzer:
             annotate_assessment(payload.ml_risk, self.exchange_registry, request.chain)
             for line in reversed(attribution_highlights(payload.ml_risk, self.exchange_registry, request.chain)):
                 report.highlights.insert(0, line)
+        # The paragraph is written from the exit hop, so it is written after the
+        # assessment has found one and labelled it. Built above this line it read
+        # an ml_risk that was still None, took the no-exit-hop branch on every
+        # case, and told a complainant their money was at an exchange when the
+        # page beside it showed an ordinary wallet - the sentence that sends a
+        # freeze request to the wrong party.
+        payload.report.plain_summary = build_plain_summary(
+            exit_hop=(payload.ml_risk.exit_hop if payload.ml_risk else None),
+            trail=trail,
+            has_events=bool(decoded_events),
+            token_symbol=dominant_token(decoded_events),
+            protocol_addresses=frozenset(
+                role.address
+                for role in payload.report.protocol_roles
+                if role.role in {"swap_router_candidate", "liquidity_pool_candidate"}
+            ),
+        )
         if payload.ml_risk and payload.ml_risk.structural_order:
             # A case the model cannot score still has an order, and the reader has
             # to be told which of the two they are looking at before they read it.

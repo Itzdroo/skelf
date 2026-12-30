@@ -90,3 +90,92 @@ def test_there_is_no_fixed_closing_line() -> None:
         exit_hop=hop(), trail=trail([step("root", "a")]), has_events=True, token_symbol="USDT"
     )
     assert exchange.split(".")[-2].strip() != wallet.split(".")[-2].strip()
+
+
+def test_the_paragraph_is_written_after_the_exit_hop_is_found(tmp_path, monkeypatch) -> None:
+    """The regression that shipped: the paragraph was built from an ml_risk that
+    was still None, so every case took the no-exit-hop branch and told the
+    complainant their money was at an exchange while the page showed an ordinary
+    wallet. It is written after the assessment now, and this pins the order."""
+
+    from app.core.config import Settings
+    from app.models.schemas import AnalyzeRequest, ExitHop, MlRiskAssessment
+    from app.services.pipeline import FlowAnalyzer
+    from tests.test_native_transfers import WAZIRX_ROOT, StubClient, StubEtherscan, _wazirx_log
+
+    settings = Settings(
+        cache_enabled=False,
+        ml_history_pages=0,
+        persistence_path=tmp_path / "cache.sqlite3",
+        analytics_db_path=tmp_path / "analytics.sqlite3",
+        native_cache_path=tmp_path / "native.sqlite3",
+        max_block_range=5,
+    )
+    flow = FlowAnalyzer(settings)
+    flow._clients["ethereum"] = StubClient({WAZIRX_ROOT: [_wazirx_log()]}, settings, {20331573: 1721283563})
+    flow._provider_fingerprints["ethereum"] = "test-provider"
+    monkeypatch.setattr(flow, "etherscan_for", lambda chain: StubEtherscan())
+
+    hop = ExitHop(
+        address="0x02EfC390c8c60e978e991B15D71EBAA34783f090",
+        tx_hash="0x" + "cd" * 32,
+        block_number=20331573,
+        amount=0.04,
+        token_symbol="USDT",
+    )
+    assessment = MlRiskAssessment(
+        model_name="stub",
+        model_version="test",
+        trained_on="test",
+        feature_schema_version="test",
+        decision_threshold=0.5,
+        exit_hop=hop,
+        note="stub assessment",
+    )
+
+    class StubRisk:
+        def assess(self, *args, **kwargs):
+            return assessment
+
+    flow.ml_risk = StubRisk()
+    payload = flow.analyze(
+        AnalyzeRequest(target=WAZIRX_ROOT, from_block=20331571, to_block=20331575, max_depth=1, use_cache=False)
+    )
+
+    assert payload.ml_risk is not None and payload.ml_risk.exit_hop is not None
+    summary = payload.report.plain_summary
+    assert summary is not None
+    # The ordinary-wallet sentence, not the infrastructure one.
+    assert "landed somewhere this report treats as infrastructure" not in summary
+    assert hop.address not in summary or "wallet" in summary.lower()
+
+    # The other branch that the bug made unreachable: a hop a source names is
+    # where the money stopped, and the paragraph has to say so with its label.
+    named = MlRiskAssessment(
+        model_name="stub",
+        model_version="test",
+        trained_on="test",
+        feature_schema_version="test",
+        decision_threshold=0.5,
+        exit_hop=ExitHop(
+            address="0x001866ae5b3de6caa5a51543fd9fb64f524f5478",
+            tx_hash="0x" + "ef" * 32,
+            block_number=20331573,
+            amount=0.04,
+            token_symbol="USDT",
+        ),
+        note="stub assessment",
+    )
+
+    class NamedRisk:
+        def assess(self, *args, **kwargs):
+            return named
+
+    flow.ml_risk = NamedRisk()
+    named_payload = flow.analyze(
+        AnalyzeRequest(target=WAZIRX_ROOT, from_block=20331571, to_block=20331575, max_depth=1, use_cache=False)
+    )
+    named_summary = named_payload.report.plain_summary
+    assert named_summary is not None
+    assert "Binance 9" in named_summary
+    assert "only the exchange can say" in named_summary
