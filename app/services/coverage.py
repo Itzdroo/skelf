@@ -72,6 +72,9 @@ def build_coverage(
         inflow_from_unqueried_wallets=round(unproven_inflow, 6),
         inflow_from_unqueried_share=round(min(1.0, unproven_inflow / root_inflow), 6) if root_inflow else 0.0,
         truncated=truncated,
+        stopped_early=bool(getattr(result, "stopped_reason", "")),
+        stopped_reason=(getattr(result, "stopped_reason", "") or None),
+        stopped_note=(getattr(result, "stopped_note", "") or None),
         **_window_cut(result),
     )
 

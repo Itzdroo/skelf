@@ -565,6 +565,12 @@ class TraceCoverage(BaseModel):
     inflow_from_unqueried_wallets: float = Field(default=0.0, ge=0)
     inflow_from_unqueried_share: float = Field(default=0.0, ge=0.0, le=1.0)
     truncated: list[TransferCoverage] = Field(default_factory=list)
+    # Set when the walk stopped itself rather than finishing. "time" means come
+    # back with a smaller case or later; the note says what was covered, because
+    # a partial trace that says so is still usable and a silent one is not.
+    stopped_early: bool = False
+    stopped_reason: Literal["time", "addresses"] | None = None
+    stopped_note: str | None = None
 
 
 class WalletConservation(BaseModel):

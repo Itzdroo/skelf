@@ -46,6 +46,11 @@ class IngestionResult:
     # Addresses whose native list was cut at the per-address row cap. Their
     # totals in the case are partial, and the report says so on the row.
     native_cut_addresses: set[str] = field(default_factory=set)
+    # Set when the walk stopped itself rather than finishing: the budget it ran
+    # out of ("time" or "addresses") and a sentence saying what it covered. A
+    # partial trace that says so is worth more than a request that dies.
+    stopped_reason: str = ""
+    stopped_note: str = ""
 
 
 class IngestionEngine:
@@ -134,6 +139,13 @@ class IngestionEngine:
                 clock=clock,
             )
         result.warnings = result.warnings + _client_warnings(client)
+        if clock is not None and getattr(clock, "stopped_reason", ""):
+            # A walk that stopped itself keeps everything it read and says where
+            # it stopped: a partial trace that admits it is worth more than a
+            # request that dies and shows the reader nothing.
+            result.stopped_reason = str(clock.stopped_reason)
+            result.stopped_note = str(getattr(clock, "stopped_note", ""))
+            result.warnings.append(result.stopped_note)
         return result
 
     def _read_native(
@@ -309,8 +321,14 @@ class IngestionEngine:
 
             fetched: list[list[DecodedTransferEvent]] = []
             for address, depth in to_read:
-                if clock is not None:
-                    clock.check("mid-walk of the native read")
+                if clock is not None and getattr(clock, "expired", False):
+                    _stop(
+                        clock,
+                        f"the trace stopped at its {int(getattr(clock, 'seconds', 0))}-second budget while reading "
+                        f"native transfers, after reading {len(seen_addresses)} address(es) at depth {depth_reached}; "
+                        "everything above this line was read",
+                    )
+                    break
                 events, fetch = provider.events_for(address, chain, from_block, to_block, depth=depth)
                 source = source or fetch.source
                 status = status or fetch.status
@@ -505,12 +523,23 @@ class IngestionEngine:
                 # past its budget before anyone noticed.
                 fetched = []
                 for address, _depth in to_read:
-                    if clock is not None:
-                        clock.check("mid-walk")
+                    if clock is not None and getattr(clock, "expired", False):
+                        _stop(
+                            clock,
+                            f"the trace stopped at its {int(getattr(clock, 'seconds', 0))}-second budget mid-walk, "
+                            f"after reading {len(seen_addresses)} address(es) at depth {depth_reached}; "
+                            "everything above this line was read",
+                        )
+                        break
                     fetched.append(client.get_transfer_logs_for_participant(address, from_block, to_block))
+                to_read = to_read[: len(fetched)]
 
-            if clock is not None:
-                clock.check(f"depth {depth} of the walk")
+            if clock is not None and getattr(clock, "expired", False):
+                _stop(
+                    clock,
+                    f"the trace stopped at its {int(getattr(clock, 'seconds', 0))}-second budget at depth {depth}, "
+                    f"after reading {len(seen_addresses)} address(es); everything above this line was read",
+                )
             for (address, depth), participant_logs in zip(to_read, fetched):
                 for log in participant_logs:
                     log["analysisDepth"] = depth
@@ -529,6 +558,8 @@ class IngestionEngine:
                         else:
                             next_level[neighbor_key] = (existing[0], existing[1], existing[2] + value)
 
+            if clock is not None and getattr(clock, "stopped_reason", ""):
+                break
             remaining = budget - len(seen_addresses)
             if remaining <= 0:
                 if next_level:
@@ -564,6 +595,20 @@ class IngestionEngine:
             discovered_addresses=set(discovered),
             depth_reached=depth_reached,
         )
+
+
+def _stop(clock: Any, note: str) -> None:
+    """Record on the shared clock that this walk stopped itself.
+
+    The clock is the one object both walks and the caller already hold, so the
+    reason travels back without changing the two-argument shape a stub ingestion
+    keeps. The first stop wins: a later walk must not overwrite the reason.
+    """
+
+    if clock is None or getattr(clock, "stopped_reason", ""):
+        return
+    setattr(clock, "stopped_reason", "time")
+    setattr(clock, "stopped_note", note)
 
 
 def _other_side(event: DecodedTransferEvent, address: str) -> str:
