@@ -129,7 +129,14 @@ def test_the_page_does_not_call_the_paid_tiers_unshipped_once_they_are_offered()
     assert "paid tiers" not in not_shipped
     # The things the offer promises and the demo does not do stay on the list.
     lowered = not_shipped.lower()
-    for phrase in ("team case management", "uptime commitment", "case history", "not a checkout"):
+    # The list keeps naming what is not built, and says it is delivered by hand.
+    for phrase in (
+        "team case management",
+        "uptime commitment",
+        "case history",
+        "no checkout",
+        "work done for you by hand",
+    ):
         assert phrase in lowered, phrase
 
 
