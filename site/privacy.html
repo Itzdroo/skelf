@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy — Skelf</title>
+<meta name="description" content="What Skelf keeps when you run a trace, where it is stored, for how long, and who can see it.">
+<meta property="og:title" content="Privacy policy — Skelf">
+<meta property="og:description" content="What Skelf keeps when you run a trace, where it is stored, for how long, and who can see it.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#080808">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+<script>
+/* Progressive enhancement only: nothing on this page depends on it.
+   The class lets CSS hold elements for their entrance; if the main script
+   never arrives, the timer below releases everything anyway. */
+(function () {
+  var d = document.documentElement;
+  d.className += " js";
+  setTimeout(function () { if (!window.__skelfReady) d.className += " no-anim"; }, 2000);
+})();
+</script>
+
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="wrap bar-in">
+    <a class="mark" href="/" aria-label="Skelf home">
+      <svg class="splinter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 20.4 L14 3 L20 7 L10.2 21.4 Z"/></svg>
+      <span>skelf</span>
+    </a>
+    <nav class="bar-nav" aria-label="Sections">
+      <a href="/#how">How it works</a>
+      <a href="/#what">What you get</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/#contact">Contact</a>
+    </nav>
+    <a class="btn btn-sm" href="https://skelf.onrender.com">Trace a wallet</a>
+  </div>
+</header>
+
+<main id="main">
+
+  <section class="wrap pricing-head">
+    <p class="label" data-reveal>Privacy policy</p>
+    <h1 data-reveal>What Skelf keeps, and for how long</h1>
+    <p class="lede" data-reveal>What Skelf keeps when you use it, where it is kept, for how long, and who can see it. The product is small, so this is short enough to read in one sitting.</p>
+    <p class="fineprint" data-reveal>Version 1.0 · Last updated 30 December 2026</p>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">01</p>
+        <h3>The short version</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>A trace keeps the wallet address, the block range and the result on the server for a short time, then drops them.</p>
+          <p>If you give us an email address or send us a message, we keep it until you ask us to delete it.</p>
+          <p>We count visits. We do not store IP addresses, set cookies, or run advertising or third-party analytics.</p>
+          <p>Case data is not sold, and is not shared beyond the services that host the app and the chain providers that answer the queries.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">02</p>
+        <h3>When you run a trace</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>We receive the chain, the wallet address, the block range and the options you pick. That is the whole request.</p>
+          <p>It is kept in two working copies on the server that runs the app: the pages of chain data we fetched, keyed by address and block range, for up to 24 hours so that a repeat run is fast; and the finished result, for up to 15 minutes.</p>
+          <p>Both live in files on that server's temporary disk. They are wiped when the service restarts or redeploys, and the app deletes expired entries as it goes.</p>
+          <p>There are no accounts on the public demo. Saved cases, the watchlist and complaint reports are switched off there, because those can hold a complainant's name, a complaint number and an investigator's notes.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">03</p>
+        <h3>If you hire us for a case</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>We keep the case record: the case name, the wallet, the block range, any notes you give us, and the report.</p>
+          <p>Where: in the app's own database on the machine that runs it, and in the copy we send you.</p>
+          <p>How long: for as long as your tier's case history runs, which is twelve months on the Case tier, or until you ask us to delete it, whichever comes first.</p>
+          <p>Who sees it: Dhruv, and Lakshya when he is working on that case. Nobody else, unless you ask us to share it with someone.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">04</p>
+        <h3>The two forms on this site</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>The updates list keeps your email address, whether you agreed to be on it, and the date. It is used to tell you when something in Skelf changes. Reply to any message and we will take you off it.</p>
+          <p>The enquiry form keeps your name, your email and what you wrote. It is stored in the same database and is not emailed anywhere, so a message cannot be lost to a mail client. It is used to reply to you and to keep track of who asked what.</p>
+          <p>Both are kept until you ask us to delete them.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">05</p>
+        <h3>Visit counts</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>The app records one row when a page is opened, when a trace is run, and when a token is checked: the type of event, the time, and a short scrambled value built from your IP address and your browser's user-agent string.</p>
+          <p>The IP address itself is not stored, only the scrambled value. That value is stable, so a repeat visit is counted as the same visitor rather than a new one.</p>
+          <p>This site and the app set no cookies. There are no advertising trackers, no third-party analytics scripts and no cross-site tracking.</p>
+          <p>The counts answer one question: is anyone using this, and which parts. That is all they are used for.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">06</p>
+        <h3>Who else sees your data</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>Hosting: this site is served by Vercel, the tracing app runs on Render, and the counts, emails and messages sit in a Postgres database run by Neon. They process that data for us.</p>
+          <p>Chain providers: to read a wallet, we have to ask them, so the address and the block range go to Blockscout, Alchemy, Etherscan and Ankr for Ethereum, and to TronGrid for TRON. They see the address and the block range. They do not get your name or your email from us.</p>
+          <p>Nobody else. We do not sell data, we do not share it with advertisers or data brokers, and we do not train the risk model on your case. The model is a fixed file: running a case does not change it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">07</p>
+        <h3>Server logs</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>The app writes short technical logs: the path requested, the response status, how long it took, which chain, and error types. They go to the host's log stream and stay for as long as the host keeps them, which is days rather than months.</p>
+          <p>These logs exist to fix breakage. They are not used to build a profile of anyone.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">08</p>
+        <h3>Your choices</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>Write to <a href="mailto:dhruv.rajagopalan1306@gmail.com">dhruv.rajagopalan1306@gmail.com</a> and ask for a copy of what we hold about you, a correction, or deletion.</p>
+          <p>Deleting a case record also removes that case from the history your tier includes. Deleting an enquiry or a signup removes it from our database.</p>
+          <p>We cannot delete anything from a public blockchain. That data was never ours to hold or remove.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">09</p>
+        <h3>Children</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>Skelf is built for people doing investigative, compliance or legal work. It is not for anyone under 18, and we do not knowingly keep data about a child.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">10</p>
+        <h3>Security</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>Access to the server and the database is limited to the two of us, with keys kept out of the code and out of this site. There are no user accounts, so there is no password of yours for us to lose.</p>
+          <p>This is a small, student-run service, not a bank. Send us only what a case needs, and keep the complainant's own documents to yourself.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">11</p>
+        <h3>Data protection law</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>We handle personal data under India's Digital Personal Data Protection Act, 2023. The person to contact about any request or complaint about your data is Dhruv Rajagopalan, at the address above.</p>
+          <p>If you are not satisfied with our answer, you can complain to the Data Protection Board of India.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">12</p>
+        <h3>Changes to this policy</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>The version and date at the top of this page change whenever this policy changes, and a material change is noted on the site.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">13</p>
+        <h3>Contact</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>Dhruv Rajagopalan, Bengaluru, India. Email: <a href="mailto:dhruv.rajagopalan1306@gmail.com">dhruv.rajagopalan1306@gmail.com</a>.</p>
+          <p>The <a href="/terms">terms of service</a> are the other half of this: they say what the service is and what it is not.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-brand">
+      <svg class="splinter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 20.4 L14 3 L20 7 L10.2 21.4 Z"/></svg>
+      <span>skelf</span>
+      <span class="muted">Crypto flow analysis · Bengaluru</span>
+    </div>
+    <nav class="foot-links" aria-label="Elsewhere">
+      <a href="/pricing">Pricing</a>
+      <a href="https://skelf.onrender.com/methods">How it decides</a>
+      <a href="https://skelf.onrender.com/check">Check a token</a>
+      <a href="https://skelf.onrender.com/static/skelf-sample-case-file.pdf">Sample case file</a>
+      <a href="https://github.com/Itzdroo/skelf">Source (BSL 1.1)</a>
+      <a href="/terms">Terms</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <p class="foot-note">
+      Not affiliated with any exchange, wallet provider or law-enforcement agency. Skelf is a
+      tracing tool, not legal advice.
+    </p>
+  </div>
+</footer>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terms of service — Skelf</title>
+<meta name="description" content="The terms for using Skelf: what the service is and is not, how accurate a report is, acceptable use, who owns what, liability, and Indian law.">
+<meta property="og:title" content="Terms of service — Skelf">
+<meta property="og:description" content="The terms for using Skelf: what the service is and is not, how accurate a report is, acceptable use, who owns what, liability, and Indian law.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#080808">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+<script>
+/* Progressive enhancement only: nothing on this page depends on it.
+   The class lets CSS hold elements for their entrance; if the main script
+   never arrives, the timer below releases everything anyway. */
+(function () {
+  var d = document.documentElement;
+  d.className += " js";
+  setTimeout(function () { if (!window.__skelfReady) d.className += " no-anim"; }, 2000);
+})();
+</script>
+
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="wrap bar-in">
+    <a class="mark" href="/" aria-label="Skelf home">
+      <svg class="splinter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 20.4 L14 3 L20 7 L10.2 21.4 Z"/></svg>
+      <span>skelf</span>
+    </a>
+    <nav class="bar-nav" aria-label="Sections">
+      <a href="/#how">How it works</a>
+      <a href="/#what">What you get</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/#contact">Contact</a>
+    </nav>
+    <a class="btn btn-sm" href="https://skelf.onrender.com">Trace a wallet</a>
+  </div>
+</header>
+
+<main id="main">
+
+  <section class="wrap pricing-head">
+    <p class="label" data-reveal>Terms of service</p>
+    <h1 data-reveal>The terms of using Skelf</h1>
+    <p class="lede" data-reveal>These are the terms for using Skelf. They are written to be read once, in plain words, rather than to sound impressive. If something here is unclear, write to the address at the bottom and we will answer it.</p>
+    <p class="fineprint" data-reveal>Version 1.0 · Last updated 30 December 2026</p>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">01</p>
+        <h3>Who you are dealing with</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>Skelf is run by Dhruv Rajagopalan, an individual in Bengaluru, India, working with Lakshya Budhauliya. Skelf is not a registered company yet. In these terms, "we" and "us" mean that team, and "you" means the person using the site or the tool.</p>
+          <p>Using the site or running a trace means you accept these terms. If you do not accept them, do not use Skelf. Write to the address in section 13 if something here is unclear, and we will answer it in plain words.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">02</p>
+        <h3>What Skelf is</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>You give Skelf a wallet address, a chain (Ethereum or TRON) and a block range. It reads public blockchain data, follows the transfers out of that wallet, draws where the money went, applies its rule checks, ranks the wallets worth reading first, and writes a report you can export as a PDF.</p>
+          <p>The trace is free to run. Paid work is arranged by email and run by hand; the tiers and prices are on the pricing page.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">03</p>
+        <h3>What it is not</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>A report is an investigative lead. It is not evidence, not a legal opinion, not legal advice, and not a finding of fact. It is a map of public ledger data with our reading of it on top.</p>
+          <p>It does not tell you who owns a wallet. There is no name, no KYC and no entity attribution in it. That is the part of the job that stays yours.</p>
+          <p>A high risk score is not proof that a wallet is involved in a crime, and a low score is not proof that it is clean. The absence of a flag is not a clean bill of health either. The model ranks where to look; it does not decide anything.</p>
+          <p>It is not a filing service. Skelf drafts a freeze request and a plain-language summary. A person decides what to send, and signs it.</p>
+          <p>It is not a substitute for your own checks, or for a lawyer, an accountant or an investigator on your case.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">04</p>
+        <h3>Where the data comes from, and how wrong it can be</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>Chain data comes from third parties. For Ethereum, Skelf reads through Blockscout, Alchemy, Etherscan and Ankr. For TRON, it reads through TronGrid. Those providers can be incomplete, delayed, rate-limited or simply wrong, and we do not control them. A trace can miss transfers, and a wallet's history may not be readable in full.</p>
+          <p>The risk score is a statistical ranking from a model fitted on a fixed set of labelled Ethereum wallets. It orders wallets by how much they look like the labelled scams it was trained on. It is not a probability that a wallet is criminal. It has not been validated on TRON, so TRON cases are traced and rule-checked but not ranked.</p>
+          <p>Token amounts and contracts are decoded as well as we can. Non-fungible tokens, rebasing tokens, proxy contracts and unusual token standards can be read wrongly, and the report can carry an amount that is not what a person would call the amount.</p>
+          <p>A trace stops at a bridge or a change of chain. It reads one chain at a time and does not follow money across them.</p>
+          <p>Every report carries its own list of what it does not prove. That list is part of the report; read it before you rely on anything above it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">05</p>
+        <h3>Using it lawfully</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>Use Skelf for lawful work: investigating a theft or a fraud, trying to recover funds, compliance and due-diligence checks, research.</p>
+          <p>You must have the right to share anything you give us, including a client's data. If you are acting for a client, getting their authority is your responsibility, not ours.</p>
+          <p>Do not use Skelf to harass, threaten, stalk, extort or dox anyone, or to pressure a person into paying by showing them a report.</p>
+          <p>Do not use it to try to unmask a private individual. Attribution is not something the tool does; using its output to name, find or expose a person is on you, and it is not a permitted use of Skelf.</p>
+          <p>Do not accuse anyone in public on the strength of a report. Publish only what you can support independently, and say what the tool is and what its limits are.</p>
+          <p>Do not attack the service: no scraping it at volume, no getting around its rate limits or the demo's one-trace-at-a-time limit, no attempts to break into it or to read another user's data, no reselling access to it as your own product.</p>
+          <p>We can suspend or end your access if we believe it is being used in any of these ways.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">06</p>
+        <h3>Who owns what</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>We own the software, this site, the risk model, the report templates and the Skelf name and logo. The source code is published under the Business Source License 1.1, and that licence governs what you may do with the code. These terms govern your use of the hosted service.</p>
+          <p>You own your case: the addresses, block ranges, notes, complaint details and the report you generate. We claim no ownership over any of it.</p>
+          <p>You give us permission to process that case data so we can run the trace and produce the report, and to keep it only as far as the privacy policy describes.</p>
+          <p>We will not publish your case, your name, or your client's name without your written permission. We may say in public how many traces have been run in total, with no case detail in it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">07</p>
+        <h3>If you send us a case</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>Send only what the trace needs: the wallet address, the block range, the chain, and a line on what happened. Please do not send identity numbers, bank details, medical details or other personal data about a complainant that the work does not require.</p>
+          <p>Anything you send by email is kept as the privacy policy describes, and you can ask us to delete it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">08</p>
+        <h3>Price, and changes to the service</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>Current prices are on the pricing page. Prices can change. The price quoted to you when you take on a case is the price for that case.</p>
+          <p>The free demo can change or end at any time. It runs on a free host: it sleeps when nobody is using it, it runs one trace at a time, and we promise no uptime, no particular speed and no particular feature staying as it is.</p>
+          <p>We can change, pause or stop any part of the service. If you have paid for work that we then do not deliver, we will refund that part.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">09</p>
+        <h3>Liability</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>Skelf is provided as it is. We do not promise that it will be available, uninterrupted or free of errors, or that a report is complete or correct.</p>
+          <p>To the extent Indian law allows, we are not liable for indirect or consequential loss, lost profit, a lost case or client, damage to reputation, or for any decision you take on the strength of a report.</p>
+          <p>Where liability cannot be excluded, our total liability for any claim is limited to the amount you paid us for the work that claim is about, in the three months before the claim. For free use, that amount is nil.</p>
+          <p>Nothing in these terms limits liability for fraud, or for anything else that cannot be limited by law.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">10</p>
+        <h3>Ending it</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>You can stop using Skelf at any time. We can refuse or end service, including if these terms are broken, and especially section 05.</p>
+          <p>Sections 06, 09 and 11 stay in force after the service ends.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">11</p>
+        <h3>Law and jurisdiction</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>These terms are governed by the laws of India. The courts at Bengaluru, Karnataka have exclusive jurisdiction over any dispute about them.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">12</p>
+        <h3>Changes to these terms</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>When these terms change, the version and date at the top of this page change with them. If a change matters, we will say so on the site rather than quietly editing this page.</p>
+          <p>Continuing to use Skelf after a change means you accept the new version.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">13</p>
+        <h3>Contact</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>Dhruv Rajagopalan, Bengaluru, India. Email: <a href="mailto:dhruv.rajagopalan1306@gmail.com">dhruv.rajagopalan1306@gmail.com</a>. We answer within a few working days.</p>
+          <p>The <a href="/privacy">privacy policy</a> explains what we keep and for how long. It is part of how these terms work.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-brand">
+      <svg class="splinter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 20.4 L14 3 L20 7 L10.2 21.4 Z"/></svg>
+      <span>skelf</span>
+      <span class="muted">Crypto flow analysis · Bengaluru</span>
+    </div>
+    <nav class="foot-links" aria-label="Elsewhere">
+      <a href="/pricing">Pricing</a>
+      <a href="https://skelf.onrender.com/methods">How it decides</a>
+      <a href="https://skelf.onrender.com/check">Check a token</a>
+      <a href="https://skelf.onrender.com/static/skelf-sample-case-file.pdf">Sample case file</a>
+      <a href="https://github.com/Itzdroo/skelf">Source (BSL 1.1)</a>
+      <a href="/terms">Terms</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+    <p class="foot-note">
+      Not affiliated with any exchange, wallet provider or law-enforcement agency. Skelf is a
+      tracing tool, not legal advice.
+    </p>
+  </div>
+</footer>
+
+<script src="/app.js" defer></script>
+</body>
+</html>
