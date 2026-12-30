@@ -375,6 +375,10 @@ async function fetchAnalysis() {
     exportReportButton.disabled = false;
     cancelButton.disabled = true;
     setStatus(data.metadata?.cache_status === "hit" ? "Cached" : "Ready");
+    // A message from an earlier failed click sat on the page under a full report
+    // from a later one, so the page said both "the analysis did not run" and
+    // showed a case. The message belongs to the run that produced it.
+    setFormMessage("");
     renderPayload(data);
   } catch (error) {
     if (error.name === "AbortError") {
@@ -1742,23 +1746,6 @@ function renderNodeLink(graph, visible, animate) {
 
   link.append("title").text(linkTooltip);
 
-  // The amount on the band, not only in its tooltip: the legend promised "exact
-  // amount on hover", and on a phone there is no hover at all.
-  viewport
-    .append("g")
-    .attr("class", "graph-link-labels")
-    .selectAll("text")
-    .data(laid.links)
-    .join("text")
-    .attr("class", "graph-link-label")
-    .attr("x", (item) => (item.source.x1 + item.target.x0) / 2)
-    .attr("y", (item) => (item.y0 + item.y1) / 2)
-    .attr("dy", "0.32em")
-    .attr("text-anchor", "middle")
-    .text((item) => {
-      const token = item.token ? `${item.token} ` : "";
-      return `${token}${formatAmount(item.amount ?? item.value)}`;
-    });
 
   const node = viewport
     .append("g")
@@ -2127,6 +2114,25 @@ function renderSankey(graph, visible, animate) {
 
   node.append("title").text(nodeTooltip);
   placeSankeyLabels(node, width);
+
+  // The amount on the band, not only in its tooltip: the legend promised "exact
+  // amount on hover", and on a phone there is no hover at all. This belongs in
+  // the sankey renderer, which is the only place a laid-out link exists.
+  viewport
+    .append("g")
+    .attr("class", "graph-link-labels")
+    .selectAll("text")
+    .data(laid.links)
+    .join("text")
+    .attr("class", "graph-link-label")
+    .attr("x", (item) => (item.source.x1 + item.target.x0) / 2)
+    .attr("y", (item) => (item.y0 + item.y1) / 2)
+    .attr("dy", "0.32em")
+    .attr("text-anchor", "middle")
+    .text((item) => {
+      const token = item.token ? `${item.token} ` : "";
+      return `${token}${formatAmount(item.amount ?? item.value)}`;
+    });
 
   node.on("click", (event, item) => {
     event.stopPropagation();
