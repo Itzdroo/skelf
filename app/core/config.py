@@ -91,6 +91,27 @@ class Settings(BaseModel):
     # the primary one. A page is 100 rows, so the depth is its own number again.
     # The ABI path keeps its own ETHERSCAN_API_KEY: this key is for history, so
     # turning it on cannot change how contracts are decoded.
+    # Native value movements, read only when a window moved no token transfers
+    # at all. The MAX_BLOCK_RANGE cap above exists to keep eth_getLogs inside a
+    # free RPC tier's quota; an explorer's account API answers a block range one
+    # page at a time and does not, so the native read is held to its own bound.
+    # Measured on the Euler exploiter's window: 110 blocks, thirteen transactions
+    # against the root, no transfer log, 88,752 ETH out.
+    native_transfers_enabled: bool = True
+    native_max_blocks: int = Field(default=2000, ge=1, le=100_000)
+    # Every address in the native walk is up to two account-API calls per page, so
+    # the walk is bounded tighter than the log walk: a trace that spends its whole
+    # budget on API calls returns nothing either.
+    native_max_addresses: int = Field(default=25, ge=1, le=1_000)
+    # One hop past the root. Reading a second hop means reading the pools and
+    # routers the first hop touched, and their own native activity is the whole
+    # chain's business: the Euler case at depth two pulls in WETH's ETH
+    # withdrawals, two hundred rows of wallets that have nothing to do with the
+    # case. One hop already shows what the first hop received and paid out.
+    native_max_depth: int = Field(default=1, ge=0, le=4)
+    native_pages_per_address: int = Field(default=2, ge=1, le=10)
+    native_cache_path: Path = Field(default=APP_DIR.parent / "data" / "native_transfers.sqlite3")
+
     etherscan_history_api_key: str | None = None
     etherscan_history_base_url: str = Field(default="https://api.etherscan.io/v2/api")
     etherscan_history_pages: int = Field(default=2, ge=1, le=40)
@@ -136,6 +157,12 @@ class Settings(BaseModel):
             ml_history_pages=int(os.getenv("ML_HISTORY_PAGES", "2")),
             ml_history_wallets=int(os.getenv("ML_HISTORY_WALLETS", "25")),
             ml_history_alchemy_pages=int(os.getenv("ML_HISTORY_ALCHEMY_PAGES", "2")),
+            native_transfers_enabled=os.getenv("NATIVE_TRANSFERS_ENABLED", "true").lower() in {"1", "true", "yes", "on"},
+            native_max_blocks=int(os.getenv("NATIVE_MAX_BLOCKS", "2000")),
+            native_max_addresses=int(os.getenv("NATIVE_MAX_ADDRESSES", "25")),
+            native_max_depth=int(os.getenv("NATIVE_MAX_DEPTH", "1")),
+            native_pages_per_address=int(os.getenv("NATIVE_PAGES_PER_ADDRESS", "2")),
+            native_cache_path=Path(os.getenv("NATIVE_CACHE_PATH", str(APP_DIR.parent / "data" / "native_transfers.sqlite3"))),
             etherscan_history_api_key=os.getenv("ETHERSCAN_HISTORY_API_KEY") or None,
             etherscan_history_base_url=os.getenv("ETHERSCAN_HISTORY_BASE_URL", "https://api.etherscan.io/v2/api"),
             etherscan_history_pages=int(os.getenv("ETHERSCAN_HISTORY_PAGES", "2")),

@@ -126,8 +126,13 @@ class DecodedTransferEvent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     contract_address: str
-    event_type: Literal["erc20_transfer", "erc721_transfer", "trc20_transfer"]
-    asset_standard: Literal["ERC20", "ERC721", "TRC20"]
+    # A native row is the chain's own coin moving, which carries no token
+    # contract and no Transfer log: it is read from the transaction's value and
+    # from internal calls. Keeping it a first-class event type, rather than a
+    # token row with a placeholder symbol, is what lets the graph and the report
+    # say which of the two a reader is looking at.
+    event_type: Literal["erc20_transfer", "erc721_transfer", "trc20_transfer", "native_transfer"]
+    asset_standard: Literal["ERC20", "ERC721", "TRC20", "NATIVE"]
     from_address: str
     to_address: str
     value_raw: int = Field(ge=0)
@@ -303,6 +308,11 @@ class AnalysisMetadata(BaseModel):
     max_depth: int
     raw_log_count: int
     decoded_event_count: int
+    # How many of the decoded rows are native value movements rather than
+    # token transfers. A window that moved only the chain's own coin has
+    # raw_log_count 0 and this count above 0, and the report says so instead
+    # of reading as an empty case.
+    native_transfer_count: int = Field(default=0, ge=0)
     graph_node_count: int
     graph_link_count: int
     full_graph_node_count: int = 0
@@ -329,6 +339,9 @@ class ExitHop(BaseModel):
     block_number: int = Field(ge=0)
     amount: float = Field(ge=0)
     token_symbol: str
+    # "NATIVE" when the hop moved the chain's own coin rather than a token, so a
+    # reader of this one line knows which of the two they are looking at.
+    asset_standard: str | None = None
     skipped_addresses: list[str] = Field(default_factory=list)
 
 

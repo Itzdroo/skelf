@@ -525,7 +525,7 @@ function renderMlRisk(ml, metadata = {}) {
     address.textContent = ml.exit_hop.address;
     const meta = document.createElement("span");
     meta.className = "hop-meta";
-    meta.textContent = `${formatAmount(ml.exit_hop.amount)} ${ml.exit_hop.token_symbol} left at block ${ml.exit_hop.block_number}`;
+    meta.textContent = `${formatAmount(ml.exit_hop.amount)} ${ml.exit_hop.token_symbol}${nativeMark(ml.exit_hop.asset_standard)} left at block ${ml.exit_hop.block_number}`;
     hopBox.append(eyebrow, address, meta);
   } else {
     const empty = document.createElement("span");
@@ -2187,7 +2187,7 @@ function buildReportHtml(payload) {
     ? `<div class="hop">
          <div class="hop-label">Exit hop</div>
          <div class="hop-addr">${escapeHtml(ml.exit_hop.address)}</div>
-         <div class="hop-meta">${escapeHtml(formatAmount(ml.exit_hop.amount))} ${tokenText(ml.exit_hop.token_symbol, ml.exit_hop.token_address || ml.exit_hop.contract_address)} left at block ${ml.exit_hop.block_number}</div>
+         <div class="hop-meta">${escapeHtml(formatAmount(ml.exit_hop.amount))} ${tokenText(ml.exit_hop.token_symbol, ml.exit_hop.token_address || ml.exit_hop.contract_address)}${nativeMark(ml.exit_hop.asset_standard)} left at block ${ml.exit_hop.block_number}</div>
        </div>`
     : transferCount === 0
       ? `<p class="muted">No transfers from this wallet appeared in the blocks read (${escapeHtml(String(metadata.from_block))} - ${escapeHtml(String(metadata.to_block))}), so there is no exit hop to report.</p>`
@@ -2863,6 +2863,13 @@ function looksPlaceholderToken(value) {
     return true;
   }
   return /^TKN-\d+$/i.test(text) || /^(unknown|unnamed|token|n\/a|na|null|none|-+)$/i.test(text);
+}
+
+// A native row is the chain's own coin moving, not a token transfer. The symbol
+// alone would read as a token called ETH, and the two are different claims about
+// where the money went, so the line says which one it is.
+function nativeMark(assetStandard) {
+  return String(assetStandard || "").toUpperCase() === "NATIVE" ? " (native, the chain's own coin)" : "";
 }
 
 function tokenText(symbol, contract) {

@@ -4,7 +4,9 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.models.schemas import AnalyzeRequest
+from app.core.chains import get_chain_config
+from app.models.schemas import AnalyzeRequest, DecodedTransferEvent
+from app.services.wallet_history import HISTORY_PAGE_CAP, HISTORY_READ_ERROR
 from app.services.web3_client import EthereumClient
 
 # How many participant reads one level may run at once. The client's own limiters
@@ -27,12 +29,36 @@ class IngestionResult:
     to_block: int = 0
     to_block_is_head: bool = False
     truncations: list[Any] = field(default_factory=list)
+    # A window that moved the chain's own coin and no tokens. These are read by a
+    # second pass, over the window the caller asked for, and they are kept apart
+    # from raw_logs so nothing downstream can mistake one for a Transfer log.
+    native_events: list[DecodedTransferEvent] = field(default_factory=list)
+    native_window: tuple[int, int] | None = None
+    native_source: str = ""
+    native_status: str = ""
 
 
 class IngestionEngine:
-    def fetch(self, request: AnalyzeRequest, client: EthereumClient, *, clock: Any = None) -> IngestionResult:
+    def __init__(self, native_provider: Any = None) -> None:
+        # The native read is wired in once, rather than passed on every call, so
+        # the walk's own signature stays the two arguments it has always taken
+        # and a test that stubs fetch keeps working.
+        self.native_provider = native_provider
+
+    def fetch(
+        self,
+        request: AnalyzeRequest,
+        client: EthereumClient,
+        *,
+        clock: Any = None,
+        native_provider: Any = None,
+    ) -> IngestionResult:
         requested_to_block = request.to_block
         from_block, to_block = client.resolve_block_range(request.from_block, requested_to_block)
+        # What the caller asked for, before the log-read cap below. A native read
+        # is a different question to a different API, so it is not held to the
+        # cap that exists to keep eth_getLogs inside a free tier's quota.
+        requested_from, requested_to = from_block, to_block
         range_warnings: list[str] = []
         cap = client.max_block_range
         requested = to_block - from_block + 1
@@ -72,13 +98,242 @@ class IngestionEngine:
             max_logs=request.max_total_logs or client.settings.max_total_logs,
             clock=clock,
         )
-        result.warnings = range_warnings + result.warnings + _client_warnings(client)
+        result.warnings = range_warnings + result.warnings
         result.from_block = from_block
         result.to_block = to_block
         result.requested_depth = min(request.max_depth, 4)
         result.to_block_is_head = to_block_is_head
         result.truncations = _client_truncations(client)
+        native = native_provider if native_provider is not None else self.native_provider
+        if native is not None:
+            self._read_native(
+                result,
+                request=request,
+                client=client,
+                native_provider=native,
+                requested_from=requested_from,
+                requested_to=requested_to,
+                token_window=(from_block, to_block),
+                token_warnings=list(range_warnings),
+                clock=clock,
+            )
+        result.warnings = result.warnings + _client_warnings(client)
         return result
+
+    def _read_native(
+        self,
+        result: IngestionResult,
+        *,
+        request: AnalyzeRequest,
+        client: EthereumClient,
+        native_provider: Any,
+        requested_from: int,
+        requested_to: int,
+        token_window: tuple[int, int],
+        token_warnings: list[str],
+        clock: Any = None,
+    ) -> None:
+        """Follow the chain's own coin when the window moved no token at all.
+
+        The rule is deliberately narrow: a token read that found something keeps
+        the case exactly as it was, so no token case changes shape because this
+        pass exists. A read that found nothing is either a quiet window or a
+        window whose money moved as ETH, and the second is the case that used to
+        come back empty - the Euler exploiter's window moved 88,752 ETH through
+        thirteen transactions and not one transfer log.
+        """
+
+        if get_chain_config(request.chain).family != "evm":
+            return
+        if result.raw_logs:
+            return
+        supports = getattr(native_provider, "supports", None)
+        if callable(supports) and not supports(request.chain):
+            return
+        settings = getattr(client, "settings", None)
+        if not bool(getattr(settings, "native_transfers_enabled", True)):
+            return
+        max_blocks = int(getattr(settings, "native_max_blocks", 2000) or 2000)
+        native_to = min(int(requested_to), int(requested_from) + max_blocks - 1)
+        events, warnings, source, status, depth, queried, discovered = self._trace_native(
+            client=client,
+            provider=native_provider,
+            chain=request.chain,
+            root_address=request.target,
+            from_block=int(requested_from),
+            to_block=native_to,
+            max_depth=min(request.max_depth, int(getattr(settings, "native_max_depth", 1))),
+            max_events=request.max_total_logs or client.settings.max_total_logs,
+            max_addresses=int(getattr(settings, "native_max_addresses", 25) or 25),
+            clock=clock,
+        )
+        if native_to < int(requested_to):
+            warnings.append(
+                f"The native read covers blocks {requested_from}-{native_to}, its {max_blocks}-block cap; "
+                "the rest of the requested window was not read."
+            )
+        result.native_source = source
+        result.native_status = status
+        # The native walk asked these addresses itself, so coverage has to count
+        # them: without this the root's own inflow reads as coming from a wallet
+        # nobody fetched, which is the opposite of what happened.
+        result.queried_addresses |= queried
+        result.discovered_addresses |= discovered
+        if events:
+            result.native_events = events
+            result.native_window = (int(requested_from), native_to)
+            result.from_block = int(requested_from)
+            result.to_block = native_to
+            result.to_block_is_head = result.to_block_is_head and native_to == int(requested_to)
+            result.depth_reached = max(result.depth_reached, depth)
+            # The cap line described the log read, and the case did not stop at
+            # it: leaving it in would tell the reader the window ended where the
+            # tokens did, while the trail behind it runs past that block.
+            result.warnings = [warning for warning in result.warnings if warning not in token_warnings]
+            result.warnings.extend(warnings)
+            result.warnings.append(
+                f"No token transfers in blocks {token_window[0]}-{token_window[1]}, so this trace follows the "
+                f"chain's own coin over blocks {requested_from}-{native_to}: normal and internal transactions, "
+                "marked native rather than as token transfers."
+            )
+            return
+        result.warnings.extend(warnings)
+        if status == HISTORY_READ_ERROR:
+            result.warnings.append(
+                "No token transfers in this window, and the native ETH read could not be completed: the "
+                "provider refused it. An empty trace here may be a read that failed rather than a quiet window."
+            )
+        else:
+            result.warnings.append(
+                f"No token transfers and no native ETH movements involving this address in blocks "
+                f"{requested_from}-{native_to}."
+            )
+
+    def _trace_native(
+        self,
+        *,
+        client: EthereumClient,
+        provider: Any,
+        chain: str,
+        root_address: str,
+        from_block: int,
+        to_block: int,
+        max_depth: int,
+        max_events: int,
+        max_addresses: int,
+        clock: Any = None,
+    ) -> tuple[list[DecodedTransferEvent], list[str], str, str, int, set[str], set[str]]:
+        """Breadth-first over native value, with the token walk's budget rules.
+
+        The same three rules apply, because they are about a trace and not about
+        an asset: one address budget, counterparties kept by the value they
+        carried when the budget cannot cover them all, and a cap on rows that
+        drops the smallest rather than the newest.
+        """
+
+        root = client.normalize_address(root_address)
+        budget = max(1, min(int(max_addresses), int(client.max_trace_addresses)))
+        seen_addresses: set[str] = set()
+        queued: set[str] = {_address_key(client, root)}
+        discovered: set[str] = {_address_key(client, root)}
+        seen_events: dict[tuple[str, int], DecodedTransferEvent] = {}
+        warnings: list[str] = []
+        truncated: list[str] = []
+        source = ""
+        status = ""
+        depth_reached = 0
+        frontier: list[tuple[str, int]] = [(root, 0)]
+
+        while frontier:
+            next_level: dict[str, tuple[str, int, float]] = {}
+            to_read: list[tuple[str, int]] = []
+            for address, depth in frontier:
+                key = _address_key(client, address)
+                if key in seen_addresses:
+                    continue
+                if len(seen_addresses) >= budget:
+                    warnings.append(
+                        f"native address cap of {budget} reached at depth {depth}; the wallets below this line were not read"
+                    )
+                    break
+                seen_addresses.add(key)
+                depth_reached = max(depth_reached, depth)
+                to_read.append((address, depth))
+
+            fetched: list[list[DecodedTransferEvent]] = []
+            for address, depth in to_read:
+                if clock is not None:
+                    clock.check("mid-walk of the native read")
+                events, fetch = provider.events_for(address, chain, from_block, to_block, depth=depth)
+                source = source or fetch.source
+                status = status or fetch.status
+                if fetch.status == HISTORY_PAGE_CAP:
+                    truncated.append(address)
+                fetched.append(events)
+
+            for (address, depth), address_events in zip(to_read, fetched):
+                for event in address_events:
+                    key = (event.tx_hash, event.log_index)
+                    existing = seen_events.get(key)
+                    if existing is None or depth < existing.depth:
+                        seen_events[key] = event.model_copy(update={"depth": depth})
+                    for neighbor in (event.from_address, event.to_address):
+                        neighbor_key = _address_key(client, neighbor)
+                        discovered.add(neighbor_key)
+                        if depth >= max_depth:
+                            continue
+                        if neighbor_key in seen_addresses or neighbor_key in queued:
+                            continue
+                        current = next_level.get(neighbor_key)
+                        if current is None:
+                            next_level[neighbor_key] = (neighbor, depth + 1, event.amount)
+                        else:
+                            next_level[neighbor_key] = (current[0], current[1], current[2] + event.amount)
+
+            remaining = budget - len(seen_addresses)
+            if remaining <= 0:
+                if next_level:
+                    warnings.append(
+                        f"{len(next_level)} counterparties at depth {depth_reached + 1} were not read: the native address cap is {budget}"
+                    )
+                break
+            ordered = sorted(next_level.values(), key=lambda item: item[2], reverse=True)
+            if len(ordered) > remaining:
+                warnings.append(
+                    f"kept the {remaining} highest-value of {len(ordered)} counterparties at depth {depth_reached + 1}; "
+                    f"the other {len(ordered) - remaining} were not read"
+                )
+                ordered = ordered[:remaining]
+            frontier = [(address, depth) for address, depth, _ in ordered]
+            for address, depth, _ in ordered:
+                queued.add(_address_key(client, address))
+
+        if truncated:
+            warnings.append(
+                f"the native transfer list for {len(truncated)} address(es) was cut at the page cap "
+                f"({truncated[0]} first); some movements in this window are not shown"
+            )
+        events = list(seen_events.values())
+        if events:
+            # A provider that reports no timestamp would drop the row from any
+            # case with a timeline on it, so the block's own time is read once
+            # per block from the trace client, which caches it.
+            missing = {event.block_number for event in events if not event.block_timestamp}
+            stamps = {block: client.get_block_timestamp(block) for block in missing}
+            events = [
+                event if event.block_timestamp else event.model_copy(update={"block_timestamp": stamps[event.block_number]})
+                for event in events
+            ]
+        events.sort(key=lambda event: (event.block_number, event.log_index))
+        if len(events) > max_events:
+            kept = sorted(events, key=lambda event: event.amount, reverse=True)[:max_events]
+            warnings.append(
+                f"native row cap of {max_events} reached: kept the largest {max_events} movements and dropped "
+                f"{len(events) - max_events} of {len(events)}"
+            )
+            kept.sort(key=lambda event: (event.block_number, event.log_index))
+            events = kept
+        return events, warnings, source, status, depth_reached, seen_addresses, discovered
 
     def _trace_address(
         self,

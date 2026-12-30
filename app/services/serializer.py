@@ -202,16 +202,20 @@ def add_tx_node(
     token_symbol = str(transfer["token_symbol"])
     block_number = int(transfer["block_number"])
     block_timestamp = int(transfer["block_timestamp"])
+    # A native movement prints the chain's own coin, and says so: the symbol
+    # alone would read as a token called ETH, which is a different claim about
+    # where the money went and how it can be frozen.
+    native = str(transfer.get("asset_standard") or "") == "NATIVE"
     visible_graph.add_node(
         tx_node_id,
         label=short_tx_hash(str(transfer["tx_hash"])),
         kind="transaction",
-        subtitle=f"{amount:,.6f} {token_symbol}",
+        subtitle=f"{amount:,.6f} {token_symbol}" + (" (native)" if native else ""),
         detail=f"{source_wallet} -> {target_wallet}",
         total_in=amount,
         total_out=amount,
         role="transaction",
-        tags=["transaction", "cctv"],
+        tags=["transaction", "cctv"] + (["native"] if native else []),
         risk_score=0.25,
         tx_hashes=[str(transfer["tx_hash"])],
         report_hint=f"Tx {short_tx_hash(str(transfer['tx_hash']))} at block {block_number}",

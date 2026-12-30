@@ -17,14 +17,40 @@ from app.models.schemas import (
 from app.services.plain_text import agree, count
 
 
-def _format_value(value: float) -> str:
-    """A token amount as the card prints it: dollars above 100, tokens below."""
+def _format_value(value: float, unit: str = "tokens") -> str:
+    """An amount as the card prints it: dollars above 100, units below.
+
+    ``unit`` is the noun the amount is denominated in. A case that moved the
+    chain's own coin says so, because "88,752.6975 tokens" beside a native row
+    reads as a token transfer of something that is not a token.
+    """
 
     if value <= 0:
         return "nothing"
     if value > 100:
         return f"${value:,.2f}"
-    return f"{value:,.4f} tokens"
+    return f"{value:,.4f} {unit}"
+
+
+def native_only(events: list[DecodedTransferEvent]) -> bool:
+    """True when every row in the case is a native value movement.
+
+    The trace only reads native value when the window moved no token at all, so
+    this is also the answer to "did the token read come back empty", which is
+    what the report has to say out loud: an empty findings panel and a case that
+    followed ETH look the same otherwise.
+    """
+
+    return bool(events) and all(event.asset_standard == "NATIVE" for event in events)
+
+
+def native_unit(events: list[DecodedTransferEvent]) -> str:
+    """The noun a case's amounts are printed in."""
+
+    if native_only(events):
+        symbols = sorted({event.token_symbol for event in events})
+        return symbols[0] if len(symbols) == 1 else "native units"
+    return "tokens"
 
 
 class UseCaseReportBuilder:
@@ -69,6 +95,24 @@ class UseCaseReportBuilder:
             coverage=coverage,
             ranking_available=ranking_available,
             exchange_addresses=exchange_addresses,
+        )
+
+    @staticmethod
+    def _native_case_line(events: list[DecodedTransferEvent]) -> str | None:
+        """The sentence a native-only case has to carry, or None on a token case.
+
+        Without it an empty token read and a case that followed the chain's own
+        coin are the same picture, and a reader has no way to tell that the
+        money in front of them moved as ETH rather than as a token.
+        """
+
+        if not native_only(events):
+            return None
+        unit = native_unit(events)
+        return (
+            f"This window moved no token transfers, so the trace follows {unit} itself: normal and internal "
+            f"transactions, marked native rather than as token transfers. Every {unit} link is value moved in "
+            "the chain's own coin, not a token."
         )
 
     @staticmethod
@@ -479,6 +523,9 @@ class UseCaseReportBuilder:
             f"{graph.number_of_edges()} directed transfer links compiled for router/pool flow review.",
             narrative,
         ]
+        native_line = self._native_case_line(events)
+        if native_line:
+            highlights.insert(0, native_line)
         if exchange_roles:
             highlights.append(self._exchange_tag_line(exchange_roles, exchange_addresses))
         bridge_roles = [role for role in roles if role.role == "bridge_candidate"]
@@ -536,6 +583,9 @@ class UseCaseReportBuilder:
             f"{len(high_findings)} high-severity findings identified for escalation.",
             narrative,
         ]
+        native_line = self._native_case_line(events)
+        if native_line:
+            highlights.insert(0, native_line)
         if blocks:
             first_block, last_block = min(blocks), max(blocks)
             highlights.append(
@@ -557,6 +607,13 @@ class UseCaseReportBuilder:
                 "dispersal_candidate_count": candidate_count,
                 "first_block": min(blocks) if blocks else None,
                 "last_block": max(blocks) if blocks else None,
+                # Only on a case that has them: a token case's metrics are what
+                # they were, down to the keys.
+                **(
+                    {"native_transfer_count": sum(1 for event in events if event.asset_standard == "NATIVE")}
+                    if native_only(events)
+                    else {}
+                ),
             },
             highlights=highlights,
             recommended_actions=self._incident_actions(
@@ -588,12 +645,16 @@ class UseCaseReportBuilder:
         exchange_roles = [role for role in roles if role.role == "exchange_candidate"]
         bridge_roles = [role for role in roles if role.role == "bridge_candidate"]
         narrative = self._reconstruction_narrative(graph, events, anomalies, "evidence trail for compliance review")
+        decoded_label = "native value movements" if native_only(events) else "decoded ERC-20 transfer events"
         highlights = [
-            f"{len(events)} decoded ERC-20 transfer events retained in the evidence set.",
+            f"{len(events)} {decoded_label} retained in the evidence set.",
             f"{len(tx_hashes)} unique transactions represented in the visual report.",
             f"{len(anomalies)} heuristic findings included for audit review.",
             narrative,
         ]
+        native_line = self._native_case_line(events)
+        if native_line:
+            highlights.insert(0, native_line)
         if exchange_roles:
             highlights.append(self._exchange_tag_line(exchange_roles, exchange_addresses))
         if bridge_roles:
@@ -762,7 +823,8 @@ class UseCaseReportBuilder:
             # wallet that kept most of what arrived actually passed on.
             total_in = float(graph.nodes[w].get("total_in", 0.0))
             total_out = float(graph.nodes[w].get("total_out", 0.0))
-            movement = f"{_format_value(total_in)} received, {_format_value(total_out)} sent on"
+            unit = native_unit(events)
+            movement = f"{_format_value(total_in, unit)} received, {_format_value(total_out, unit)} sent on"
             hop_str = f"{hops} hop{'s' if hops > 1 else ''}"
             ex_str = "; flagged as Exchange/Bridge Touchpoint" if is_ex else ""
             if w in top_up:
