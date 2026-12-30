@@ -124,6 +124,7 @@ def build_plain_summary(
     has_events: bool,
     protocol_addresses: frozenset[str] = frozenset(),
     token_symbol: str | None = None,
+    exit_hop_held: bool = False,
 ) -> str | None:
     """One short paragraph, or None when there is not enough to say anything true."""
 
@@ -154,6 +155,17 @@ def build_plain_summary(
                 f"A non-fungible token left the wallet - {_amount(exit_hop)} - and this trace could not follow it "
                 "past the address it reached. It is one asset rather than an amount, so there is no sum to report. "
                 "The report says what was found, and does not claim to know where it is now."
+            )
+        if exit_hop_held:
+            # The trace followed the value to a wallet that then moved nothing on.
+            # That is a followed trail that ends at a holding address, not a trace
+            # that lost the money: the Swerve case printed "could not follow it
+            # past the address it reached" over a graph whose last node held all of
+            # it, which reads as a failure where the finding is the destination.
+            return (
+                f"Money left the wallet - {_amount(exit_hop)} - and reached a wallet that has not moved it on "
+                "inside the blocks this report covers. The trace stops there because nothing further left that "
+                "address, which makes it the place to look rather than a dead end."
             )
         return (
             f"Money left the wallet - {_amount(exit_hop)} - and this trace could not follow it past the address it "

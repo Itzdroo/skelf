@@ -284,3 +284,34 @@ def test_a_wallet_that_paid_out_with_no_exit_hop_keeps_the_infrastructure_line()
 def test_a_trail_without_the_outflow_number_keeps_the_previous_wording() -> None:
     text = build_plain_summary(exit_hop=None, trail=trail(), has_events=True)
     assert "could not follow" in text
+
+
+def test_a_trail_that_ends_at_a_holding_wallet_is_not_called_unfollowed() -> None:
+    """The Swerve case: the walk reached the wallet and the wallet held all of it.
+    The paragraph printed "this trace could not follow it past the address it
+    reached" over a graph whose last node received 37.75 ETH and sent nothing on,
+    which reads as a failure where the destination is the finding."""
+
+    text = build_plain_summary(
+        exit_hop=hop(amount=37.750099, symbol="ETH"),
+        trail=trail([]),
+        has_events=True,
+        token_symbol="ETH",
+        exit_hop_held=True,
+    )
+    assert "reached a wallet that has not moved it on" in text
+    assert "could not follow it past" not in text
+
+
+def test_an_exit_hop_that_did_move_on_keeps_the_unfollowed_sentence() -> None:
+    """The old sentence still belongs to a trace that stopped at a wallet which
+    was itself moving value, so the change cannot swallow that case."""
+
+    text = build_plain_summary(
+        exit_hop=hop(amount=1.0, symbol="USDT"),
+        trail=trail([]),
+        has_events=True,
+        token_symbol="USDT",
+        exit_hop_held=False,
+    )
+    assert "could not follow it past" in text

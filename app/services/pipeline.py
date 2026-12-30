@@ -795,7 +795,15 @@ class FlowAnalyzer:
         # case, and told a complainant their money was at an exchange when the
         # page beside it showed an ordinary wallet - the sentence that sends a
         # freeze request to the wrong party.
+        exit_hop_address = (
+            str(payload.ml_risk.exit_hop.address).lower() if payload.ml_risk and payload.ml_risk.exit_hop else ""
+        )
+        exit_hop_held = bool(exit_hop_address) and any(
+            str(node.id).lower() == exit_hop_address and float(node.total_out or 0.0) == 0.0
+            for node in payload.nodes
+        )
         payload.report.plain_summary = build_plain_summary(
+            exit_hop_held=exit_hop_held,
             exit_hop=(payload.ml_risk.exit_hop if payload.ml_risk else None),
             trail=trail,
             has_events=bool(decoded_events),
