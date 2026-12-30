@@ -136,19 +136,27 @@ class IngestionEngine:
         token_warnings: list[str],
         clock: Any = None,
     ) -> None:
-        """Follow the chain's own coin when the window moved no token at all.
+        """Follow the chain's own coin in the window.
 
-        The rule is deliberately narrow: a token read that found something keeps
-        the case exactly as it was, so no token case changes shape because this
-        pass exists. A read that found nothing is either a quiet window or a
-        window whose money moved as ETH, and the second is the case that used to
-        come back empty - the Euler exploiter's window moved 88,752 ETH through
-        thirteen transactions and not one transfer log.
+        A window that moved no token is either quiet or moved its money as ETH,
+        and the second is the case that used to come back empty - the Euler
+        exploiter's window moved 88,752 ETH through thirteen transactions and not
+        one transfer log. There the walk is the whole read.
+
+        A window that moved both is the Bybit shape: 401,346 ETH left alongside
+        90,375 stETH, the token read found the stETH, and the ETH leg - 78% of the
+        value - was invisible because this pass refused to run. So it runs there
+        too, but only for the traced wallet: one address, no expansion. That is a
+        deliberate partial read rather than a quiet one, and the note says which.
         """
 
         if get_chain_config(request.chain).family != "evm":
             return
-        if result.raw_logs:
+        # A window that moved tokens as well is read for the traced wallet only,
+        # and only when the build asks for it: the token read already paid for the
+        # rest of the walk, and turning this on changes every mixed token payload.
+        root_only = bool(result.raw_logs)
+        if root_only and not bool(getattr(getattr(client, "settings", None), "native_read_root_when_tokens", False)):
             return
         supports = getattr(native_provider, "supports", None)
         if callable(supports) and not supports(request.chain):
@@ -165,9 +173,13 @@ class IngestionEngine:
             root_address=request.target,
             from_block=int(requested_from),
             to_block=native_to,
-            max_depth=min(request.max_depth, int(getattr(settings, "native_max_depth", 1))),
+            max_depth=0
+            if root_only
+            else min(request.max_depth, int(getattr(settings, "native_max_depth", 1))),
             max_events=request.max_total_logs or client.settings.max_total_logs,
-            max_addresses=int(getattr(settings, "native_max_addresses", 25) or 25),
+            max_addresses=1
+            if root_only
+            else int(getattr(settings, "native_max_addresses", 25) or 25),
             rows_per_address=int(getattr(settings, "native_max_rows_per_address", 100) or 100),
             clock=clock,
         )
@@ -184,6 +196,21 @@ class IngestionEngine:
         # nobody fetched, which is the opposite of what happened.
         result.queried_addresses |= queried
         result.discovered_addresses |= discovered
+        if events and root_only:
+            # The token read is the case here; this pass adds the traced wallet's
+            # own coin to it and says what it did not cover.
+            result.native_events = events
+            result.native_window = (int(requested_from), native_to)
+            result.native_source = source
+            result.native_status = status
+            result.warnings.extend(warnings)
+            result.warnings.append(
+                f"Blocks {token_window[0]}-{token_window[1]} moved tokens as well, so the chain's own coin was "
+                f"read for the traced wallet only: {len(events)} native "
+                f"{'transfer' if len(events) == 1 else 'transfers'}. ETH legs of the other wallets on this "
+                "graph are not covered, so a value total here is a floor rather than a whole."
+            )
+            return
         if events:
             result.native_events = events
             result.native_window = (int(requested_from), native_to)

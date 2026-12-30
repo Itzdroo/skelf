@@ -210,7 +210,7 @@ class MlRiskEngine:
         fallbacks = 0
         retried_reads = 0
         # address -> (provider that answered, how the read ended, retries used)
-        wallet_reads: dict[str, tuple[str, str, int]] = {}
+        wallet_reads: dict[str, tuple[str, str, int, str]] = {}
         fallback_addresses: set[str] = set()
         retried_addresses: set[str] = set()
         window_only = False
@@ -231,6 +231,7 @@ class MlRiskEngine:
                     read_source = ""
                     read_status = ""
                     read_retried = 0
+                    read_fallback_from = ""
                     if reader is not None:
                         record = reader(address, chain)
                         extra = record.events
@@ -242,6 +243,7 @@ class MlRiskEngine:
                         read_source = str(getattr(record, "source", "") or "")
                         read_status = str(getattr(record, "status", "") or "")
                         read_retried = int(getattr(record, "retried", 0) or 0)
+                        read_fallback_from = str(getattr(record, "fallback_from", "") or "")
                     else:
                         extra = history_provider.history(address, chain)
                     if not extra:
@@ -274,7 +276,7 @@ class MlRiskEngine:
                         profiles[address] = profile_after
                         widened += 1
                         widened_events[address] = merged
-                        wallet_reads[address] = (read_source, read_status, read_retried)
+                        wallet_reads[address] = (read_source, read_status, read_retried, read_fallback_from)
                         if came_from_fallback:
                             fallbacks += 1
                             fallback_addresses.add(address)
@@ -344,7 +346,7 @@ class MlRiskEngine:
                     drivers,
                     hops,
                     profile.tx_hashes,
-                    (wallet_reads.get(address) or ("", "", 0))[0] or None,
+                    (wallet_reads.get(address) or ("", "", 0, ""))[0] or None,
                     profile.event_count,
                 )
             )
@@ -370,6 +372,9 @@ class MlRiskEngine:
                 ],
                 evidence_tx_hashes=tx_hashes[:5],
                 history_source=history_source,
+                history_fallback_from=(
+                    (wallet_reads.get(address) or ("", "", 0, ""))[3] or None
+                ),
                 transfers_used=transfers_used,
                 evidence_note=_thin_evidence_note(transfers_used),
                 explanation=_explain(drivers),
@@ -415,13 +420,27 @@ class MlRiskEngine:
             more = len(fallback_addresses) - len(named)
             if more > 0:
                 named_text += f" and {more} more"
-            history_fallback_note = (
-                f"{fallbacks} of the {count(widened, 'widened wallet')} {agree(fallbacks, 'was', 'were')} read from a second source because "
-                f"the first refused: {named_text}. Their scores rest on a different provider than the "
-                "rest of the list, and the order can move with them: a wallet here may sit above or "
-                "below a neighbour it would not sit beside on one source alone. Read the order as this "
-                "case's order, not a fixed property of the wallet."
-            )
+            sources = {wallet_reads[address][0] for address in fallback_addresses if wallet_reads.get(address)}
+            whole_list = fallbacks >= widened
+            if whole_list and len(sources) == 1:
+                # Every widened wallet came through the same stand-in, so there is
+                # no "rest of the list" on the primary provider to differ from.
+                # Saying there was one was the note describing a payload it was
+                # not looking at.
+                history_fallback_note = (
+                    f"All {count(widened, 'widened wallet')} {agree(widened, 'was', 'were')} read from "
+                    f"{next(iter(sources))} after the first provider refused: {named_text}. Every score in "
+                    "this ranking rests on that one source, so the order is this case's order on this "
+                    "provider, not a fixed property of the wallets."
+                )
+            else:
+                history_fallback_note = (
+                    f"{fallbacks} of the {count(widened, 'widened wallet')} {agree(fallbacks, 'was', 'were')} read from a second source because "
+                    f"the first refused: {named_text}. Their scores rest on a different provider than the "
+                    "rest of the list, and the order can move with them: a wallet here may sit above or "
+                    "below a neighbour it would not sit beside on one source alone. Read the order as this "
+                    "case's order, not a fixed property of the wallet."
+                )
 
         history_retry_note = None
         if retried_reads:

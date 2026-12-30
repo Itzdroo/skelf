@@ -14,7 +14,13 @@ from app.core.exceptions import (
     DecodeError,
     UnsupportedTargetError,
 )
-from app.models.schemas import AnalysisMetadata, AnalyzeRequest, DecodedTransferEvent, SankeyPayload
+from app.models.schemas import (
+    AnalysisMetadata,
+    AnalyzeRequest,
+    DecodedTransferEvent,
+    SankeyPayload,
+    ValueReadRow,
+)
 import os
 from pathlib import Path
 from typing import Any
@@ -267,6 +273,21 @@ def refuse_contract_root(chain: str, client: Any, target: str) -> None:
     )
 
 
+def value_read_rows(events) -> list[ValueReadRow]:
+    """What the decoded transfers carried, per asset, in the asset's own units."""
+
+    rows: dict[tuple[str, str], list[float]] = {}
+    for event in events:
+        key = (event.token_symbol, event.asset_standard or "")
+        row = rows.setdefault(key, [0.0, 0.0])
+        row[0] += 1
+        row[1] += float(event.amount)
+    return [
+        ValueReadRow(token_symbol=symbol, asset_standard=standard, transfer_count=int(values[0]), amount=round(values[1], 6))
+        for (symbol, standard), values in sorted(rows.items(), key=lambda item: item[1][1], reverse=True)
+    ]
+
+
 class FlowAnalyzer:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -465,6 +486,10 @@ class FlowAnalyzer:
             if self._within_timeline(request, event.block_timestamp)
         ]
         decoded_events.extend(native_events)
+        # Kept for scripts/value_coverage.py, which measures what share of a case's
+        # moved value these events carry. Read-only, and nothing in the pipeline
+        # depends on it.
+        self.last_decoded_events = list(decoded_events)
 
         graph = self.graph_factory.build(decoded_events, max_depth=request.max_depth)
         coverage = build_coverage(ingestion_result, decoded_events, root=request.target)
@@ -554,6 +579,7 @@ class FlowAnalyzer:
         payload.trail = trail
         payload.wallet_features = feature_result.wallet_features
         payload.rule_outcomes = feature_result.rule_outcomes
+        payload.value_read = value_read_rows(decoded_events)
         payload.ml_risk = self.ml_risk.assess(
             graph,
             decoded_events,

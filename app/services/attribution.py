@@ -73,6 +73,36 @@ def _steps(events: Iterable[DecodedTransferEvent], token_symbol: str | None) -> 
     return sorted(steps, key=lambda step: (step.timestamp or 0, step.block_number, step.log_index))
 
 
+def _gross_flow_note(case_value: float, root_outflow: float) -> list[str]:
+    """A sentence when the case's transfers carry far more than the root sent.
+
+    ``case_value`` sums every transfer of the followed token, so value that cycles
+    back through the case is counted again on the way in. Euler's window carries
+    twice the loss that way, and a share computed against the gross reads as half
+    of what it is. The number stays - it is what the trace read - but the reader
+    is told why it can exceed the money at stake.
+    """
+
+    if root_outflow <= 0 or case_value <= root_outflow * 1.5:
+        return []
+    return [
+        f"The transfers in this case carry {case_value:,.4f}, which is more than the "
+        f"{root_outflow:,.4f} that left the traced wallet: value that cycles back through the case is counted "
+        "again on the way in, so a share measured against the total understates it."
+    ]
+
+
+def _dust_note(dust_outflow: float) -> list[str]:
+    """A sentence when part of what left the root was below the dust threshold."""
+
+    if dust_outflow <= 0:
+        return []
+    return [
+        f"{dust_outflow:,.4f} of what left the traced wallet is below the dust threshold, so it is not followed: "
+        "the share placed on the trail is measured against everything that left, including it."
+    ]
+
+
 def build_trail(
     events: Iterable[DecodedTransferEvent],
     *,
@@ -110,10 +140,17 @@ def build_trail(
     # because the trail passed through it: only the value that arrived from the
     # trail counts, which is why the payout is capped by this budget.
     budget: dict[str, float] = defaultdict(float)
+    dust_outflow = 0.0
     for step in out_by.get(root, []):
         if step.amount >= dust_threshold:
             budget[root] += step.amount
+        else:
+            dust_outflow += step.amount
     root_outflow = budget[root]
+    # The walk ignores dust on purpose - a dusting is not a transfer of the case's
+    # value - but a share of the root's outflow has to divide by everything that
+    # left it, or a root whose transfers were mostly dust reports a share above 1.
+    root_outflow_all = root_outflow + dust_outflow
     attributed_by_depth: dict[int, float] = defaultdict(float)
 
     for depth in range(1, max_hops + 1):
@@ -221,12 +258,14 @@ def build_trail(
         root_outflow=round(root_outflow, 6),
         attributed_value=round(attributed_value, 6),
         attributed_depth=deepest,
-        attributed_share_of_root=round(attributed_value / root_outflow, 6) if root_outflow else 0.0,
+        attributed_share_of_root=(
+            round(min(1.0, attributed_value / root_outflow_all), 6) if root_outflow_all else 0.0
+        ),
         case_value=round(case_value, 6),
         value_share=round(min(1.0, attributed_value / case_value), 6) if case_value else 0.0,
         dust_threshold=dust_threshold,
         unattributed_outflows=unattributed,
-        notes=notes,
+        notes=notes + _gross_flow_note(case_value, root_outflow) + _dust_note(dust_outflow),
     )
 
 

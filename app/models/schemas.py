@@ -157,6 +157,14 @@ class GraphNode(BaseModel):
     detail: str | None = None
     total_in: float = 0.0
     total_out: float = 0.0
+    # What the drawn edges actually carry. The totals above cover the whole case,
+    # so a node whose outflows fell outside the visible graph used to show an
+    # outflow it did not draw: a number with no line under it reads as complete
+    # and is not.
+    shown_in: float = 0.0
+    shown_out: float = 0.0
+    totals_partial: bool = False
+    totals_note: str | None = None
     role: str | None = None
     tags: list[str] = Field(default_factory=list)
     risk_score: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -369,6 +377,10 @@ class MlWalletRisk(BaseModel):
     # Which provider read this wallet's widened history, so a note that says
     # some rows came from a second source can name them instead of counting them.
     history_source: str | None = None
+    # The provider that was asked first and refused, when this row's history came
+    # through a stand-in. The page reads it, and until now nothing set it, so the
+    # row could never say which source it fell back from.
+    history_fallback_from: str | None = None
     # How many transfers this wallet's features were built on. A score is a
     # function of that list, so the reader is told how long the list was.
     transfers_used: int | None = Field(default=None, ge=0)
@@ -641,11 +653,32 @@ class TrailReport(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
+class ValueReadRow(BaseModel):
+    """What the trace read of one asset, in that asset's own units.
+
+    The case file says what the trace found; without this it never says what the
+    trace read, so a reader cannot tell a quiet window from a window this build
+    could not decode. It is the numerator of value coverage, carried on the
+    payload so the measurement does not need a second read of the chain.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    token_symbol: str
+    asset_standard: str = ""
+    transfer_count: int = Field(default=0, ge=0)
+    amount: float = Field(default=0.0, ge=0)
+
+
 class SankeyPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     nodes: list[GraphNode]
     links: list[GraphLink]
+    # Per asset, what the decoded transfers carried. Empty on a payload built
+    # before this existed, which is why every reader treats empty as unknown
+    # rather than as zero.
+    value_read: list[ValueReadRow] = Field(default_factory=list)
     anomalies: list[AnomalyFinding]
     rule_outcomes: list[RuleOutcome] = Field(default_factory=list)
     wallet_features: list[WalletFeatureVector] = Field(default_factory=list)
