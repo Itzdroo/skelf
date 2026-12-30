@@ -200,3 +200,20 @@ def test_a_bad_address_is_answered_in_a_sentence_a_buyer_can_act_on() -> None:
     assert "does not look like an address or a transaction hash" in message
     assert "42 characters" in message and "66" in message
     assert "target" not in message.lower()
+
+
+def test_a_non_fungible_exit_hop_is_not_reported_as_an_amount() -> None:
+    """The paragraph told a complainant "Money left the wallet - 1.00 BSIDE"
+    while the exit hop beside it said the token is not a sum of money. A number
+    like that ends up in a filing."""
+
+    nft = SimpleNamespace(amount=1.0, token_symbol="BSIDE", entity=None, asset_standard="ERC721")
+    text = build_plain_summary(exit_hop=nft, trail=trail(), has_events=True)
+    assert "1.00 BSIDE" not in text
+    assert "non-fungible" in text
+    assert "not a sum of money" in text
+
+    # A fungible hop keeps the money sentence it always had.
+    fungible = SimpleNamespace(amount=1.0, token_symbol="USDT", entity=None, asset_standard="ERC20")
+    money = build_plain_summary(exit_hop=fungible, trail=trail(), has_events=True)
+    assert "Money left the wallet" in money
