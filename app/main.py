@@ -10,6 +10,7 @@ import requests
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -224,7 +225,10 @@ def create_app() -> FastAPI:
 
         if exc.status_code == 404 and not request.url.path.startswith("/api/"):
             return FileResponse(STATIC_DIR / "404.html", status_code=404)
-        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+        # Every other HTTP error keeps FastAPI's own handling: its headers matter
+        # (a 503 carries Retry-After, which tells a client when to come back) and
+        # rebuilding the response here dropped them.
+        return await http_exception_handler(request, exc)
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
