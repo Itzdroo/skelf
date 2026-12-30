@@ -704,3 +704,21 @@ html[data-theme="editorial"] .owner-panel {
   line-height: 1.45;
   border-radius: 0 4px 4px 0;
 }
+
+/* Amounts on the bands and role/risk on the nodes. They are drawn rather than
+   left to the tooltip because on a phone there is no hover, and on a desktop a
+   picture that needs hovering is a picture nobody reads while skimming. */
+.graph-link-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  fill: var(--text, #1a1a1a);
+  paint-order: stroke;
+  stroke: var(--bg, #fff);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.node-label {
+  font-size: 10px;
+}

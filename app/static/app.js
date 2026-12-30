@@ -1,6 +1,6 @@
 const state = {
   payload: null,
-  mode: "sankey",
+  mode: "node-link",
   focusDepth: 2,
   expanded: new Set(),
   pinned: new Set(),
@@ -445,7 +445,17 @@ function renderGraphBanner(payload) {
         sankeySummary.undrawn ? `, ${sankeySummary.undrawn} wallets that only send into the first hop are drawn in Node Link` : ""
       }.`
     : "";
-  summary.textContent = `${payload.report?.summary || "No summary available."}${timelineText} Click a wallet to open its neighbours.${openedText}${groupingText}`;
+  // Three numbers on one screen that do not reconcile - 46 nodes, 78 links, four
+  // bars drawn - read as a contradiction. They count different things, and the
+  // sentence says which is which instead of leaving the reader to work it out.
+  const nodeCount = Number(metadata.graph_node_count || 0);
+  const linkCount = Number(metadata.graph_link_count || 0);
+  const drawnNow = sankeySummary ? sankeySummary.drawn : shownWallets;
+  const reconciliation =
+    nodeCount > 0 && drawnNow < nodeCount
+      ? ` The counters above count every address and transfer the trace read (${nodeCount} nodes, ${linkCount} links); the canvas draws ${drawnNow} of ${totalWallets} wallets, the ones that carry the case.`
+      : "";
+  summary.textContent = `${payload.report?.summary || "No summary available."}${timelineText} Click a wallet to open its neighbours.${openedText}${groupingText}${reconciliation}`;
   graphBanner.append(titleRow, summary);
 }
 
@@ -1467,16 +1477,23 @@ function nodeRoleClass(node) {
 }
 
 function labelsByDefault(node) {
-  return Boolean(node.isRoot || node.isExit || node.isFinding || node.rank || node.isBucket) || node.id === state.selected;
+  // Every drawn node carries its label. A value that exists only in a hover is
+  // a value a phone never sees, and a picture nobody hovers during a skim says
+  // nothing - which is what the audit found: no numbers on the canvas at all.
+  return true;
 }
 
 function nodeLabelText(node) {
   if (node.isBucket) return `${node.memberCount} wallets`;
   const address = shortAddress(node.rawId || node.id);
-  if (node.isExit) return `exit hop \u00b7 ${address}`;
-  if (node.isRoot) return `root \u00b7 ${address}`;
-  if (node.rank) return `#${node.rank} ${address}`;
-  return address;
+  // The role and the score are already computed for the tooltip; drawing them
+  // is text on geometry that is already there.
+  const role = node.role ? ` \u00b7 ${titleCase(node.role)}` : "";
+  const risk = node.risk_score ? ` \u00b7 ${Math.round(node.risk_score * 100)}%` : "";
+  if (node.isExit) return `exit hop \u00b7 ${address}${role}${risk}`;
+  if (node.isRoot) return `root \u00b7 ${address}${role}${risk}`;
+  if (node.rank) return `#${node.rank} ${address}${role}${risk}`;
+  return `${address}${role}${risk}`;
 }
 
 function placeDefaultLabels(selection, position) {
@@ -1724,6 +1741,24 @@ function renderNodeLink(graph, visible, animate) {
     .attr("d", (edge) => linkPath(position.get(edge.source), position.get(edge.target)));
 
   link.append("title").text(linkTooltip);
+
+  // The amount on the band, not only in its tooltip: the legend promised "exact
+  // amount on hover", and on a phone there is no hover at all.
+  viewport
+    .append("g")
+    .attr("class", "graph-link-labels")
+    .selectAll("text")
+    .data(laid.links)
+    .join("text")
+    .attr("class", "graph-link-label")
+    .attr("x", (item) => (item.source.x1 + item.target.x0) / 2)
+    .attr("y", (item) => (item.y0 + item.y1) / 2)
+    .attr("dy", "0.32em")
+    .attr("text-anchor", "middle")
+    .text((item) => {
+      const token = item.token ? `${item.token} ` : "";
+      return `${token}${formatAmount(item.amount ?? item.value)}`;
+    });
 
   const node = viewport
     .append("g")
