@@ -12,7 +12,7 @@ Live demo: <https://skelf.onrender.com/> (free tier, it sleeps when idle, first 
 
 ## What it is, in one paragraph
 
-Skelf is a tracing tool for the investigators who cannot buy an enterprise platform: a state or district cyber-crime cell taking a crypto complaint with no tooling, a private investigator or detective agency working a fraud, a lawyer or insolvency practitioner tracing funds for a client. Give it one wallet and one block range and it pulls the transfers, draws the flow, runs named rule checks, ranks the wallets downstream of the first hop out, and writes a report you can hand to someone else. Shipped and working today: Ethereum (ERC-20, ERC-721, and native ETH when a window moved no token), TRON (TRC-20), the rule checks, the explainable logistic ranking, JSON and PDF export, and a free token-identity check. Not shipped: paid tiers, team case management, an API with an uptime commitment, other EVM chains beyond a smoke test, and TRC-721 on TRON. How each part decides, and what it does not do, is written up at `/methods` on the demo (`app/static/methods.html`).
+Skelf is a tracing tool for the investigators who cannot buy an enterprise platform: a state or district cyber-crime cell taking a crypto complaint with no tooling, a private investigator or detective agency working a fraud, a lawyer or insolvency practitioner tracing funds for a client. Give it one wallet and one block range and it pulls the transfers, draws the flow, runs named rule checks, ranks the wallets downstream of the first hop out, and writes a report you can hand to someone else. Shipped and working today: Ethereum (ERC-20, ERC-721, and native ETH, including the traced wallet's own coin in a mixed window), TRON (TRC-20), the rule checks, the explainable logistic ranking, JSON and PDF export, and a free token-identity check. Not shipped: team case management, an API with an uptime commitment, other EVM chains beyond a smoke test, and TRC-721 on TRON. How each part decides, and what it does not do, is written up at `/methods` on the demo (`app/static/methods.html`).
 
 ## Who it is not for
 
@@ -57,7 +57,7 @@ The line: **free trace, explained risk, and the last mile.** The trace and the r
 | Team case management | shared cases, roles and an audit trail across an investigation team |
 | API with an SLA | programmatic access with uptime and support commitments |
 
-None of the paid tiers exist yet. There are no users, no pilots and no invoices.
+The tiers are published on the landing page as an offer you reply to: there is no checkout, nothing on them is metered or gated in the demo, and a paid case is run by hand. The features in the table above are not built beyond what the demo does. There are no users, no pilots and no invoices.
 
 ## Where it actually is
 
@@ -66,7 +66,7 @@ Written plainly, because the demo is public and people will check:
 - **Ethereum works.** The other EVM chains (Polygon, BNB Smart Chain, Arbitrum, Base) are wired through the same registry but have not been run against live RPC beyond a smoke test. Treat them as untested.
 - **TRON works, TRC-20 only.** USDT and other TRC-20 tokens are traced from a wallet address. TRC-721 (NFT) transfers are not read, and a token contract as the trace root returns nothing: on TRON the trace starts from a wallet. See [TRON](#tron).
 - **Block ranges are capped at 5 blocks by default** (`MAX_BLOCK_RANGE`). Wider ranges need a paid RPC plan; the cap is there so a demo request cannot burn a month of quota. Raise it deliberately. The native read is not a log query and is not held to that cap: it is bounded by `NATIVE_MAX_BLOCKS` (2,000) and by `NATIVE_MAX_DEPTH` (one hop past the traced wallet).
-- **Native ETH is read, not inferred.** A window with no token transfer at all is re-read for the chain's own coin: normal and internal transactions from the public explorer, Alchemy, then Etherscan, cached per address and window. Every row is marked `NATIVE` and prints as `ETH (native)`, so a reader can tell it from a token transfer. Mixed windows (tokens and ETH) still follow the tokens only; that is the next piece of work, not a shipped claim.
+- **Native ETH is read, not inferred.** A window with no token transfer at all is re-read for the chain's own coin: normal and internal transactions from the public explorer, Alchemy, then Etherscan, cached per address and window. Every row is marked `NATIVE` and prints as `ETH (native)`, so a reader can tell it from a token transfer. Mixed windows read the traced wallet's own coin as well, one address and no expansion, because a window that moved both used to hide the coin leg entirely: Bybit's ETH was 78% of its loss and never appeared. That read covers the traced wallet only, so on such a case the coin legs of the other wallets are not read and a value total is a floor rather than a whole. `NATIVE_READ_ROOT_WHEN_TOKENS` turns it off.
 - **The demo is demo-grade.** Render free tier sleeps after idle, saved cases and watchlists are locked on the public instance, and anything stored may be wiped.
 - **The risk model is provisional** and the app says so wherever a score appears. See the next section.
 - **The exchange registry is partial.** `app/data/exchanges.json` ships 41 Ethereum and 39 TRON wallets
