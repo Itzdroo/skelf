@@ -435,6 +435,11 @@ textarea { resize: vertical; min-height: 96px; }
 @media (max-width: 700px) {
   .proof { padding: 18px 18px 16px; }
   .proof-n.focal { font-size: 32px; }
+  /* The glow is an -8% inset on each side. On a phone the page gutter is
+     narrower than that spill, so it pushed the document 7px wider than the
+     screen and the page panned sideways. Keep the glow inside the panel here;
+     the blur still spreads it past the edge without adding layout width. */
+  .glass::before, .artifact-frame::before { inset: -14% 0 -30% 0; }
 }
 
 /* ---------------------------------------------------------------- motion */
