@@ -4,12 +4,13 @@ Model `cupel-ml-risk` version **0.2.0**, feature schema `cupel.ml.v2`,
 trained 2026-12-15. The artifact that ships is `risk_model.json`; every version is kept
 under `models/` with its metrics in `models/manifest.json`.
 
-The artifact ships with `provisional: true`. There is one false-positive measurement, taken on
-16 December 2026 and reported under **False positives on the active end** below: 127 ordinary wallets
-the training set could not hold, averaging 0.12 with 2.4% in the high band. It predates the frozen set
-and the read-path change, and it has not been re-taken, so it describes that build rather than the
-shipped one. What keeps the word provisional is that gap plus a precision figure measured on a sample
-missing its hardest cases, the busiest ordinary wallets. The flag travels inside the artifact so a
+The artifact ships with `provisional: true`. Its false-positive measurement is reported under
+**False positives on the active end** below, re-taken on the shipped build on 30 December 2026: 126
+ordinary wallets from the frozen set, none of them used in training, averaging 0.20 with 6.3% in the
+high band. That is worse than the 16 December probe it replaces (127 wallets, 0.12, 2.4%), and it is
+the figure this card stands behind. What keeps the word provisional is a precision figure measured on a
+sample missing its hardest cases, the busiest ordinary wallets, and the fact that below about twenty
+transfers a wallet's score rests on a handful of rows. The flag travels inside the artifact so a
 rebuild cannot quietly drop the word, and `tests/test_model_artifact.py` reads this card's weight
 table, intercept, training counts and sample sizes against the artifact, so the two cannot drift apart
 again.
@@ -219,10 +220,18 @@ population most at risk of being flagged. Scored as a probe (127 wallets, none o
 they average 0.12 and only 2.4% land in the high band, against 2.5% for the holdout's ordinary wallets
 and 43% for known scam wallets. Activity alone is not what pushes a wallet up the ranking.
 
-That probe has not been re-taken since the frozen set and the read path changed in the weeks after it,
-so read it as a measurement of that build rather than of the shipped one. `scripts/ml/evaluate.py
---include-censored` is the flag that produced it, and it will re-take the number on the current build
-when the build artifacts are present.
+**Re-taken on the shipped build, 30 December 2026.** The probe above describes the 16 December build,
+and the frozen set and the read path both changed after it. Re-run against the artifact that ships, on
+the frozen set's own ordinary wallets - 126 rows not cut at the page cap, none of them used in training
+- the same statistic is worse than the probe suggested: they average 0.20, their median is 0.07, and
+6.3% land in the high band against 48.7% of the set's scam wallets. The 51 censored ordinary rows, whose
+history was cut at the cap, average 0.31 with 3.9% in the high band; they are excluded from the figure
+above for the same reason they are excluded everywhere else in this card.
+
+That is a false-positive rate about two and a half times the one the earlier probe reported, on the
+population this model is most likely to flag by mistake, so the earlier number should not be quoted.
+`scripts/ml/frozen_eval.py` prints the same figures, and `tests/test_model_card_false_positive.py`
+holds this paragraph to them, so the card cannot drift from the artifact again.
 
 What the probe does not cover: a wallet that passes value through in a handful of large transfers - a
 payment processor, a bridge, an OTC desk - has a different shape from a busy retail trader, and nothing
