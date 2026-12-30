@@ -115,8 +115,10 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--case", action="append", default=[])
     parser.add_argument("--all", action="store_true")
-    parser.add_argument("--rpc-url", default="https://ethereum-rpc.publicnode.com")
-    parser.add_argument("--max-block-range", type=int, default=2000)
+    parser.add_argument("--rpc-url", default="https://eth.drpc.org")
+    # Free archive endpoints cap a log range (drpc answers 100 blocks and refuses
+    # more), so the default chunks small enough to run without a paid provider.
+    parser.add_argument("--max-block-range", type=int, default=100)
     parser.add_argument("--native-root", action="store_true", help="read the traced wallet's own coin in a mixed window")
     parser.add_argument("--json", type=Path, default=None)
     args = parser.parse_args()
