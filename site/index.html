@@ -9,7 +9,9 @@
 <meta property="og:title" content="Skelf — trace stolen crypto">
 <meta property="og:description" content="One wallet and a block range in. A case file with the exit hop, ranked wallets and draft freeze letters out.">
 <meta property="og:type" content="website">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/assets/favicon-512.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="preload" href="/assets/case-file-760.webp" as="image" type="image/webp" media="(max-width: 980px)">
 <link rel="preload" href="/assets/case-file.webp" as="image" type="image/webp" media="(min-width: 981px)">
 <link rel="stylesheet" href="/styles.css">
@@ -31,7 +33,7 @@
 <header class="bar">
   <div class="wrap bar-in">
     <a class="mark" href="/" aria-label="Skelf home">
-      <svg class="splinter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 20.4 L14 3 L20 7 L10.2 21.4 Z"/></svg>
+      <img class="splinter" src="/assets/splinter.png" alt="" width="28" height="18" decoding="async">
       <span>skelf</span>
     </a>
     <nav class="bar-nav" aria-label="Sections">
@@ -59,10 +61,25 @@
       </p>
       <p class="lede-sub" data-reveal style="--d:.18s">Ethereum and TRON. Free to run: sign in and trace a wallet in a minute.</p>
       <div class="cta-row" data-reveal style="--d:.24s">
-        <a class="btn" href="https://skelf.onrender.com">Trace a wallet <span aria-hidden="true">→</span></a>
-        <a class="btn btn-ghost" href="https://skelf.onrender.com/static/skelf-sample-case-file.pdf">Read a real case file (PDF)</a>
+        <a class="btn btn-lg" href="https://skelf.onrender.com">Trace the Euler case <span aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost" href="/assets/euler-case-file.pdf">Open the case file (PDF)</a>
       </div>
-      <p class="fineprint" data-reveal style="--d:.3s">Free to run. The demo sleeps when nobody is using it, so the first load can take a minute.</p>
+      <p class="case-hint" data-reveal style="--d:.3s">
+        The wallet and the window, if you would rather paste them:
+        <span class="mono">0xb2698c2d99ad2c302a95a8db26b08d17a77cedd4</span>,
+        blocks <span class="mono">16817993</span>–<span class="mono">16818102</span>.
+      </p>
+
+      <div class="proof glass" data-reveal style="--d:.36s">
+        <p class="proof-lead">
+          <span class="proof-n focal" data-count="88752.7" data-suffix=" ETH">88,752.7 ETH</span>
+          <span class="proof-l">sitting in one wallet, and the report says so</span>
+        </p>
+        <ul class="proof-rest">
+          <li><span class="proof-n">110</span><span class="proof-l">blocks of the Euler exploit window</span></li>
+          <li><span class="proof-n">19 s</span><span class="proof-l">for a cold run of it; a second later once cached</span></li>
+        </ul>
+      </div>
     </div>
 
     <figure class="trace" data-reveal style="--d:.15s">
@@ -92,7 +109,7 @@
             <text x="462" y="58" class="t-score">0.9999</text>
             <text x="462" y="74" class="t-sub">3,923 tx</text>
           </g>
-          <g class="node down d2">
+          <g class="node down d2 flag">
             <circle cx="440" cy="140" r="13"/>
             <text x="462" y="136" class="t-score">0.9999</text>
             <text x="462" y="152" class="t-sub">1,990 tx</text>
@@ -115,12 +132,12 @@
           </g>
         </g>
         <g class="pulses" aria-hidden="true">
-          <circle class="pulse p1" cx="78" cy="215" r="3.6"><animateMotion dur="1.6s" begin="0.5s" fill="freeze" path="M78 215 C130 215 150 215 196 215"/></circle>
-          <circle class="pulse p2" cx="268" cy="205" r="3.2" begin="1.9s"><animateMotion dur="1.2s" begin="1.9s" fill="freeze" path="M268 205 C330 130 350 70 420 62"/></circle>
-          <circle class="pulse p3" cx="268" cy="210" r="3.2" begin="2.05s"><animateMotion dur="1.2s" begin="2.05s" fill="freeze" path="M268 210 C330 175 350 145 420 140"/></circle>
-          <circle class="pulse p4" cx="268" cy="215" r="3.2" begin="2.2s"><animateMotion dur="1.2s" begin="2.2s" fill="freeze" path="M268 215 C330 215 350 215 420 215"/></circle>
-          <circle class="pulse p5" cx="268" cy="220" r="3.2" begin="2.35s"><animateMotion dur="1.2s" begin="2.35s" fill="freeze" path="M268 220 C330 260 350 288 420 292"/></circle>
-          <circle class="pulse p6" cx="268" cy="225" r="3.2" begin="2.5s"><animateMotion dur="1.2s" begin="2.5s" fill="freeze" path="M268 225 C330 300 350 352 420 368"/></circle>
+          <circle class="pulse p1" cx="78" cy="215" r="4.4"><animateMotion dur="0.62s" begin="0.12s" fill="freeze" path="M78 215 C130 215 150 215 196 215"/></circle>
+          <circle class="pulse p2" cx="268" cy="205" r="4.2"><animateMotion dur="0.64s" begin="0.90s" fill="freeze" path="M268 205 C330 130 350 70 420 62"/></circle>
+          <circle class="pulse p3" cx="268" cy="210" r="4.2"><animateMotion dur="0.64s" begin="1.00s" fill="freeze" path="M268 210 C330 175 350 145 420 140"/></circle>
+          <circle class="pulse p4" cx="268" cy="215" r="4.2"><animateMotion dur="0.64s" begin="1.10s" fill="freeze" path="M268 215 C330 215 350 215 420 215"/></circle>
+          <circle class="pulse p5" cx="268" cy="220" r="4.2"><animateMotion dur="0.64s" begin="1.20s" fill="freeze" path="M268 220 C330 260 350 288 420 292"/></circle>
+          <circle class="pulse p6" cx="268" cy="225" r="4.2"><animateMotion dur="0.64s" begin="1.30s" fill="freeze" path="M268 225 C330 300 350 352 420 368"/></circle>
         </g>
       </svg>
       <figcaption>
@@ -129,6 +146,55 @@
         downstream of it, one flagged for bridge activity.
       </figcaption>
     </figure>
+  </section>
+
+  <!-- problem -->
+  <section class="wrap section section-line" id="problem">
+    <p class="label" data-reveal>The situation</p>
+    <h2 data-reveal>A client walks in with an address and a story</h2>
+    <div class="problem-grid">
+      <div data-reveal>
+        <h3>You have days, not weeks</h3>
+        <p>The complaint is filed, the client wants an answer, and the money moved on a public chain two months ago. Nobody is going to give you a month to learn a new tool.</p>
+      </div>
+      <div data-reveal style="--d:.08s">
+        <h3>Your tools are browser tabs and a spreadsheet</h3>
+        <p>A block explorer shows you one transaction at a time. Ten of them and you are copying hashes into a sheet, hoping you did not miss the hop that matters.</p>
+      </div>
+      <div data-reveal style="--d:.16s">
+        <h3>What a court needs is a method</h3>
+        <p>Not a screenshot. A document that says where the money went, which wallet to read first, why, and what the trace does not prove.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- today vs with this -->
+  <section class="wrap section" id="versus">
+    <p class="label" data-reveal>Today, and with this</p>
+    <h2 data-reveal>The same case, worked two ways</h2>
+    <div class="vs" data-reveal>
+      <div class="vs-head">
+        <p>How it goes today</p>
+        <p>How it goes with Skelf</p>
+      </div>
+      <div class="vs-row">
+        <p>A block explorer and a spreadsheet, one transaction at a time.</p>
+        <p>One wallet and one window in, a flow graph and a case file out.</p>
+      </div>
+      <div class="vs-row">
+        <p>You pick the wallet that matters by eye, and hope you can defend why.</p>
+        <p>The exit hop is named when the trail has one, and every score carries the features that produced it.</p>
+      </div>
+      <div class="vs-row">
+        <p>A memo the other side cannot check.</p>
+        <p>A case file that states its method, its rule checks, and what it does not prove.</p>
+      </div>
+      <div class="vs-row">
+        <p>An afternoon per case, if you are honest about it.</p>
+        <p>The Euler window took 19 seconds on the demo, and about a second once cached.</p>
+      </div>
+    </div>
+    <p class="fineprint" data-reveal>When a case has no exit hop and no ranking, the report says that instead of inventing one: the Euler window is such a case, and page one of it says so.</p>
   </section>
 
   <!-- 2. how it works -->
@@ -183,15 +249,15 @@
         <div class="artifact-frame">
           <picture>
             <source type="image/webp"
-                    srcset="/assets/case-file-760.webp 760w, /assets/case-file.webp 1000w"
+                    srcset="/assets/euler-case-760.webp 760w, /assets/euler-case.webp 1000w"
                     sizes="(max-width: 980px) 92vw, 44vw">
-            <img src="/assets/case-file.jpg" width="1000" height="1415" loading="lazy" decoding="async"
-                 srcset="/assets/case-file-760.jpg 760w, /assets/case-file.jpg 1000w"
+            <img src="/assets/euler-case.jpg" width="1000" height="1415" loading="lazy" decoding="async"
+                 srcset="/assets/euler-case-760.jpg 760w, /assets/euler-case.jpg 1000w"
                  sizes="(max-width: 980px) 92vw, 44vw"
-                 alt="Page one of a Skelf case file: the exit hop wallet, five ranked wallets with scores and the features behind each score, and a dispersal list in value order.">
+                 alt="Page one of the Skelf case file for the Euler exploit window: the target wallet, the blocks, the dispersal candidates with what each received, and the key metrics.">
           </picture>
         </div>
-        <figcaption>Page one of the case file Skelf wrote for the trace above. Our own test case, not a client's.</figcaption>
+        <figcaption>Page one of the case file Skelf wrote for the Euler exploit window, 30 December 2026. Every figure on it came out of the run; <a href="/assets/euler-case-file.pdf">the whole file is two pages</a>.</figcaption>
       </figure>
     </div>
   </section>
@@ -414,7 +480,7 @@
 <footer class="foot">
   <div class="wrap foot-in">
     <div class="foot-brand">
-      <svg class="splinter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 20.4 L14 3 L20 7 L10.2 21.4 Z"/></svg>
+      <img class="splinter" src="/assets/splinter.png" alt="" width="28" height="18" decoding="async">
       <span>skelf</span>
       <span class="muted">Crypto flow analysis · Bengaluru</span>
     </div>
@@ -422,7 +488,7 @@
       <a href="/pricing">Pricing</a>
       <a href="https://skelf.onrender.com/methods">How it decides</a>
       <a href="https://skelf.onrender.com/check">Check a token</a>
-      <a href="https://skelf.onrender.com/static/skelf-sample-case-file.pdf">Sample case file</a>
+      <a href="/assets/euler-case-file.pdf">The Euler case file</a>
       <a href="https://github.com/Itzdroo/skelf">Source (BSL 1.1)</a>
       <a href="/terms">Terms</a>
       <a href="/privacy">Privacy</a>

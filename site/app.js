@@ -68,18 +68,49 @@
       }
     });
 
-    if (!reduced && svg.pauseAnimations) {
-      svg.pauseAnimations();
-      svg.setCurrentTime(0);
+    /* The order the run is parsed in, not a fade: out of the traced wallet,
+       along the first hop, into the exit hop, then fanning out to every wallet
+       after it. Each downstream wallet appears as its own line arrives, so the
+       picture assembles the way the trace was built. [selector, start ms, dur ms] */
+    var SEQ = [
+      [".node.root",    0, 380],
+      [".edge.e1",    120, 620],
+      [".node.exit",  600, 380],
+      [".edge.e2",    900, 640],
+      [".edge.e3",   1000, 640],
+      [".edge.e4",   1100, 640],
+      [".edge.e5",   1200, 640],
+      [".edge.e6",   1300, 640],
+      [".node.d1",   1480, 380],
+      [".node.d2",   1580, 380],
+      [".node.d3",   1680, 380],
+      [".node.d4",   1780, 380],
+      [".node.d5",   1880, 380]
+    ];
+
+    if (!reduced) {
+      SEQ.forEach(function (step) {
+        Array.prototype.slice.call(svg.querySelectorAll(step[0])).forEach(function (el) {
+          el.style.transitionDelay = step[1] + "ms";
+          el.style.transitionDuration = step[2] + "ms";
+        });
+      });
+      if (svg.pauseAnimations) { svg.pauseAnimations(); svg.setCurrentTime(0); }
     }
 
     function runTrace() {
-      if (reduced) { svg.classList.add("run"); return; }
-      svg.classList.add("run");
-      if (svg.setCurrentTime) {
-        svg.setCurrentTime(0);
-        svg.unpauseAnimations();
+      if (svg.classList.contains("run")) return;
+      if (!reduced) {
+        void svg.getBoundingClientRect();          /* flush, so it starts from zero */
+        if (svg.setCurrentTime) { svg.setCurrentTime(0); svg.unpauseAnimations(); }
       }
+      svg.classList.add("run");
+    }
+
+    function stopTrace() {
+      if (reduced) return;
+      if (svg.pauseAnimations) svg.pauseAnimations();
+      svg.classList.remove("run");
     }
 
     if (reduced || !("IntersectionObserver" in window)) {
@@ -87,10 +118,62 @@
     } else {
       var tio = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
-          if (entry.isIntersecting) { runTrace(); tio.disconnect(); }
+          if (entry.isIntersecting) { runTrace(); } else { stopTrace(); }
         });
-      }, { threshold: 0.35 });
+      }, { rootMargin: "-4% 0px -8% 0px", threshold: [0, 0.35] });
       tio.observe(svg);
+    }
+  }
+
+  /* ---------------------------------------------------------------- counter
+
+   * The hero figure counts up to the value the run actually produced, then
+   * stops. The number in the HTML is the real one, so with no JS, or with
+   * reduced motion, the reader sees the final figure and nothing moves. */
+
+  var counter = document.querySelector("[data-count]");
+  if (counter) {
+    var target = parseFloat(counter.getAttribute("data-count"));
+    var suffix = counter.getAttribute("data-suffix") || "";
+    var COUNT_MS = 1600;
+
+    function fmt(v) {
+      return v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    }
+    function showFinal() { counter.textContent = fmt(target) + suffix; }
+
+    if (reduced || !("IntersectionObserver" in window) || !window.requestAnimationFrame) {
+      showFinal();
+    } else {
+      var raf = null;
+      var counting = false;
+
+      function step(from) {
+        return function (now) {
+          var p = Math.min(1, (now - from) / COUNT_MS);
+          /* ease in and out, like a dial running up, not a number that is
+             already most of the way there in the first frame */
+          var eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+          counter.textContent = fmt(target * eased) + suffix;
+          if (p < 1) { raf = requestAnimationFrame(step(from)); }
+          else { counting = false; showFinal(); }
+        };
+      }
+
+      var cio = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting && !counting) {
+            counting = true;
+            counter.textContent = fmt(0) + suffix;
+            raf = requestAnimationFrame(step(performance.now()));
+          } else if (!entry.isIntersecting && counting) {
+            if (raf) { cancelAnimationFrame(raf); raf = null; }
+            counting = false;
+            counter.textContent = fmt(0) + suffix;
+          }
+        });
+      }, { threshold: 0.4 });
+      cio.observe(counter);
     }
   }
 
