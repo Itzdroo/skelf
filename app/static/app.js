@@ -1099,7 +1099,18 @@ function renderReport(payload) {
     const freeze = document.createElement("p");
     freeze.className = "freeze-line";
     if (exchanges.length) {
-      freeze.textContent = `${countText(exchanges.length, "exchange")} received funds in this trace. Export the freeze request letter from the Export menu above.`;
+      // Name it. "1 exchange received funds" tells a reader that a letter could be
+      // sent without telling them who to send it to, and the payload carries the
+      // name, the source and the date it was read.
+      const named = exchanges.filter((entry) => entry.entity);
+      const names = named
+        .slice(0, 3)
+        .map((entry) => entitySummary({ ...entry.entity, kind: entry.entity.kind || "exchange" }))
+        .join("; ");
+      const more = named.length > 3 ? ` and ${named.length - 3} more` : "";
+      freeze.textContent = names
+        ? `${countText(exchanges.length, "exchange")} received funds in this trace: ${names}${more}. Export the freeze request letter from the Export menu above.`
+        : `${countText(exchanges.length, "exchange")} received funds in this trace. Export the freeze request letter from the Export menu above.`;
     } else {
       // The product does produce a freeze request; this trace has nowhere to
       // address one. Saying "there is no freeze request" told a reader the
@@ -2673,7 +2684,9 @@ function exchangeTouchpoints(payload) {
       }
       return;
     }
-    exchanges.set(index, { name: known.name, address: node.id, label: known.label || "", transfers: [] });
+    // The whole registry entry travels with the touchpoint: the freeze line names
+    // it, and the name alone is a weaker claim than the source and read date.
+    exchanges.set(index, { name: known.name, address: node.id, label: known.label || "", entity: known, transfers: [] });
   });
 
   const row = (link, wallet) => ({
