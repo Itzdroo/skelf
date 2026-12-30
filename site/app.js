@@ -26,25 +26,35 @@
     root.classList.add("no-anim");
     showAll();
   } else {
+    /* Replays in both directions: an element that leaves the viewport goes back
+       to its starting state, so it animates again on re-entry whether the page
+       is being scrolled down or up. Two thresholds give it hysteresis, so an
+       element sitting on the boundary cannot flicker in and out. */
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
+        if (entry.isIntersecting && entry.intersectionRatio > 0) {
           entry.target.classList.add("is-in");
-          io.unobserve(entry.target);
+        } else if (!entry.isIntersecting) {
+          entry.target.classList.remove("is-in");
         }
       });
-    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
-    reveals.forEach(function (el) { io.observe(el); });
-    /* Anything already above the fold reveals on the next frame, so the first
-       sentence is never waiting on a scroll. */
-    requestAnimationFrame(function () {
-      reveals.forEach(function (el) {
-        if (el.getBoundingClientRect().top < window.innerHeight * 0.9) {
-          el.classList.add("is-in");
-          io.unobserve(el);
-        }
-      });
+    }, { rootMargin: "-4% 0px -8% 0px", threshold: [0, 0.01] });
+
+    /* Whatever is on screen at load is simply shown: no entrance for the first
+       sentence, and no flash of it sliding in while the reader is already
+       looking at it. The class is dropped on the next frame so the transitions
+       are live again for the first scroll. */
+    root.classList.add("booting");
+    reveals.forEach(function (el) {
+      if (el.getBoundingClientRect().top < window.innerHeight * 0.9) {
+        el.classList.add("is-in");
+      }
     });
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { root.classList.remove("booting"); });
+    });
+
+    reveals.forEach(function (el) { io.observe(el); });
   }
 
   /* ----------------------------------------------------------------- trace */

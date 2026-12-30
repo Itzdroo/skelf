@@ -355,6 +355,7 @@ html.js [data-reveal] {
   transition-delay: var(--d, 0s);
 }
 html.js [data-reveal].is-in { opacity: 1; transform: none; }
+html.booting [data-reveal] { transition: none !important; }
 
 /* The trace draws itself once, when it is first seen. Without the class the
    edges are already drawn, so the picture is complete with no JS at all. */
