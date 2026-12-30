@@ -636,7 +636,9 @@ function entityChip(entity, className) {
 // than as elements.
 function entityFileLine(entity) {
   const kind = ENTITY_KIND_WORDS[entity.kind] || entity.kind;
-  const read = entity.retrieved_at ? `, read ${entity.retrieved_at}` : "";
+  // The same separator as the panel chip: the two are read side by side, and one
+  // of them saying " · read" while the other says ", read" looks like two facts.
+  const read = entity.retrieved_at ? ` \u00b7 read ${entity.retrieved_at}` : "";
   const title = entity.source_url ? ` title="${escapeHtml(entityTitle(entity))}"` : "";
   return `<div class="file-entity"${title}>${escapeHtml(entity.name)} \u00b7 ${escapeHtml(kind)}${escapeHtml(read)}</div>`;
 }
