@@ -140,6 +140,32 @@
         </p>
       </section>
 
+      <section aria-label="Who controls the wallet" class="methods-attribution">
+        <h2>Who controls the wallet</h2>
+        <p>
+          A risk score says which wallet to read first. It does not say who holds it, and that is the
+          question an investigator has to answer before anything else. Every wallet the ranking or the
+          value list names is checked against a label file of addresses whose operators public sources
+          have named: exchange hot and deposit wallets, mixers, bridge contracts, addresses on the US
+          Treasury sanctions list, and addresses publicly reported as scam infrastructure.
+        </p>
+        <p>
+          Each label carries the words its source published and the URL it was read from, and the date
+          it was read. Those dates matter: an exchange rotates hot wallets and a sanctions list is
+          amended, so a label read months ago is a lead to re-check rather than a fact about today. The
+          page prints the date beside the label for that reason, and a wallet no source names carries no
+          label at all rather than a guess.
+        </p>
+        <p>
+          Attribution sits beside the ranking and does not replace it. A ranked wallet that turns out to
+          be an exchange hot wallet is where the money stopped, not a suspect, and the case says so. A
+          wallet on a sanctions list is named as such, with the note that a listing is an order rather
+          than a court finding. The label file, the script that rebuilds it from the same public sources
+          and its per-address counts ship in the repository, so a reader can check any label on the page
+          against the URL it came from.
+        </p>
+      </section>
+
       <section aria-label="The rule checks" class="methods-rule">
         <h2>The rule checks</h2>
         <p>

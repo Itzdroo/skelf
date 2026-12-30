@@ -408,6 +408,9 @@ def test_a_token_window_reads_exactly_what_it_read_before(tmp_path, monkeypatch)
         # The exit hop carries the asset standard so one line can say which kind
         # of value it is; on a token case that is the token's own standard.
         "asset_standard": "ERC20",
+        # Attribution rides beside the ranking. This case's exit hop is not in
+        # the label file, so the hop says nothing about who controls it.
+        "entity": None,
     }
     assert payload.report.highlights == baseline["highlights"]
     assert payload.report.key_metrics == baseline["key_metrics"]

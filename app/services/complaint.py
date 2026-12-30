@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 from app.core.chains import get_chain_config
@@ -24,12 +25,41 @@ TIMELINE_LIMIT = 25
 EVIDENCE_TX_LIMIT = 10
 
 
-class ExchangeRegistry:
-    """Known exchange/custodian wallet addresses, loaded from a JSON file.
+#: The kinds of entity the label file may name. An exchange is infrastructure a
+#: case can stop at; a mixer, a bridge and a scam or sanctioned address are
+#: things an investigator has to read as what they are rather than as a score.
+ENTITY_KINDS = ("exchange", "custodian", "mixer", "bridge", "sanctioned", "scam")
 
-    File schema: {"exchanges": [{"name": str, "chain": str, "addresses": [str]}]}.
-    The shipped file carries the TRON and Ethereum wallets explorers tag as
-    belonging to an exchange, each with the tag and the URL it was read from.
+
+@dataclass(frozen=True)
+class EntityLabel:
+    """What one address is, who says so, and when it was read.
+
+    Every label carries its own source URL and the date it was read, because an
+    exchange rotates hot wallets and a sanctions list changes: a label without a
+    date invites a reader to treat yesterday's fact as today's.
+    """
+
+    entity: str
+    kind: str
+    chain: str
+    label: str
+    source_url: str
+    retrieved_at: str
+    note: str | None = None
+
+
+class ExchangeRegistry:
+    """Labelled wallet addresses by entity, loaded from a JSON file.
+
+    File schema: {"entities": [{"name": str, "kind": str, "chain": str,
+    "addresses": [str], "labels": {address: str}, "source_url": str,
+    "retrieved_at": "YYYY-MM-DD"}]}. The file began as an exchange registry and
+    keeps that name and this class name, so existing references and deployments
+    keep working; it now also carries mixers, bridges, sanctioned addresses and
+    known scam clusters, and only the exchange entries are used to decide where
+    the exit hop stops.
+
     Investigators add or correct entries as they confirm them; an address that
     is not in the file is simply unknown, never "not an exchange".
     """
@@ -40,6 +70,7 @@ class ExchangeRegistry:
         # address in its own case rather than the lowercased key.
         self._display: dict[tuple[str, str], str] = {}
         self._labels: dict[tuple[str, str], str] = {}
+        self._entities: dict[tuple[str, str], EntityLabel] = {}
         self._as_of: str | None = None
         if path is None or not path.exists():
             return
@@ -49,19 +80,41 @@ class ExchangeRegistry:
             logger.warning("exchange_registry_unreadable", extra={"error": str(exc)})
             return
         self._as_of = str(data.get("as_of") or "").strip() or None
-        for entry in data.get("exchanges", []):
+        # "exchanges" is the older key, still read so a deployment pointing at an
+        # older file keeps its labels instead of silently losing them.
+        for entry in data.get("entities") or data.get("exchanges") or []:
             name = str(entry.get("name", "")).strip()
             chain = str(entry.get("chain", "ethereum")).strip().lower()
             if not name:
                 continue
+            kind = str(entry.get("kind") or "exchange").strip().lower()
+            retrieved_at = str(entry.get("retrieved_at") or entry.get("as_of") or "").strip()
+            source_url = str(entry.get("source_url") or "").strip()
+            note = str(entry.get("note") or "").strip() or None
             labels = entry.get("labels") or {}
             for address in entry.get("addresses", []):
                 key = (chain, str(address).lower())
+                # The words the source used for this address. A hand-written
+                # entry that only names the entity still labels the address, and
+                # the name is the only wording it gave, so it is what gets stored.
+                label = str(labels.get(str(address)) or labels.get(str(address).lower()) or name).strip()
+                if not label:
+                    continue
                 self._names[key] = name
                 self._display.setdefault(key, str(address))
-                label = labels.get(str(address)) or labels.get(str(address).lower())
-                if label:
-                    self._labels[key] = str(label)
+                self._labels[key] = label
+                self._entities[key] = EntityLabel(
+                    entity=name,
+                    kind=kind,
+                    chain=chain,
+                    label=label,
+                    # A file that records one URL for a whole entry writes the
+                    # address into it, so each address still resolves to its own
+                    # page rather than to the entry's first address.
+                    source_url=source_url.replace("<address>", str(address)),
+                    retrieved_at=retrieved_at,
+                    note=note,
+                )
 
     @property
     def as_of(self) -> str | None:
@@ -71,12 +124,17 @@ class ExchangeRegistry:
     def name_for(self, chain: str, address: str) -> str | None:
         return self._names.get((chain.lower(), address.lower()))
 
-    def listing(self, chain: str | None = None) -> list[dict[str, str]]:
-        """Every known exchange wallet, so the page can name what a trace touched.
+    def label_for(self, chain: str, address: str) -> EntityLabel | None:
+        """What this address is, or None when no source in the file names it."""
+        return self._entities.get((chain.lower(), address.lower()))
 
-        Read-only and already public: each address is a tag the block explorer
-        published. The browser needs the name to address a freeze request to the
-        right compliance team instead of to "an exchange".
+    def listing(self, chain: str | None = None) -> list[dict[str, str]]:
+        """Every labelled address, so the page can name what a trace touched.
+
+        Read-only and already public: each address is a tag or a listing a public
+        source published. The browser needs the name to address a freeze request
+        to the right compliance team instead of to "an exchange", and the date
+        so a reader can tell a fresh label from a stale one.
         """
         wanted = chain.strip().lower() if chain else None
         entries: list[dict[str, str]] = []
@@ -84,20 +142,40 @@ class ExchangeRegistry:
             entry_chain, address = key
             if wanted and entry_chain != wanted:
                 continue
+            entity = self._entities.get(key)
             entries.append(
                 {
                     "address": self._display.get(key, address),
                     "name": name,
                     "chain": entry_chain,
                     "label": self._labels.get(key, ""),
+                    "kind": entity.kind if entity else "exchange",
+                    "source_url": entity.source_url if entity else "",
+                    "retrieved_at": entity.retrieved_at if entity else "",
                 }
             )
         return entries
 
-    def addresses(self, chain: str) -> frozenset[str]:
-        """Every known exchange wallet on a chain, lowercased."""
+    def addresses(self, chain: str, kind: str = "exchange") -> frozenset[str]:
+        """Every known wallet of one kind on a chain, lowercased.
+
+        The default is the exchange set, because that is the set the exit hop
+        stops at and the risk model excludes: a mixer or a sanctioned address
+        must still be ranked and labelled rather than treated as a venue.
+        """
         chain_key = chain.lower()
-        return frozenset(address for (entry_chain, address) in self._names if entry_chain == chain_key)
+        return frozenset(
+            address
+            for (entry_chain, address), entity in self._entities.items()
+            if entry_chain == chain_key and entity.kind == kind
+        )
+
+    def kinds(self) -> dict[str, int]:
+        """How many addresses the file carries of each kind, for the methods page."""
+        counts: dict[str, int] = {}
+        for entity in self._entities.values():
+            counts[entity.kind] = counts.get(entity.kind, 0) + 1
+        return counts
 
 
 def _node_is_exchange(role: str | None, tags: list[str]) -> bool:

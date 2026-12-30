@@ -30,6 +30,7 @@ from app.services.complaint import ExchangeRegistry
 from app.services.conservation import build_conservation, dominant_token, wallet_flows, wallets_needing_opening_balance
 from app.services.attribution import DEFAULT_DUST_THRESHOLD, build_trail
 from app.services.coverage import build_coverage
+from app.services.entity_labels import annotate_assessment, annotate_candidates, annotate_graph, attribution_highlights
 from app.services.watchlist import WatchlistStore
 from app.services.decoder import TransferDecoder
 from app.services.etherscan import EtherscanClient
@@ -573,6 +574,10 @@ class FlowAnalyzer:
             warnings=warnings,
             coverage=coverage,
         )
+        # Attribution is read before the payload is built, so the value-ordered
+        # list and the drawn graph name a wallet the same way the ranking does.
+        annotate_candidates(report.ranked_dispersal_candidates, self.exchange_registry, request.chain)
+        annotate_graph(graph, self.exchange_registry, request.chain)
         payload = self.serializer.serialize(graph, anomalies=anomalies, report=report, metadata=metadata)
         payload.coverage = coverage
         payload.conservation = conservation
@@ -598,6 +603,12 @@ class FlowAnalyzer:
             widen_limit=self.settings.ml_history_wallets,
             partial_addresses=frozenset(ingestion_result.native_cut_addresses),
         )
+        if payload.ml_risk:
+            # The ranking stays exactly as it was: the label sits beside it, and a
+            # wallet a source names reads as what it is rather than only as a score.
+            annotate_assessment(payload.ml_risk, self.exchange_registry, request.chain)
+            for line in reversed(attribution_highlights(payload.ml_risk, self.exchange_registry, request.chain)):
+                report.highlights.insert(0, line)
         if payload.ml_risk and payload.ml_risk.structural_order:
             # A case the model cannot score still has an order, and the reader has
             # to be told which of the two they are looking at before they read it.

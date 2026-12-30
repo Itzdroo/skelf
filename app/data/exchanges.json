@@ -1,19 +1,1968 @@
 {
-  "version": 2,
-  "as_of": "2026-12-19",
-  "method": "Every address is a tag published by a block explorer, read one address at a time and recorded with the URL it came from. TRON entries: Tronscan address tags, read from the public account and USDT-holder endpoints on 2026-12-16. Ethereum entries: the public name tag on each address's Etherscan page, read one address at a time on 2026-12-19. A candidate address whose page showed no tag was dropped rather than kept on memory. The tag text is stored verbatim under labels, so a reviewer can check each address against its source URL.",
-  "scope": "tron, ethereum",
-  "limitations": [
-    "Explorer tags are the explorer's own labels, not a statement by the exchange. They can be stale or wrong.",
-    "A match here means a counterparty is a known exchange wallet. It says nothing about who controls the funds that reached it.",
-    "Individual customer deposit addresses are not published, so they are not here. The file holds the hot, cold and deposit wallets that explorers tag as belonging to an exchange.",
-    "Coverage is partial by construction. An unlabelled wallet is a gap in this file, not evidence that the counterparty is not an exchange.",
-    "Other EVM chains (Polygon, BNB Smart Chain, Arbitrum, Base) have no addresses yet. Their explorers tag wallets the same way and the same method applies.",
-    "The Ethereum list was read on 2026-12-19; re-read the source URLs before relying on it for a freeze request."
+  "version": 3,
+  "as_of": "2026-12-30",
+  "scope": "ethereum, tron",
+  "method": "Every address is a label a public source published, stored with the words that source used and the URL it was read from. Exchanges, mixers, bridges and named scam clusters come from Etherscan's public name tags; sanctioned addresses come from the US Treasury OFAC SDN list, where each address sits under the entity the list names. The file began as an exchange registry and keeps its name so existing references and deployments keep working; the exchange entries are still the ones the exit hop stops at. A candidate address no source names is left out rather than labelled from memory.",
+  "inputs": [
+    {
+      "name": "OFAC SDN list",
+      "url": "https://www.treasury.gov/ofac/downloads/sdn.xml",
+      "sha256": "85678d080394baa053f1cd85ad69e1a3586d781ea17e371e1cc9ef8de4623873",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Etherscan combined public name tags (brianleect/etherscan-labels mirror)",
+      "url": "https://raw.githubusercontent.com/brianleect/etherscan-labels/main/data/etherscan/combined/combinedAllLabels.json",
+      "sha256": "c07828909e75c39f49b99b9f21514662b052ab1fbd37ccdfa03b089a73bf3353",
+      "retrieved_at": "2026-12-30"
+    }
   ],
-  "exchanges": [
+  "counts": {
+    "ethereum": {
+      "bridge": 19,
+      "exchange": 227,
+      "mixer": 31,
+      "sanctioned": 127,
+      "scam": 8
+    },
+    "tron": {
+      "exchange": 39,
+      "sanctioned": 352
+    }
+  },
+  "limitations": [
+    "A label says what a source published, not what a court found. Exchange tags are the explorer's own and can be stale or wrong; OFAC listings are orders that can be amended or removed.",
+    "Every label carries retrieved_at. An exchange rotates hot wallets and a sanctions list changes, so a label read months ago is a lead to re-check, not a fact about today.",
+    "A match means the counterparty is a known wallet of that entity. It says nothing about who controls the funds that reached it, and nothing about the entity's own conduct.",
+    "Individual customer deposit addresses are not published, so they are not here. The file holds the hot, cold and deposit wallets that sources name.",
+    "Coverage is partial by construction. An unlabelled wallet is a gap in this file, not evidence that the counterparty is not an exchange, a mixer or a sanctioned address.",
+    "ScamSniffer's public blacklist is not used here: it mixes chains, and one EVM address string exists on every EVM chain, so a label taken from it could land on the wrong chain's wallet.",
+    "Other EVM chains (Polygon, BNB Smart Chain, Arbitrum, Base) have no addresses yet. Their explorers tag wallets the same way and the same method applies.",
+    "TRON coverage is thinner than Ethereum: no public tag set exists for TRON mixers or bridges, so the only TRON labels here are exchange tags and OFAC listings."
+  ],
+  "entities": [
+    {
+      "name": "Across Protocol",
+      "kind": "bridge",
+      "chain": "ethereum",
+      "addresses": [
+        "0x02fbb64517e1c6ed69a6faa3abf37db0482f1152",
+        "0x256c8919ce1ab0e33974cf6aa9c71561ef3017b6",
+        "0x30b44c676a05f1264d1de9cc31db5f2a945186b6",
+        "0x7355efc63ae731f584380a9838292c7046c1e433"
+      ],
+      "labels": {
+        "0x02fbb64517e1c6ed69a6faa3abf37db0482f1152": "Across Protocol: WBTC Bridge Pool",
+        "0x256c8919ce1ab0e33974cf6aa9c71561ef3017b6": "Across Protocol: USDC Bridge Pool",
+        "0x30b44c676a05f1264d1de9cc31db5f2a945186b6": "Across Protocol: Bridge Admin",
+        "0x7355efc63ae731f584380a9838292c7046c1e433": "Across Protocol: WETH Bridge Pool"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Arbitrum",
+      "kind": "bridge",
+      "chain": "ethereum",
+      "addresses": [
+        "0x8315177ab297ba92a06054ce80a67ed4dbd7ed3a"
+      ],
+      "labels": {
+        "0x8315177ab297ba92a06054ce80a67ed4dbd7ed3a": "Arbitrum: Bridge"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Arbitrum One",
+      "kind": "bridge",
+      "chain": "ethereum",
+      "addresses": [
+        "0x72ce9c846789fdb6fc1f34ac4ad25dd9ef7031ef",
+        "0xa3a7b6f88361f48403514059f1f16c8e78d60eec"
+      ],
+      "labels": {
+        "0x72ce9c846789fdb6fc1f34ac4ad25dd9ef7031ef": "Arbitrum One: L1 Gateway Router",
+        "0xa3a7b6f88361f48403514059f1f16c8e78d60eec": "Arbitrum One: L1 ERC20 Gateway"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Avalanche",
+      "kind": "bridge",
+      "chain": "ethereum",
+      "addresses": [
+        "0xdac7bb7ce4ff441a235f08408e632fa1d799a147"
+      ],
+      "labels": {
+        "0xdac7bb7ce4ff441a235f08408e632fa1d799a147": "Avalanche: Avalanche-Ethereum Bridge"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Axie Infinity",
+      "kind": "bridge",
+      "chain": "ethereum",
+      "addresses": [
+        "0x1a2a1c938ce3ec39b6d47113c7955baa9dd454f2",
+        "0x64192819ac13ef72bf6b5ae239ac672b43a9af08"
+      ],
+      "labels": {
+        "0x1a2a1c938ce3ec39b6d47113c7955baa9dd454f2": "Axie Infinity: Ronin Bridge",
+        "0x64192819ac13ef72bf6b5ae239ac672b43a9af08": "Axie Infinity: Ronin Bridge V2"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Fantom",
+      "kind": "bridge",
+      "chain": "ethereum",
+      "addresses": [
+        "0x9a8c4bdcd75cfa1059a6e453ac5ce9d3f5c82a35"
+      ],
+      "labels": {
+        "0x9a8c4bdcd75cfa1059a6e453ac5ce9d3f5c82a35": "Fantom: Bridge"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Hop Protocol",
+      "kind": "bridge",
+      "chain": "ethereum",
+      "addresses": [
+        "0x3666f603cc164936c1b87e207f36beba4ac5f18a",
+        "0x3d4cc8a61c7528fd86c55cfe061a78dcba48edd1",
+        "0x3e4a3a4796d16c0cd582c382691998f7c06420b6",
+        "0xb8901acb165ed027e32754e0ffe830802919727f"
+      ],
+      "labels": {
+        "0x3666f603cc164936c1b87e207f36beba4ac5f18a": "Hop Protocol: USDC Bridge",
+        "0x3d4cc8a61c7528fd86c55cfe061a78dcba48edd1": "Hop Protocol: DAI Bridge",
+        "0x3e4a3a4796d16c0cd582c382691998f7c06420b6": "Hop Protocol: USDT Bridge",
+        "0xb8901acb165ed027e32754e0ffe830802919727f": "Hop Protocol: Ethereum Bridge"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Nomad",
+      "kind": "bridge",
+      "chain": "ethereum",
+      "addresses": [
+        "0x2d6775c1673d4ce55e1f827a0d53e62c43d1f304",
+        "0x88a69b4e698a4b090df6cf5bd7b2d47325ad30a3"
+      ],
+      "labels": {
+        "0x2d6775c1673d4ce55e1f827a0d53e62c43d1f304": "Nomad: Bridge",
+        "0x88a69b4e698a4b090df6cf5bd7b2d47325ad30a3": "Nomad: ERC20 Bridge"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Polygon (Matic)",
+      "kind": "bridge",
+      "chain": "ethereum",
+      "addresses": [
+        "0x40ec5b33f54e0e8a33a975908c5ba1c14e5bbbdf"
+      ],
+      "labels": {
+        "0x40ec5b33f54e0e8a33a975908c5ba1c14e5bbbdf": "Polygon (Matic): ERC20 Bridge"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Synapse",
+      "kind": "bridge",
+      "chain": "ethereum",
+      "addresses": [
+        "0x2796317b0ff8538f253012862c06787adfb8ceb6"
+      ],
+      "labels": {
+        "0x2796317b0ff8538f253012862c06787adfb8ceb6": "Synapse: Bridge"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Binance",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x001866ae5b3de6caa5a51543fd9fb64f524f5478",
+        "0x00799bbc833d5b168f0410312d2a8fd9e0e3079c",
+        "0x0681d8db095565fe8a346fa0277bffde9c0edbbf",
+        "0x06a0048079ec6571cd1b537418869cde6191d42d",
+        "0x141fef8cd8397a390afe94846c8bd6f4ab981c48",
+        "0x15ece0d7de25436bcfcf3d62a9085ddc7838aee9",
+        "0x19184ab45c40c2920b0e0e31413b9434abd243ed",
+        "0x21a31ee1afc51d94c2efccaa2092ad1028285549",
+        "0x28c6c06298d514db089934071355e5743bf21d60",
+        "0x294b9b133ca7bc8ed2cdd03ba661a4c6d3a834d9",
+        "0x2e581a5ae722207aa59acd3939771e7c7052dd3d",
+        "0x2f7e209e0f5f645c7612d7610193fe268f118b28",
+        "0x345d8e3a1f62ee6b1d483890976fd66168e390f2",
+        "0x3f5ce5fbfe3e9af3971dd833d26ba9b5c936f0be",
+        "0x44592b81c05b4c35efb8424eb9d62538b949ebbf",
+        "0x4976a4a02f38326660d17bf34b431dc6e2eb2327",
+        "0x4d9ff50ef4da947364bb9650892b2554e7be5e2b",
+        "0x4e9ce36e442e55ecd9025b9a6e0d88485d628a67",
+        "0x50d669f43b484166680ecc3670e4766cdb0945ce",
+        "0x564286362092d8e7936f0549571a803b203aaced",
+        "0x56eddb7aa87536c09ccc2793473599fd21a8b17f",
+        "0x5a52e96bacdabb82fd05763e25335261b270efcb",
+        "0x5d7f34372fa8708e09689d400a613eee67f75543",
+        "0x708396f17127c42383e3b9014072679b2f60b82f",
+        "0x7dfe9a368b6cf0c0309b763bb8d16da326e8f46e",
+        "0x85b931a32a0725be14285b66f1a22178c672d69b",
+        "0x892e9e24aea3f27f4c6e9360e312cce93cc98ebe",
+        "0x8f22f2063d253846b53609231ed80fa571bc0c8f",
+        "0x8f80c66c70cbc52009babb04c1cadf9b40109289",
+        "0x9430801ebaf509ad49202aabc5f5bc6fd8a3daf8",
+        "0x9696f59e4d72e237be84ffd425dcad154bf96976",
+        "0xa344c7ada83113b3b56941f6e85bf2eb425949f3",
+        "0xbe0eb53f46cd790cd13851d5eff43d12404d33e8",
+        "0xc3c8e0a39769e2308869f7461364ca48155d1d9e",
+        "0xd551234ae421e3bcba99a0da6d736074f22192ff",
+        "0xd88b55467f58af508dbfdc597e8ebd2ad2de49b3",
+        "0xd9d93951896b4ef97d251334ef2a0e39f6f6d7d7",
+        "0xdfd5293d8e347dfe59e90efd55b2956a1343963d",
+        "0xe0f0cfde7ee664943906f17f7f14342e76a5cec7",
+        "0xf977814e90da44bfa03b6295a0616a897441acec",
+        "0xfe9e8709d3215310075d67e3ed32a380ccf451c8"
+      ],
+      "labels": {
+        "0x001866ae5b3de6caa5a51543fd9fb64f524f5478": "Binance 9",
+        "0x00799bbc833d5b168f0410312d2a8fd9e0e3079c": "Binance 31",
+        "0x0681d8db095565fe8a346fa0277bffde9c0edbbf": "Binance 4",
+        "0x06a0048079ec6571cd1b537418869cde6191d42d": "Binance 29",
+        "0x141fef8cd8397a390afe94846c8bd6f4ab981c48": "Binance 32",
+        "0x15ece0d7de25436bcfcf3d62a9085ddc7838aee9": "Binance: Deposit Funder 3",
+        "0x19184ab45c40c2920b0e0e31413b9434abd243ed": "Binance 39",
+        "0x21a31ee1afc51d94c2efccaa2092ad1028285549": "Binance 15",
+        "0x28c6c06298d514db089934071355e5743bf21d60": "Binance 14",
+        "0x294b9b133ca7bc8ed2cdd03ba661a4c6d3a834d9": "Binance 41",
+        "0x2e581a5ae722207aa59acd3939771e7c7052dd3d": "Binance 25",
+        "0x2f7e209e0f5f645c7612d7610193fe268f118b28": "Binance 34",
+        "0x345d8e3a1f62ee6b1d483890976fd66168e390f2": "Binance 23",
+        "0x3f5ce5fbfe3e9af3971dd833d26ba9b5c936f0be": "Binance",
+        "0x44592b81c05b4c35efb8424eb9d62538b949ebbf": "Binance 26",
+        "0x4976a4a02f38326660d17bf34b431dc6e2eb2327": "Binance 20",
+        "0x4d9ff50ef4da947364bb9650892b2554e7be5e2b": "Binance 19",
+        "0x4e9ce36e442e55ecd9025b9a6e0d88485d628a67": "Binance 6",
+        "0x50d669f43b484166680ecc3670e4766cdb0945ce": "Binance 33",
+        "0x564286362092d8e7936f0549571a803b203aaced": "Binance 3",
+        "0x56eddb7aa87536c09ccc2793473599fd21a8b17f": "Binance 17",
+        "0x5a52e96bacdabb82fd05763e25335261b270efcb": "Binance 28",
+        "0x5d7f34372fa8708e09689d400a613eee67f75543": "Binance 42",
+        "0x708396f17127c42383e3b9014072679b2f60b82f": "Binance 11",
+        "0x7dfe9a368b6cf0c0309b763bb8d16da326e8f46e": "Binance 22",
+        "0x85b931a32a0725be14285b66f1a22178c672d69b": "Binance 10",
+        "0x892e9e24aea3f27f4c6e9360e312cce93cc98ebe": "Binance 30",
+        "0x8f22f2063d253846b53609231ed80fa571bc0c8f": "Binance 13",
+        "0x8f80c66c70cbc52009babb04c1cadf9b40109289": "Binance: Deposit Funder 2",
+        "0x9430801ebaf509ad49202aabc5f5bc6fd8a3daf8": "Binance: Deposit Funder",
+        "0x9696f59e4d72e237be84ffd425dcad154bf96976": "Binance 18",
+        "0xa344c7ada83113b3b56941f6e85bf2eb425949f3": "Binance 27",
+        "0xbe0eb53f46cd790cd13851d5eff43d12404d33e8": "Binance 7",
+        "0xc3c8e0a39769e2308869f7461364ca48155d1d9e": "Binance 24",
+        "0xd551234ae421e3bcba99a0da6d736074f22192ff": "Binance 2",
+        "0xd88b55467f58af508dbfdc597e8ebd2ad2de49b3": "Binance 21",
+        "0xd9d93951896b4ef97d251334ef2a0e39f6f6d7d7": "Binance 35",
+        "0xdfd5293d8e347dfe59e90efd55b2956a1343963d": "Binance 16",
+        "0xe0f0cfde7ee664943906f17f7f14342e76a5cec7": "Binance 12",
+        "0xf977814e90da44bfa03b6295a0616a897441acec": "Binance 8",
+        "0xfe9e8709d3215310075d67e3ed32a380ccf451c8": "Binance 5"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Binance US",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x61189da79177950a7272c88c6058b96d4bcd6be2"
+      ],
+      "labels": {
+        "0x61189da79177950a7272c88c6058b96d4bcd6be2": "Binance US"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "BitMEX",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0xeea81c4416d71cef071224611359f6f99a4c4294",
+        "0xfb8131c260749c7835a08ccbdb64728de432858e"
+      ],
+      "labels": {
+        "0xeea81c4416d71cef071224611359f6f99a4c4294": "BitMEX 1",
+        "0xfb8131c260749c7835a08ccbdb64728de432858e": "BitMEX 2"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Bitfinex",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x0b73f67a49273fc4b9a65dbd25d7d0918e734e63",
+        "0x1151314c646ce4e0efd76d1af4760ae66a9fe30f",
+        "0x1b29dd8ff0eb3240238bf97cafd6edea05d5ba82",
+        "0x30a2ebf10f34c6c4874b0bdd5740690fd2f3b70c",
+        "0x36a85757645e8e8aec062a1dee289c7d615901ca",
+        "0x3f7e77b627676763997344a1ad71acb765fc8ac5",
+        "0x482f02e8bc15b5eabc52c6497b425b3ca3c821e8",
+        "0x4fdd5eb2fb260149a3903859043e962ab89d8ed4",
+        "0x59448fe20378357f206880c58068f095ae63d5a5",
+        "0x742d35cc6634c0532925a3b844bc454e4438f44e",
+        "0x77134cbc06cb00b66f4c7e623d5fdbf6777635ec",
+        "0x8103683202aa8da10536036edef04cdd865c225e",
+        "0x876eabf441b2ee5b5b0554fd502a8e0600950cfa",
+        "0xab7c74abc0c4d48d1bdad5dcb26153fc8780f83e",
+        "0xc56fefd1028b0534bfadcdb580d3519b5586246e",
+        "0xc61b9bb3a7a0767e3179713f3a5c7a9aedce193c",
+        "0xc6cde7c39eb2f0f0095f41570af89efc2c1ea828",
+        "0xdcd0272462140d0a3ced6c4bf970c7641f08cd2c",
+        "0xe92d1a43df510f82c66382592a047d288f85226f"
+      ],
+      "labels": {
+        "0x0b73f67a49273fc4b9a65dbd25d7d0918e734e63": "Bitfinex 12",
+        "0x1151314c646ce4e0efd76d1af4760ae66a9fe30f": "Bitfinex 1",
+        "0x1b29dd8ff0eb3240238bf97cafd6edea05d5ba82": "Bitfinex 6",
+        "0x30a2ebf10f34c6c4874b0bdd5740690fd2f3b70c": "Bitfinex 7",
+        "0x36a85757645e8e8aec062a1dee289c7d615901ca": "Bitfinex 10",
+        "0x3f7e77b627676763997344a1ad71acb765fc8ac5": "Bitfinex 8",
+        "0x482f02e8bc15b5eabc52c6497b425b3ca3c821e8": "Bitfinex 13",
+        "0x4fdd5eb2fb260149a3903859043e962ab89d8ed4": "Bitfinex 5",
+        "0x59448fe20378357f206880c58068f095ae63d5a5": "Bitfinex 9",
+        "0x742d35cc6634c0532925a3b844bc454e4438f44e": "Bitfinex 2",
+        "0x77134cbc06cb00b66f4c7e623d5fdbf6777635ec": "Bitfinex: Hot Wallet",
+        "0x8103683202aa8da10536036edef04cdd865c225e": "Bitfinex 20",
+        "0x876eabf441b2ee5b5b0554fd502a8e0600950cfa": "Bitfinex 3",
+        "0xab7c74abc0c4d48d1bdad5dcb26153fc8780f83e": "Bitfinex: MultiSig 1",
+        "0xc56fefd1028b0534bfadcdb580d3519b5586246e": "Bitfinex 11",
+        "0xc61b9bb3a7a0767e3179713f3a5c7a9aedce193c": "Bitfinex: MultiSig 3",
+        "0xc6cde7c39eb2f0f0095f41570af89efc2c1ea828": "Bitfinex: MultiSig 2",
+        "0xdcd0272462140d0a3ced6c4bf970c7641f08cd2c": "Bitfinex 4",
+        "0xe92d1a43df510f82c66382592a047d288f85226f": "Bitfinex 19"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Bithumb",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x03599a2429871e6be1b154fb9c24691f9d301865",
+        "0x15878e87c685f866edfaf454be6dc06fa517b35b",
+        "0x186549a4ae594fc1f70ba4cffdac714b405be3f9",
+        "0x2140efd7ba31169c69dfff6cdc66c542f0211825",
+        "0x3052cd6bf951449a984fe4b5a38b46aef9455c8e",
+        "0x31d03f07178bcd74f9099afebd23b0ae30184ab5",
+        "0x558553d54183a8542f7832742e7b4ba9c33aa1e6",
+        "0x88d34944cf554e9cccf4a24292d891f620e9c94f",
+        "0xa0ff1e0f30b5dda2dc01e7e828290bc72b71e57d",
+        "0xb4460b75254ce0563bb68ec219208344c7ea838c",
+        "0xc1da8f69e4881efe341600620268934ef01a3e63",
+        "0xd273bd546b11bd60214a2f9d71f22a088aafe31b",
+        "0xed48dc0628789c2956b1e41726d062a86ec45bff"
+      ],
+      "labels": {
+        "0x03599a2429871e6be1b154fb9c24691f9d301865": "Bithumb: Deposit Funder",
+        "0x15878e87c685f866edfaf454be6dc06fa517b35b": "Bithumb 7",
+        "0x186549a4ae594fc1f70ba4cffdac714b405be3f9": "Bithumb 10",
+        "0x2140efd7ba31169c69dfff6cdc66c542f0211825": "Bithumb 3",
+        "0x3052cd6bf951449a984fe4b5a38b46aef9455c8e": "Bithumb 2",
+        "0x31d03f07178bcd74f9099afebd23b0ae30184ab5": "Bithumb 8",
+        "0x558553d54183a8542f7832742e7b4ba9c33aa1e6": "Bithumb 12",
+        "0x88d34944cf554e9cccf4a24292d891f620e9c94f": "Bithumb 1",
+        "0xa0ff1e0f30b5dda2dc01e7e828290bc72b71e57d": "Bithumb 4",
+        "0xb4460b75254ce0563bb68ec219208344c7ea838c": "Bithumb 6",
+        "0xc1da8f69e4881efe341600620268934ef01a3e63": "Bithumb 5",
+        "0xd273bd546b11bd60214a2f9d71f22a088aafe31b": "Bithumb 11",
+        "0xed48dc0628789c2956b1e41726d062a86ec45bff": "Bithumb 9"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Bitstamp",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x00bdb5699745f5b860228c8f939abf1b9ae374ed",
+        "0x059799f2261d37b829c2850cee67b5b975432271",
+        "0x1522900b6dafac587d499a862861c0869be6e428",
+        "0x4c766def136f59f6494f0969b1355882080cf8e0",
+        "0x9a9bed3eb03e386d66f8a29dc67dc29bbb1ccb72",
+        "0xc5b611f502a0dcf6c3188fd494061ae29b2baa4f"
+      ],
+      "labels": {
+        "0x00bdb5699745f5b860228c8f939abf1b9ae374ed": "Bitstamp 1",
+        "0x059799f2261d37b829c2850cee67b5b975432271": "Bitstamp 4",
+        "0x1522900b6dafac587d499a862861c0869be6e428": "Bitstamp 2",
+        "0x4c766def136f59f6494f0969b1355882080cf8e0": "Bitstamp 5",
+        "0x9a9bed3eb03e386d66f8a29dc67dc29bbb1ccb72": "Bitstamp 3",
+        "0xc5b611f502a0dcf6c3188fd494061ae29b2baa4f": "Bitstamp 6"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Bybit",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x1Db92e2EeBC8E0c075a02BeA49a2935BcD2dFCF4",
+        "0xf89d7b9c864f589bbF53a82105107622B35EaA40"
+      ],
+      "labels": {
+        "0x1Db92e2EeBC8E0c075a02BeA49a2935BcD2dFCF4": "Bybit: Cold Wallet 1",
+        "0xf89d7b9c864f589bbF53a82105107622B35EaA40": "Bybit: Hot Wallet"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-19"
+    },
+    {
+      "name": "Coinbase",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x02466e547bfdab679fc49e96bbfc62b9747d997c",
+        "0x3cd751e6b0078be393132286c442345e5dc49699",
+        "0x503828976d22510aad0201ac7ec88293211d23da",
+        "0x6b76f8b1e9e59913bfe758821887311ba1805cab",
+        "0x71660c4005ba85c37ccec55d0c4493e66fe775d3",
+        "0x77696bb39917c91a0c3908d577d5e322095425ca",
+        "0x7c195d981abfdc3ddecd2ca0fed0958430488e34",
+        "0x95a9bd206ae52c4ba8eecfc93d18eacdd41c88cc",
+        "0xa9d1e08c7793af67e9d92fe308d5697fb81d3e43",
+        "0xb5d85cbf7cb3ee0d56b3bb207d5fc4b82f43f511",
+        "0xb739d0895772dbb71a89a3754a160269068f0d45",
+        "0xd688aea8f7d450909ade10c47faa95707b0682d9",
+        "0xddfabcdc4d8ffc6d5beaf154f18b778f892a0740",
+        "0xeb2629a2734e272bcc07bda959863f316f4bd4cf"
+      ],
+      "labels": {
+        "0x02466e547bfdab679fc49e96bbfc62b9747d997c": "Coinbase 8",
+        "0x3cd751e6b0078be393132286c442345e5dc49699": "Coinbase 4",
+        "0x503828976d22510aad0201ac7ec88293211d23da": "Coinbase 2",
+        "0x6b76f8b1e9e59913bfe758821887311ba1805cab": "Coinbase 9",
+        "0x71660c4005ba85c37ccec55d0c4493e66fe775d3": "Coinbase 1",
+        "0x77696bb39917c91a0c3908d577d5e322095425ca": "Coinbase 11",
+        "0x7c195d981abfdc3ddecd2ca0fed0958430488e34": "Coinbase 12",
+        "0x95a9bd206ae52c4ba8eecfc93d18eacdd41c88cc": "Coinbase 13",
+        "0xa9d1e08c7793af67e9d92fe308d5697fb81d3e43": "Coinbase 10",
+        "0xb5d85cbf7cb3ee0d56b3bb207d5fc4b82f43f511": "Coinbase 5",
+        "0xb739d0895772dbb71a89a3754a160269068f0d45": "Coinbase 14",
+        "0xd688aea8f7d450909ade10c47faa95707b0682d9": "Coinbase 7",
+        "0xddfabcdc4d8ffc6d5beaf154f18b778f892a0740": "Coinbase 3",
+        "0xeb2629a2734e272bcc07bda959863f316f4bd4cf": "Coinbase 6"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Crypto.com",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x46340b20830761efd32832A74d7169B29FEB9758",
+        "0x6262998Ced04146fA42253a5C0AF90CA02dfd2A3"
+      ],
+      "labels": {
+        "0x46340b20830761efd32832A74d7169B29FEB9758": "Crypto.com 12",
+        "0x6262998Ced04146fA42253a5C0AF90CA02dfd2A3": "Crypto.com 1"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-19"
+    },
+    {
+      "name": "Deribit",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x062448f804191128d71fc72e10a1d13bd7308e7e",
+        "0x2eed6a08fb89a5cd111efa33f8dca46cfbeb370f",
+        "0x5f397b62502e255f68382791947d54c4b2d37f09",
+        "0x63f41034871535cee49996cc47719891fe03dff9",
+        "0x6b378be3c9642ccf25b1a27facb8ace24ac34a12",
+        "0x77021d475e36b3ab1921a0e3a8380f069d3263de",
+        "0x904cc2b2694ffa78f04708d6f7de205108213126",
+        "0xa0f6121319a34f24653fb82addc8dd268af5b9e1",
+        "0xa7e15ef7c01b58ebe5ef74aa73625ae4b11fe754",
+        "0xcfee6efec3471874022e205f4894733c42cbbf64"
+      ],
+      "labels": {
+        "0x062448f804191128d71fc72e10a1d13bd7308e7e": "Deribit 3",
+        "0x2eed6a08fb89a5cd111efa33f8dca46cfbeb370f": "Deribit 6",
+        "0x5f397b62502e255f68382791947d54c4b2d37f09": "Deribit 8",
+        "0x63f41034871535cee49996cc47719891fe03dff9": "Deribit 10",
+        "0x6b378be3c9642ccf25b1a27facb8ace24ac34a12": "Deribit 5",
+        "0x77021d475e36b3ab1921a0e3a8380f069d3263de": "Deribit 9",
+        "0x904cc2b2694ffa78f04708d6f7de205108213126": "Deribit",
+        "0xa0f6121319a34f24653fb82addc8dd268af5b9e1": "Deribit 2",
+        "0xa7e15ef7c01b58ebe5ef74aa73625ae4b11fe754": "Deribit 4",
+        "0xcfee6efec3471874022e205f4894733c42cbbf64": "Deribit 7"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Gate.io",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x0D0707963952f2fBA59dD06f2b425ace40b492Fe"
+      ],
+      "labels": {
+        "0x0D0707963952f2fBA59dD06f2b425ace40b492Fe": "Gate Deposit: 0x0d0707963952f2fba59dd06f2b425ace40b492fe"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-19"
+    },
+    {
+      "name": "Gemini",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x5f65f7b609678448494de4c87521cdf6cef1e932",
+        "0x61edcdf5bb737adffe5043706e7c5bb1f1a56eea",
+        "0x6fc82a5fe25a5cdb58bc74600a40a69c065263f8",
+        "0x8d6f396d210d385033b348bcae9e4f9ea4e045bd",
+        "0xb302bfe9c246c6e150af70b1caaa5e3df60dac05",
+        "0xd24400ae8bfebb18ca49be86258a3c749cf46853",
+        "0xd69b0089d9ca950640f5dc9931a41a5965f00303"
+      ],
+      "labels": {
+        "0x5f65f7b609678448494de4c87521cdf6cef1e932": "Gemini 4",
+        "0x61edcdf5bb737adffe5043706e7c5bb1f1a56eea": "Gemini 3",
+        "0x6fc82a5fe25a5cdb58bc74600a40a69c065263f8": "Gemini 2",
+        "0x8d6f396d210d385033b348bcae9e4f9ea4e045bd": "Gemini 6",
+        "0xb302bfe9c246c6e150af70b1caaa5e3df60dac05": "Gemini 5",
+        "0xd24400ae8bfebb18ca49be86258a3c749cf46853": "Gemini",
+        "0xd69b0089d9ca950640f5dc9931a41a5965f00303": "Gemini 7"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "HTX (Huobi)",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x18709E89BD403f470088aBDAcEbE86CC60dda12e"
+      ],
+      "labels": {
+        "0x18709E89BD403f470088aBDAcEbE86CC60dda12e": "Huobi: Recovery"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-19"
+    },
+    {
+      "name": "HTX (Huobi)",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x034f854b44d28e26386c1bc37ff9b20c6380b00d",
+        "0x0577a79cfc63bbc0df38833ff4c4a3bf2095b404",
+        "0x07ef60deca209ea0f3f3f08c1ad21a6db5ef9d33",
+        "0x0a98fb70939162725ae66e626fe4b52cff62c2e5",
+        "0x0c6c34cdd915845376fb5407e0895196c9dd4eec",
+        "0x1062a747393198f70f71ec65a582423dba7e5ab3",
+        "0x137ad9c4777e1d36e4b605e745e8f37b2b62e9c5",
+        "0x18916e1a2933cb349145a280473a5de8eb6630cb",
+        "0x229b5c097f9b35009ca1321ad2034d4b3d5070f6",
+        "0x28ffe35688ffffd0659aee2e34778b0ae4e193ad",
+        "0x30741289523c2e4d2a62c7d6722686d14e723851",
+        "0x32598293906b5b17c27d657db3ad2c9b3f3e4265",
+        "0x34189c75cbb13bdb4f5953cda6c3045cfca84a9e",
+        "0x39d9f4640b98189540a9c0edcfa95c5e657706aa",
+        "0x46705dfff24256421a05d056c29e81bdc09723b8",
+        "0x49517ca7b7a50f592886d4c74175f4c07d460a70",
+        "0x4d77a1144dc74f26838b69391a6d3b1e403d0990",
+        "0x5401dbf7da53e1c9dbf484e3d69505815f2f5e6e",
+        "0x5861b8446a2f6e19a067874c133f04c578928727",
+        "0x58c2cb4a6bee98c309215d0d2a38d7f8aa71211c",
+        "0x5c985e89dde482efe97ea9f1950ad149eb73829b",
+        "0x6748f50f686bfbca6fe8ad62b22228b87f31ff2b",
+        "0x6f48a3e70f0251d1e83a989e62aaa2281a6d5380",
+        "0x73f8fc2e74302eb2efda125a326655acf0dc2d1b",
+        "0x794d28ac31bcb136294761a556b68d2634094153",
+        "0x7ef35bb398e0416b81b019fea395219b65c52164",
+        "0x90e9ddd9d8d5ae4e3763d0cf856c97594dea7325",
+        "0x926fc576b7facf6ae2d08ee2d4734c134a743988",
+        "0xa8660c8ffd6d578f657b72c0c811284aef0b735e",
+        "0xab5c66752a9e8167967685f1450532fb96d5d24f",
+        "0xadb2b42f6bd96f5c65920b9ac88619dce4166f94",
+        "0xb4cd0386d2db86f30c1a11c2b8c4f4185c1dade9",
+        "0xcac725bef4f114f728cbcfd744a731c2a463c3fc",
+        "0xd8a83b72377476d0a66683cde20a8aad0b628713",
+        "0xdb0e89a9b003a28a4055ef772e345e8089987bfd",
+        "0xdc76cd25977e0a5ae17155770273ad58648900d3",
+        "0xe0d513cf39b52a09aefcef25e91dda3a2636329a",
+        "0xe93381fb4c4f14bda253907b18fad305d799241a",
+        "0xeec606a66edb6f497662ea31b5eb1610da87ab5f",
+        "0xeee28d484628d41a82d01e21d12e2e78d69920da",
+        "0xf0458aaaf6d49192d3b4711960635d5fa2114e71",
+        "0xf056f435ba0cc4fcd2f1b17e3766549ffc404b94",
+        "0xf66852bc122fd40bfecc63cd48217e88bda12109",
+        "0xfa4b5be3f2f84f56703c42eb22142744e95a2c58",
+        "0xfd54078badd5653571726c3370afb127351a6f26",
+        "0xfdb16996831753d5331ff813c29a93c76834a0ad"
+      ],
+      "labels": {
+        "0x034f854b44d28e26386c1bc37ff9b20c6380b00d": "Huobi 26",
+        "0x0577a79cfc63bbc0df38833ff4c4a3bf2095b404": "Huobi 27",
+        "0x07ef60deca209ea0f3f3f08c1ad21a6db5ef9d33": "Huobi: Deposit Funder 5",
+        "0x0a98fb70939162725ae66e626fe4b52cff62c2e5": "Huobi 36",
+        "0x0c6c34cdd915845376fb5407e0895196c9dd4eec": "Huobi 28",
+        "0x1062a747393198f70f71ec65a582423dba7e5ab3": "Huobi 9",
+        "0x137ad9c4777e1d36e4b605e745e8f37b2b62e9c5": "Huobi 24",
+        "0x18916e1a2933cb349145a280473a5de8eb6630cb": "Huobi: Deposit Funder 2",
+        "0x229b5c097f9b35009ca1321ad2034d4b3d5070f6": "Huobi 18",
+        "0x28ffe35688ffffd0659aee2e34778b0ae4e193ad": "Huobi 33",
+        "0x30741289523c2e4d2a62c7d6722686d14e723851": "Huobi 21",
+        "0x32598293906b5b17c27d657db3ad2c9b3f3e4265": "Huobi 13",
+        "0x34189c75cbb13bdb4f5953cda6c3045cfca84a9e": "Huobi 30",
+        "0x39d9f4640b98189540a9c0edcfa95c5e657706aa": "Huobi 40",
+        "0x46705dfff24256421a05d056c29e81bdc09723b8": "Huobi 12",
+        "0x49517ca7b7a50f592886d4c74175f4c07d460a70": "Huobi 38",
+        "0x4d77a1144dc74f26838b69391a6d3b1e403d0990": "Huobi 32",
+        "0x5401dbf7da53e1c9dbf484e3d69505815f2f5e6e": "Huobi 25",
+        "0x5861b8446a2f6e19a067874c133f04c578928727": "Huobi 14",
+        "0x58c2cb4a6bee98c309215d0d2a38d7f8aa71211c": "Huobi 39",
+        "0x5c985e89dde482efe97ea9f1950ad149eb73829b": "Huobi 5",
+        "0x6748f50f686bfbca6fe8ad62b22228b87f31ff2b": "Huobi 2",
+        "0x6f48a3e70f0251d1e83a989e62aaa2281a6d5380": "Huobi 22",
+        "0x73f8fc2e74302eb2efda125a326655acf0dc2d1b": "Huobi 35",
+        "0x794d28ac31bcb136294761a556b68d2634094153": "Huobi 29",
+        "0x7ef35bb398e0416b81b019fea395219b65c52164": "Huobi 17",
+        "0x90e9ddd9d8d5ae4e3763d0cf856c97594dea7325": "Huobi 20",
+        "0x926fc576b7facf6ae2d08ee2d4734c134a743988": "Huobi 15",
+        "0xa8660c8ffd6d578f657b72c0c811284aef0b735e": "Huobi 8",
+        "0xab5c66752a9e8167967685f1450532fb96d5d24f": "Huobi 1",
+        "0xadb2b42f6bd96f5c65920b9ac88619dce4166f94": "Huobi 7",
+        "0xb4cd0386d2db86f30c1a11c2b8c4f4185c1dade9": "Huobi 31",
+        "0xcac725bef4f114f728cbcfd744a731c2a463c3fc": "Huobi 34",
+        "0xd8a83b72377476d0a66683cde20a8aad0b628713": "Huobi 19",
+        "0xdb0e89a9b003a28a4055ef772e345e8089987bfd": "Huobi: Deposit Funder 3",
+        "0xdc76cd25977e0a5ae17155770273ad58648900d3": "Huobi 6",
+        "0xe0d513cf39b52a09aefcef25e91dda3a2636329a": "Huobi: Deposit",
+        "0xe93381fb4c4f14bda253907b18fad305d799241a": "Huobi 10",
+        "0xeec606a66edb6f497662ea31b5eb1610da87ab5f": "Huobi 16",
+        "0xeee28d484628d41a82d01e21d12e2e78d69920da": "Huobi 4",
+        "0xf0458aaaf6d49192d3b4711960635d5fa2114e71": "Huobi: Deposit Funder 4",
+        "0xf056f435ba0cc4fcd2f1b17e3766549ffc404b94": "Huobi 23",
+        "0xf66852bc122fd40bfecc63cd48217e88bda12109": "Huobi 37",
+        "0xfa4b5be3f2f84f56703c42eb22142744e95a2c58": "Huobi 11",
+        "0xfd54078badd5653571726c3370afb127351a6f26": "Huobi: Deposit Funder",
+        "0xfdb16996831753d5331ff813c29a93c76834a0ad": "Huobi 3"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Kraken",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x0a869d79a7052c7f1b55a8ebabbea3420f0d1e13",
+        "0x267be1c1d684f78cb4f6a176c4911b741e4ffdc0",
+        "0x2910543af39aba0cd09dbb2d50200b3e800a63d2",
+        "0x29728d0efd284d85187362faa2d4d76c2cfc2612",
+        "0x43984d578803891dfa9706bdeee6078d80cfc79e",
+        "0x53d284357ec70ce289d6d64134dfac8e511c8a3d",
+        "0x66c57bf505a85a74609d2c83e94aabb26d691e1f",
+        "0x89e51fa8ca5d66cd220baed62ed01e8951aa7c40",
+        "0xa83b11093c858c86321fbc4c20fe82cdbd58e09e",
+        "0xae2d4617c862309a3d75a0ffb358c7a5009c673f",
+        "0xc6bed363b30df7f35b601a5547fe56cd31ec63da",
+        "0xda9dfa130df4de4673b89022ee50ff26f6ea73cf",
+        "0xe853c56864a2ebe4576a807d26fdc4a0ada51919",
+        "0xe9f7ecae3a53d2a67105292894676b00d1fab785",
+        "0xfa52274dd61e1643d2205169732f29114bc240b3"
+      ],
+      "labels": {
+        "0x0a869d79a7052c7f1b55a8ebabbea3420f0d1e13": "Kraken 2",
+        "0x267be1c1d684f78cb4f6a176c4911b741e4ffdc0": "Kraken 4",
+        "0x2910543af39aba0cd09dbb2d50200b3e800a63d2": "Kraken",
+        "0x29728d0efd284d85187362faa2d4d76c2cfc2612": "Kraken 9",
+        "0x43984d578803891dfa9706bdeee6078d80cfc79e": "Kraken 11",
+        "0x53d284357ec70ce289d6d64134dfac8e511c8a3d": "Kraken 6",
+        "0x66c57bf505a85a74609d2c83e94aabb26d691e1f": "Kraken 12",
+        "0x89e51fa8ca5d66cd220baed62ed01e8951aa7c40": "Kraken 7",
+        "0xa83b11093c858c86321fbc4c20fe82cdbd58e09e": "Kraken 14",
+        "0xae2d4617c862309a3d75a0ffb358c7a5009c673f": "Kraken 10",
+        "0xc6bed363b30df7f35b601a5547fe56cd31ec63da": "Kraken 8",
+        "0xda9dfa130df4de4673b89022ee50ff26f6ea73cf": "Kraken 13",
+        "0xe853c56864a2ebe4576a807d26fdc4a0ada51919": "Kraken 3",
+        "0xe9f7ecae3a53d2a67105292894676b00d1fab785": "Kraken: Hot Wallet",
+        "0xfa52274dd61e1643d2205169732f29114bc240b3": "Kraken 5"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "KuCoin",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x061f7937b7b2bc7596539959804f86538b6368dc",
+        "0x1692e170361cefd1eb7240ec13d048fd9af6d667",
+        "0x2b5634c42055806a59e9107ed44d43c426e58258",
+        "0x4ad64983349c49defe8d7a4686202d24b25d0ce8",
+        "0x689c56aef474df92d44a1b70850f808488f9769c",
+        "0x738cf6903e6c4e699d1c2dd9ab8b67fcdb3121ea",
+        "0x88bd4d3e2997371bceefe8d9386c6b5b4de60346",
+        "0x899b5d52671830f567bf43a14684eb14e1f945fe",
+        "0xa1d8d972560c2f8144af871db508f0b0b10a3fbf",
+        "0xb8e6d31e7b212b2b7250ee9c26c56cebbfbe6b23",
+        "0xcad621da75a66c7a8f4ff86d30a2bf981bfc8fdd",
+        "0xd6216fc19db775df9774a6e33526131da7d19a2c",
+        "0xd89350284c7732163765b23338f2ff27449e0bf5",
+        "0xec30d02f10353f8efc9601371f56e808751f396f",
+        "0xf16e9b0d03470827a95cdfd0cb8a8a3b46969b91"
+      ],
+      "labels": {
+        "0x061f7937b7b2bc7596539959804f86538b6368dc": "KuCoin: Deposit Funder",
+        "0x1692e170361cefd1eb7240ec13d048fd9af6d667": "KuCoin 5",
+        "0x2b5634c42055806a59e9107ed44d43c426e58258": "KuCoin",
+        "0x4ad64983349c49defe8d7a4686202d24b25d0ce8": "KuCoin 4",
+        "0x689c56aef474df92d44a1b70850f808488f9769c": "KuCoin 2",
+        "0x738cf6903e6c4e699d1c2dd9ab8b67fcdb3121ea": "KuCoin 12",
+        "0x88bd4d3e2997371bceefe8d9386c6b5b4de60346": "KuCoin 14",
+        "0x899b5d52671830f567bf43a14684eb14e1f945fe": "KuCoin 8",
+        "0xa1d8d972560c2f8144af871db508f0b0b10a3fbf": "KuCoin 3",
+        "0xb8e6d31e7b212b2b7250ee9c26c56cebbfbe6b23": "KuCoin 15",
+        "0xcad621da75a66c7a8f4ff86d30a2bf981bfc8fdd": "KuCoin 10",
+        "0xd6216fc19db775df9774a6e33526131da7d19a2c": "KuCoin 6",
+        "0xd89350284c7732163765b23338f2ff27449e0bf5": "KuCoin 13",
+        "0xec30d02f10353f8efc9601371f56e808751f396f": "KuCoin 11",
+        "0xf16e9b0d03470827a95cdfd0cb8a8a3b46969b91": "KuCoin 9"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "OKX",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x236f9f97e0e62388479bf9e5ba4889e46b0273c3",
+        "0x2c8fbb630289363ac80705a1a61273f76fd5a161",
+        "0x42436286a9c8d63aafc2eebbca193064d68068f2",
+        "0x461249076b88189f8ac9418de28b365859e46bfd",
+        "0x4d19c0a5357bc48be0017095d3c871d9afc3f21d",
+        "0x5041ed759dd4afc3a72b8192c143f72f4724081a",
+        "0x59fae149a8f8ec74d5bc038f8b76d25b136b9573",
+        "0x5c52cc7c96bde8594e5b77d5b76d042cb5fae5f2",
+        "0x65a0947ba5175359bb457d3b34491edf4cbf7997",
+        "0x69a722f0b5da3af02b4a205d6f0c285f4ed8f396",
+        "0x6cc5f688a315f3dc28a7781717a9a798a59fda7b",
+        "0x6fb624b48d9299674022a23d92515e76ba880113",
+        "0x7eb6c83ab7d8d9b8618c0ed973cbef71d1921ef2",
+        "0x89fd00b8d2dcee0f40d8699970115bb861241a54",
+        "0x98ec059dc3adfbdd63429454aeb0c990fba4a128",
+        "0xa7efae728d2936e78bda97dc267687568dd593f3",
+        "0xaad8ad7dfa05bc354e011890dd61636842c2cb96",
+        "0xc5451b523d5fffe1351337a221688a62806ad91a",
+        "0xc5a93444cc4da6efb9e6fc6e5d3cb55a53b52396",
+        "0xc708a1c712ba26dc618f972ad7a187f76c8596fd",
+        "0xcba38020cd7b6f51df6afaf507685add148f6ab6",
+        "0xe9172daf64b05b26eb18f07ac8d6d723acb48f99",
+        "0xf59869753f41db720127ceb8dbb8afaf89030de4"
+      ],
+      "labels": {
+        "0x236f9f97e0e62388479bf9e5ba4889e46b0273c3": "OKX 2",
+        "0x2c8fbb630289363ac80705a1a61273f76fd5a161": "OKX 4",
+        "0x42436286a9c8d63aafc2eebbca193064d68068f2": "OKX 11",
+        "0x461249076b88189f8ac9418de28b365859e46bfd": "OKX 9",
+        "0x4d19c0a5357bc48be0017095d3c871d9afc3f21d": "OKX 17",
+        "0x5041ed759dd4afc3a72b8192c143f72f4724081a": "OKX 7",
+        "0x59fae149a8f8ec74d5bc038f8b76d25b136b9573": "OKX 5",
+        "0x5c52cc7c96bde8594e5b77d5b76d042cb5fae5f2": "OKX 18",
+        "0x65a0947ba5175359bb457d3b34491edf4cbf7997": "OKX 16",
+        "0x69a722f0b5da3af02b4a205d6f0c285f4ed8f396": "OKX 12",
+        "0x6cc5f688a315f3dc28a7781717a9a798a59fda7b": "OKX",
+        "0x6fb624b48d9299674022a23d92515e76ba880113": "OKX 14",
+        "0x7eb6c83ab7d8d9b8618c0ed973cbef71d1921ef2": "OKX 20",
+        "0x89fd00b8d2dcee0f40d8699970115bb861241a54": "OKX: Deposit Funder 3",
+        "0x98ec059dc3adfbdd63429454aeb0c990fba4a128": "OKX 6",
+        "0xa7efae728d2936e78bda97dc267687568dd593f3": "OKX 3",
+        "0xaad8ad7dfa05bc354e011890dd61636842c2cb96": "OKX: Deposit Funder 4",
+        "0xc5451b523d5fffe1351337a221688a62806ad91a": "OKX 10",
+        "0xc5a93444cc4da6efb9e6fc6e5d3cb55a53b52396": "OKX: Deposit Funder",
+        "0xc708a1c712ba26dc618f972ad7a187f76c8596fd": "OKX 13",
+        "0xcba38020cd7b6f51df6afaf507685add148f6ab6": "OKX 8",
+        "0xe9172daf64b05b26eb18f07ac8d6d723acb48f99": "OKX 19",
+        "0xf59869753f41db720127ceb8dbb8afaf89030de4": "OKX 15"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Poloniex",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x209c4784ab1e8183cf58ca33cb740efbf3fc18ef",
+        "0x32be343b94f860124dc4fee278fdcbd38c102d88",
+        "0xa910f92acdaf488fa6ef02174fb86208ad7722ba",
+        "0xb794f5ea0ba39494ce839613fffba74279579268"
+      ],
+      "labels": {
+        "0x209c4784ab1e8183cf58ca33cb740efbf3fc18ef": "Poloniex 2",
+        "0x32be343b94f860124dc4fee278fdcbd38c102d88": "Poloniex",
+        "0xa910f92acdaf488fa6ef02174fb86208ad7722ba": "Poloniex 4",
+        "0xb794f5ea0ba39494ce839613fffba74279579268": "Poloniex 3"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Robinhood",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x40B38765696e3d5d8d9d834D8AaD4bB6e418E489"
+      ],
+      "labels": {
+        "0x40B38765696e3d5d8d9d834D8AaD4bB6e418E489": "Robinhood"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-19"
+    },
+    {
+      "name": "Upbit",
+      "kind": "exchange",
+      "chain": "ethereum",
+      "addresses": [
+        "0x390de26d772d2e2005c6d1d24afc902bae37a4bb",
+        "0x5e032243d507c743b061ef021e2ec7fcc6d3ab89",
+        "0xba826fec90cefdf6706858e5fbafcb27a290fbe0",
+        "0xc9cf0ec93d764f5c9571fd12f764bae7fc87c84e"
+      ],
+      "labels": {
+        "0x390de26d772d2e2005c6d1d24afc902bae37a4bb": "Upbit",
+        "0x5e032243d507c743b061ef021e2ec7fcc6d3ab89": "Upbit 3",
+        "0xba826fec90cefdf6706858e5fbafcb27a290fbe0": "Upbit 2",
+        "0xc9cf0ec93d764f5c9571fd12f764bae7fc87c84e": "Upbit: Cold Wallet"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Tornado Cash",
+      "kind": "mixer",
+      "chain": "ethereum",
+      "addresses": [
+        "0x03893a7c7463ae47d46bc7f091665f1893656003",
+        "0x07687e702b410fa43f4cb4af7fa097918ffd2730",
+        "0x0836222f2b2b24a3f36f98668ed8f0b38d1a872f",
+        "0x1356c899d8c9467c7f71c195612f8a395abf2f0a",
+        "0x169ad27a470d064dede56a2d3ff727986b15d52b",
+        "0x22aaa7720ddd5388a3c0a3333430953c68f1849b",
+        "0x23773e65ed146a459791799d01336db287f25334",
+        "0x2717c5e28cf931547b621a5dddb772ab6a35b701",
+        "0x4736dcf1b7a3d580672cce6e7c65cd5cc9cfba9d",
+        "0x47ce0c6ed5b0ce3d3a51fdb1c52dc66a7c3c2936",
+        "0x610b717796ad172b316836ac95a2ffad065ceab4",
+        "0x722122df12d4e14e13ac3b6895a86e84145b6967",
+        "0x905b63fff465b9ffbf41dea908ceb12478ec7601",
+        "0x910cbd523d972eb0a6f4cae4618ad62622b39dbf",
+        "0x94a1b5cdb22c43faab4abeb5c74999895464ddaf",
+        "0x9ad122c22b14202b4490edaf288fdb3c7cb3ff5e",
+        "0xa160cdab225685da1d56aa342ad8841c3b53f291",
+        "0xa60c772958a3ed56c1f15dd055ba37ac8e523a0d",
+        "0xaeaac358560e11f52454d997aaff2c5731b6f8a6",
+        "0xb1c8094b234dce6e03f10a5b673c1d8c69739a00",
+        "0xb541fc07bc7619fd4062a54d96268525cbc6ffef",
+        "0xba214c1c1928a32bffe790263e38b4af9bfcd659",
+        "0xbb93e510bbcd0b7beb5a853875f9ec60275cf498",
+        "0xd21be7248e0197ee08e0c20d4a96debdac3d20af",
+        "0xd4b88df4d29f5cedd6857912842cff3b20c8cfa3",
+        "0xd691f27f38b395864ea86cfc7253969b409c362d",
+        "0xd90e2f925da726b50c4ed8d0fb90ad053324f31b",
+        "0xd96f2b1c14db8458374d9aca76e26c3d18364307",
+        "0xf60dd140cff0706bae9cd734ac3ae76ad9ebc32a",
+        "0xf67721a2d8f736e75a49fdd7fad2e31d8676542a",
+        "0xfd8610d20aa15b7b2e3be39b396a1bc3516c7144"
+      ],
+      "labels": {
+        "0x03893a7c7463ae47d46bc7f091665f1893656003": "Tornado.Cash: 50,000 cDAI 2",
+        "0x07687e702b410fa43f4cb4af7fa097918ffd2730": "Tornado.Cash: 10,000 DAI 2",
+        "0x0836222f2b2b24a3f36f98668ed8f0b38d1a872f": "Tornado.Cash: 1,000 USDT",
+        "0x1356c899d8c9467c7f71c195612f8a395abf2f0a": "Tornado.Cash: 50,000 cUSDC",
+        "0x169ad27a470d064dede56a2d3ff727986b15d52b": "Tornado.Cash: 100 USDT",
+        "0x22aaa7720ddd5388a3c0a3333430953c68f1849b": "Tornado.Cash: 5,000 cDAI",
+        "0x23773e65ed146a459791799d01336db287f25334": "Tornado.Cash: 100,000 DAI",
+        "0x2717c5e28cf931547b621a5dddb772ab6a35b701": "Tornado.Cash: 500,000 cDAI 2",
+        "0x4736dcf1b7a3d580672cce6e7c65cd5cc9cfba9d": "Tornado.Cash: 1,00 USDC",
+        "0x47ce0c6ed5b0ce3d3a51fdb1c52dc66a7c3c2936": "Tornado.Cash: 1 ETH",
+        "0x610b717796ad172b316836ac95a2ffad065ceab4": "Tornado.Cash: 1 WBTC",
+        "0x722122df12d4e14e13ac3b6895a86e84145b6967": "Tornado.Cash: Proxy",
+        "0x905b63fff465b9ffbf41dea908ceb12478ec7601": "Tornado.Cash: Old Proxy",
+        "0x910cbd523d972eb0a6f4cae4618ad62622b39dbf": "Tornado.Cash: 10 ETH",
+        "0x94a1b5cdb22c43faab4abeb5c74999895464ddaf": "Tornado.Cash: Mixer 1",
+        "0x9ad122c22b14202b4490edaf288fdb3c7cb3ff5e": "Tornado.Cash: 100,000 USDT",
+        "0xa160cdab225685da1d56aa342ad8841c3b53f291": "Tornado.Cash: 100 ETH",
+        "0xa60c772958a3ed56c1f15dd055ba37ac8e523a0d": "Tornado.Cash: 500,000 cUSDC",
+        "0xaeaac358560e11f52454d997aaff2c5731b6f8a6": "Tornado.Cash: 5,000 cUSDC",
+        "0xb1c8094b234dce6e03f10a5b673c1d8c69739a00": "Tornado.Cash: 500,000 cDAI",
+        "0xb541fc07bc7619fd4062a54d96268525cbc6ffef": "Tornado.Cash: Mixer 2",
+        "0xba214c1c1928a32bffe790263e38b4af9bfcd659": "Tornado.Cash: 50,000 cDAI",
+        "0xbb93e510bbcd0b7beb5a853875f9ec60275cf498": "Tornado.Cash: 10 WBTC",
+        "0xd21be7248e0197ee08e0c20d4a96debdac3d20af": "Tornado.Cash: 5,000,000 cDAI",
+        "0xd4b88df4d29f5cedd6857912842cff3b20c8cfa3": "Tornado.Cash: 100 DAI",
+        "0xd691f27f38b395864ea86cfc7253969b409c362d": "Tornado.Cash: 10,000 USDC",
+        "0xd90e2f925da726b50c4ed8d0fb90ad053324f31b": "Tornado.Cash: Router",
+        "0xd96f2b1c14db8458374d9aca76e26c3d18364307": "Tornado.Cash: 1,000 USDC",
+        "0xf60dd140cff0706bae9cd734ac3ae76ad9ebc32a": "Tornado.Cash: 10,000 DAI",
+        "0xf67721a2d8f736e75a49fdd7fad2e31d8676542a": "Tornado.Cash: 10,000 USDT",
+        "0xfd8610d20aa15b7b2e3be39b396a1bc3516c7144": "Tornado.Cash: 1,000 DAI"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30",
+      "note": "Tornado Cash is a mixer: value goes in and comes out at a different address. The US Treasury SDN list read on this date carries no Tornado Cash entry, so the older explorer tags marking some of these addresses as sanctioned are out of date. Label these as a mixer, not as a sanctioned entity, and re-read the sanctions source before citing either."
+    },
+    {
+      "name": "ALARCON PALOMARES, Rodrigo",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0xaC4cC4B68ea24BbFAAC8fD127B67Ed445ACcCE22"
+      ],
+      "labels": {
+        "0xaC4cC4B68ea24BbFAAC8fD127B67Ed445ACcCE22": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=57118",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "ALIVAND, Arash Estaki",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x532b77b33a040587e9fd1800088225f99b8b0e8a",
+        "0xe3d35f68383732649669aa990832e017340dbca5"
+      ],
+      "labels": {
+        "0x532b77b33a040587e9fd1800088225f99b8b0e8a": "OFAC SDN listed (ETH)",
+        "0xe3d35f68383732649669aa990832e017340dbca5": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=55502",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: IFSR, SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "AMNOKGANG TECHNOLOGY DEVELOPMENT COMPANY",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x0330070FD38Ec3bB94F58FA55D40368271E9e54A",
+        "0x9Be599d7867f5E1a2D7Ec6dB9710dF2b98A15573",
+        "0xcB74874f1e06Fcf80A306e06e5379A44B488bA2D"
+      ],
+      "labels": {
+        "0x0330070FD38Ec3bB94F58FA55D40368271E9e54A": "OFAC SDN listed (ETH)",
+        "0x9Be599d7867f5E1a2D7Ec6dB9710dF2b98A15573": "OFAC SDN listed (ETH)",
+        "0xcB74874f1e06Fcf80A306e06e5379A44B488bA2D": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=57056",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: DPRK4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "ANDREYEV, Anton Nikolaeyvich",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x8576acc5c05d6ce88f4e49bf65bdf0c62f91353c"
+      ],
+      "labels": {
+        "0x8576acc5c05d6ce88f4e49bf65bdf0c62f91353c": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=29703",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2, ELECTION-EO13848. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "BLAGH, Keyvan Fayyaz Gareh",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x4060cbf80734193f521a3cc6fd4e985df2825279",
+        "0x56de1527136f76a809e5b14ded6103eecd072ba7",
+        "0x8694ed130432be2cd3efff2e4d9dc52351dc7423",
+        "0xbd3276f265b83b5e828c05f46cde9d10a1521a24",
+        "0xf1c4c44d2dcbcfa704349e3b57628dbd8404e597"
+      ],
+      "labels": {
+        "0x4060cbf80734193f521a3cc6fd4e985df2825279": "OFAC SDN listed (ETH)",
+        "0x56de1527136f76a809e5b14ded6103eecd072ba7": "OFAC SDN listed (ETH)",
+        "0x8694ed130432be2cd3efff2e4d9dc52351dc7423": "OFAC SDN listed (ETH)",
+        "0xbd3276f265b83b5e828c05f46cde9d10a1521a24": "OFAC SDN listed (ETH)",
+        "0xf1c4c44d2dcbcfa704349e3b57628dbd8404e597": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=57061",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "BOYKOV, Ilya Aleksandrovich",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x12Ea80238C7d805D003ce793594e92d84A6f4E8d",
+        "0x761edd5e4546229a0bd35ae99b4d3d01cf4a3510"
+      ],
+      "labels": {
+        "0x12Ea80238C7d805D003ce793594e92d84A6f4E8d": "OFAC SDN listed (ETH)",
+        "0x761edd5e4546229a0bd35ae99b4d3d01cf4a3510": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58886",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: DPRK2. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "CHATEX",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x48549a34ae37b12f6a30566245176994e17c6b4a",
+        "0x5512d943ed1f7c8a43f3435c85f7ab68b30121b0",
+        "0x67d40EE1A85bf4a4Bb7Ffae16De985e8427B6b45",
+        "0x6f1ca141a28907f78ebaa64fb83a9088b02a8352",
+        "0xc455f7fd3e0e12afd51fba5c106909934d8a0e4a"
+      ],
+      "labels": {
+        "0x48549a34ae37b12f6a30566245176994e17c6b4a": "OFAC SDN listed (ETH)",
+        "0x5512d943ed1f7c8a43f3435c85f7ab68b30121b0": "OFAC SDN listed (ETH)",
+        "0x67d40EE1A85bf4a4Bb7Ffae16De985e8427B6b45": "OFAC SDN listed (ETH)",
+        "0x6f1ca141a28907f78ebaa64fb83a9088b02a8352": "OFAC SDN listed (ETH)",
+        "0xc455f7fd3e0e12afd51fba5c106909934d8a0e4a": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=33854",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "CRYPTEX",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x0931cA4D13BB4ba75D9B7132AB690265D749a5E7"
+      ],
+      "labels": {
+        "0x0931cA4D13BB4ba75D9B7132AB690265D749a5E7": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=50641",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2, RUSSIA-EO14024. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "CRYPTO HOME DMCC",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0xbb69e01921b17cd22080968bcc96ba6115da6062"
+      ],
+      "labels": {
+        "0xbb69e01921b17cd22080968bcc96ba6115da6062": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58258",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "DERAKHSHAN, Alireza",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0xdb2720ebad55399117ddb4c4a4afd9a4ccada8fe"
+      ],
+      "labels": {
+        "0xdb2720ebad55399117ddb4c4a4afd9a4ccada8fe": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=55484",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: IFSR, SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "FIRST VPN SERVICE",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x2711d73d559f62f4f855ee21f38378f528e07985"
+      ],
+      "labels": {
+        "0x2711d73d559f62f4f855ee21f38378f528e07985": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=57975",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "FUNNULL TECHNOLOGY INC",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0xd5ED34b52AC4ab84d8FA8A231a3218bbF01Ed510"
+      ],
+      "labels": {
+        "0xd5ED34b52AC4ab84d8FA8A231a3218bbF01Ed510": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=53953",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER3. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "GARANTEX EUROPE OU",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x57EC89A0C056163A0314e413320f9B3ABe761259",
+        "0x7CEd75026204aC29C34bEA98905D4C949F27361e",
+        "0x7FF9cFad3877F21d41Da833E2F775dB0569eE3D9",
+        "0x8Dce2aAC0dE82bdCAf6b4373B79f94331b8e4995",
+        "0xD8500C631dC32FA18645B7436344a99E4825e10e",
+        "0xb338962B92CD818D6aef0A32a9ECD01212a71f33",
+        "0xf4377edA661e04B6DDA78969796Ed31658D602D4"
+      ],
+      "labels": {
+        "0x57EC89A0C056163A0314e413320f9B3ABe761259": "OFAC SDN listed (ETH)",
+        "0x7CEd75026204aC29C34bEA98905D4C949F27361e": "OFAC SDN listed (ETH)",
+        "0x7FF9cFad3877F21d41Da833E2F775dB0569eE3D9": "OFAC SDN listed (ETH)",
+        "0x8Dce2aAC0dE82bdCAf6b4373B79f94331b8e4995": "OFAC SDN listed (ETH)",
+        "0xD8500C631dC32FA18645B7436344a99E4825e10e": "OFAC SDN listed (ETH)",
+        "0xb338962B92CD818D6aef0A32a9ECD01212a71f33": "OFAC SDN listed (ETH)",
+        "0xf4377edA661e04B6DDA78969796Ed31658D602D4": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=36025",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER4, RUSSIA-EO14024. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "GAZA NOW",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x175d44451403Edf28469dF03A9280c1197ADb92c",
+        "0x21B8d56BDA776bbE68655A16895afd96F5534feD",
+        "0xE950DC316b836e4EeFb8308bf32Bf7C72a1358FF"
+      ],
+      "labels": {
+        "0x175d44451403Edf28469dF03A9280c1197ADb92c": "OFAC SDN listed (USDT)",
+        "0x21B8d56BDA776bbE68655A16895afd96F5534feD": "OFAC SDN listed (ETH)",
+        "0xE950DC316b836e4EeFb8308bf32Bf7C72a1358FF": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=47635",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "GHAL'EH-KUHI, Mojtaba",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x1b8579cf6ab12ea6b74ac5fa41f3829a3cb61e6e"
+      ],
+      "labels": {
+        "0x1b8579cf6ab12ea6b74ac5fa41f3829a3cb61e6e": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=57064",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "GRIMM, Matthew Simon",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x1967d8af5bd86a497fb3dd7899a020e47560daaf",
+        "0xd0975b32cea532eadddfc9c60481976e39db3472"
+      ],
+      "labels": {
+        "0x1967d8af5bd86a497fb3dd7899a020e47560daaf": "OFAC SDN listed (ETH)",
+        "0xd0975b32cea532eadddfc9c60481976e39db3472": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=39593",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "HANAFIN, John Desmond",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x38735f03b30FbC022DdD06ABED01F0Ca823C6a94"
+      ],
+      "labels": {
+        "0x38735f03b30FbC022DdD06ABED01F0Ca823C6a94": "OFAC SDN listed (USDT)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=43085",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: RUSSIA-EO14024. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "JIMENEZ CASTRO, Mario Alberto",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x9c2bc757b66f24d60f016b6237f8cdd414a879fa"
+      ],
+      "labels": {
+        "0x9c2bc757b66f24d60f016b6237f8cdd414a879fa": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=44029",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "KAHZADIAN, Arman",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0xeb507efa9ee692a4c774ad1de9f3cb26fc459da3",
+        "0xef85a6fafa5942a964dc618e94e230881d29ce2a"
+      ],
+      "labels": {
+        "0xeb507efa9ee692a4c774ad1de9f3cb26fc459da3": "OFAC SDN listed (ETH)",
+        "0xef85a6fafa5942a964dc618e94e230881d29ce2a": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=57065",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "KARASAVIDI, Dmitrii",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0xd882cfc20f52f2599d84b8e8d58c7fb62cfe344b"
+      ],
+      "labels": {
+        "0xd882cfc20f52f2599d84b8e8d58c7fb62cfe344b": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=29585",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "KAYVANPOUR, Siavash",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x8d79c73daae8630c88de372ba8f57592fa987607"
+      ],
+      "labels": {
+        "0x8d79c73daae8630c88de372ba8f57592fa987607": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58284",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: IRGC, SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "KIM, Ki Hyok",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0xE4C9a7F68B1EbA4508f54f07f7378847318dD1A3"
+      ],
+      "labels": {
+        "0xE4C9a7F68B1EbA4508f54f07f7378847318dD1A3": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58887",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: DPRK2. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "KIM, Sang Man",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x97b1043abd9e6fc31681635166d430a458d14f9c",
+        "0xb6f5ec1a0a9cd1526536d3f0426c429529471f40"
+      ],
+      "labels": {
+        "0x97b1043abd9e6fc31681635166d430a458d14f9c": "OFAC SDN listed (ETH)",
+        "0xb6f5ec1a0a9cd1526536d3f0426c429529471f40": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=43377",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: DPRK4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "KONDRATIEV, Ivan Gennadievich",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0xf3701f445b6bdafedbca97d1e477357839e4120d"
+      ],
+      "labels": {
+        "0xf3701f445b6bdafedbca97d1e477357839e4120d": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=47682",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "LAZARUS GROUP",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x08723392Ed15743cc38513C4925f5e6be5c17243",
+        "0x098B716B8Aaf21512996dC57EB0615e2383E2f96",
+        "0x35fB6f6DB4fb05e6A4cE86f2C93691425626d4b1",
+        "0x3Cffd56B47B7b41c56258D9C7731ABaDc360E073",
+        "0x3e37627dEAA754090fBFbb8bd226c1CE66D255e9",
+        "0x53b6936513e738f44FB50d2b9476730C0Ab3Bfc1",
+        "0xF7B31119c2682c88d88D455dBb9d5932c65Cf1bE",
+        "0xa0e1c89Ef1a489c9C7dE96311eD5Ce5D32c20E4B"
+      ],
+      "labels": {
+        "0x08723392Ed15743cc38513C4925f5e6be5c17243": "OFAC SDN listed (ETH)",
+        "0x098B716B8Aaf21512996dC57EB0615e2383E2f96": "OFAC SDN listed (ETH)",
+        "0x35fB6f6DB4fb05e6A4cE86f2C93691425626d4b1": "OFAC SDN listed (ETH)",
+        "0x3Cffd56B47B7b41c56258D9C7731ABaDc360E073": "OFAC SDN listed (ETH)",
+        "0x3e37627dEAA754090fBFbb8bd226c1CE66D255e9": "OFAC SDN listed (ETH)",
+        "0x53b6936513e738f44FB50d2b9476730C0Ab3Bfc1": "OFAC SDN listed (ETH)",
+        "0xF7B31119c2682c88d88D455dBb9d5932c65Cf1bE": "OFAC SDN listed (ETH)",
+        "0xa0e1c89Ef1a489c9C7dE96311eD5Ce5D32c20E4B": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=27307",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: DPRK3. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "LIFSHITS, Artem Mikhaylovich",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x901bb9583b24d97e995513c6778dc6888ab6870e",
+        "0xa7e5d5a720f06526557c513402f2e6b5fa20b008"
+      ],
+      "labels": {
+        "0x901bb9583b24d97e995513c6778dc6888ab6870e": "OFAC SDN listed (ETH)",
+        "0xa7e5d5a720f06526557c513402f2e6b5fa20b008": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=29702",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2, ELECTION-EO13848. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "MAGOMEDOV, Khadzhi Murat Dalgatovich",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x1999ef52700c34de7ec2b68a28aafb37db0c5ade"
+      ],
+      "labels": {
+        "0x1999ef52700c34de7ec2b68a28aafb37db0c5ade": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=52071",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: RUSSIA-EO14024. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "MESRI, Behzad",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x1CAb8177ACe78b1B6B1c393371F4f2dCAE40CbEB",
+        "0x252a8bd2319d8a555b872990601221b3a2053bce",
+        "0x6B0736Fed0634e15E19CC57fBA19cd179c13AbCA",
+        "0x6Fac4D18c912343BF86fa7049364Dd4E424Ab9C0",
+        "0x7F03679B56d8772530EFA516b58Bb83d4829E881",
+        "0x8ac5381FCD9e7395D14e02986c344aADA84B4bC6",
+        "0x9697749A9e8D6C119D8EEb0d6268a1b99C40684c",
+        "0x9DD7fA4B4950154F7e75BdD8A77266B99b94Ec08",
+        "0xA40cFBFc8534FFC84E20a7d8bBC3729B26a35F6f",
+        "0xF45Ecc3a59C7911181C659cE9115854c6175Be91",
+        "0xb5A69Da691670F62510793F79a9B36c7db1A7b7c",
+        "0xd81414ABc631C6CADAe1C6198b0c2b15a9B4fDe5"
+      ],
+      "labels": {
+        "0x1CAb8177ACe78b1B6B1c393371F4f2dCAE40CbEB": "OFAC SDN listed (ETH)",
+        "0x252a8bd2319d8a555b872990601221b3a2053bce": "OFAC SDN listed (ETH)",
+        "0x6B0736Fed0634e15E19CC57fBA19cd179c13AbCA": "OFAC SDN listed (ETH)",
+        "0x6Fac4D18c912343BF86fa7049364Dd4E424Ab9C0": "OFAC SDN listed (ETH)",
+        "0x7F03679B56d8772530EFA516b58Bb83d4829E881": "OFAC SDN listed (ETH)",
+        "0x8ac5381FCD9e7395D14e02986c344aADA84B4bC6": "OFAC SDN listed (ETH)",
+        "0x9697749A9e8D6C119D8EEb0d6268a1b99C40684c": "OFAC SDN listed (ETH)",
+        "0x9DD7fA4B4950154F7e75BdD8A77266B99b94Ec08": "OFAC SDN listed (ETH)",
+        "0xA40cFBFc8534FFC84E20a7d8bBC3729B26a35F6f": "OFAC SDN listed (ETH)",
+        "0xF45Ecc3a59C7911181C659cE9115854c6175Be91": "OFAC SDN listed (ETH)",
+        "0xb5A69Da691670F62510793F79a9B36c7db1A7b7c": "OFAC SDN listed (ETH)",
+        "0xd81414ABc631C6CADAe1C6198b0c2b15a9B4fDe5": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=24003",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2, HRIT-IR. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "OJEDA AVILES, Armando de Jesus",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x038989cbb1710c72b9920dc4fa529158f463e72c",
+        "0x14779CEC0B117d5194c750C55Ea1f42086631964",
+        "0x32dA24Ca413F3E7B53145D4737e172C3bdF81e3e",
+        "0x4F428c11Dc82388fa5136D636e613ad923Eb700B",
+        "0xf2235d55b2950a0b1317469d72d07ae65b2e27cb"
+      ],
+      "labels": {
+        "0x038989cbb1710c72b9920dc4fa529158f463e72c": "OFAC SDN listed (ETH)",
+        "0x14779CEC0B117d5194c750C55Ea1f42086631964": "OFAC SDN listed (ETH)",
+        "0x32dA24Ca413F3E7B53145D4737e172C3bdF81e3e": "OFAC SDN listed (ETH)",
+        "0x4F428c11Dc82388fa5136D636e613ad923Eb700B": "OFAC SDN listed (ETH)",
+        "0xf2235d55b2950a0b1317469d72d07ae65b2e27cb": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=57107",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059, SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "OKO DESIGN BUREAU",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x19F8f2B0915Daa12a3f5C9CF01dF9E24D53794F7"
+      ],
+      "labels": {
+        "0x19F8f2B0915Daa12a3f5C9CF01dF9E24D53794F7": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=48432",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: RUSSIA-EO14024. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "OLD VECTOR LLC",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x12de548F79a50D2bd05481C8515C1eF5183666a9"
+      ],
+      "labels": {
+        "0x12de548F79a50D2bd05481C8515C1eF5183666a9": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=55046",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "PEIJNENBURG, Alex Adrianus Martinus",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x04DBA1194ee10112fE6C3207C0687DEf0e78baCf",
+        "0x08b2eFdcdB8822EfE5ad0Eae55517cf5DC544251",
+        "0x0Ee5067b06776A89CcC7dC8Ee369984AD7Db5e06",
+        "0x502371699497d08D5339c870851898D6D72521Dd",
+        "0x5A14E72060c11313E38738009254a90968F58f51",
+        "0x83E5bC4Ffa856BB84Bb88581f5Dd62A433A25e0D",
+        "0xEFE301d259F525cA1ba74A7977b80D5b060B3ccA"
+      ],
+      "labels": {
+        "0x04DBA1194ee10112fE6C3207C0687DEf0e78baCf": "OFAC SDN listed (ETH)",
+        "0x08b2eFdcdB8822EfE5ad0Eae55517cf5DC544251": "OFAC SDN listed (ETH)",
+        "0x0Ee5067b06776A89CcC7dC8Ee369984AD7Db5e06": "OFAC SDN listed (ETH)",
+        "0x502371699497d08D5339c870851898D6D72521Dd": "OFAC SDN listed (ETH)",
+        "0x5A14E72060c11313E38738009254a90968F58f51": "OFAC SDN listed (ETH)",
+        "0x83E5bC4Ffa856BB84Bb88581f5Dd62A433A25e0D": "OFAC SDN listed (ETH)",
+        "0xEFE301d259F525cA1ba74A7977b80D5b060B3ccA": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=39585",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "POLYANIN, Yevgeniy Igorevich",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0xfec8a60023265364d066a1212fde3930f6ae8da7"
+      ],
+      "labels": {
+        "0xfec8a60023265364d066a1212fde3930f6ae8da7": "OFAC SDN listed (USDT)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=33858",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "POTEKHIN, Danil",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x7F367cC41522cE07553e823bf3be79A889DEbe1B"
+      ],
+      "labels": {
+        "0x7F367cC41522cE07553e823bf3be79A889DEbe1B": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=29584",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "RASHEVSKYI, Dmytro",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x1d19b52b54e7ef5ea1a4b40b616165e798eac9f8",
+        "0x2C7DcD774b33e10367F7d6385479e04F97d179dc"
+      ],
+      "labels": {
+        "0x1d19b52b54e7ef5ea1a4b40b616165e798eac9f8": "OFAC SDN listed (ETH)",
+        "0x2C7DcD774b33e10367F7d6385479e04F97d179dc": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=57978",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "SECONDEYE SOLUTION",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x1da5821544e25c636c1417ba96ade4cf6d2f9b5a",
+        "0x72a5843cc08275C8171E582972Aa4fDa8C397B2A",
+        "0x7Db418b5D567A4e0E8c59Ad71BE1FcE48f3E6107",
+        "0x7F19720A857F834887FC9A7bC0a0fBe7Fc7f8102"
+      ],
+      "labels": {
+        "0x1da5821544e25c636c1417ba96ade4cf6d2f9b5a": "OFAC SDN listed (ETH)",
+        "0x72a5843cc08275C8171E582972Aa4fDa8C397B2A": "OFAC SDN listed (ETH)",
+        "0x7Db418b5D567A4e0E8c59Ad71BE1FcE48f3E6107": "OFAC SDN listed (ETH)",
+        "0x7F19720A857F834887FC9A7bC0a0fBe7Fc7f8102": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=30518",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2, ELECTION-EO13848. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "SEMENOV, Roman",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x43fa21d92141BA9db43052492E0DeEE5aa5f0A93",
+        "0x5a7a51bfb49f190e5a6060a5bc6052ac14a3b59f",
+        "0x5f48c2a71b2cc96e3f0ccae4e39318ff0dc375b2",
+        "0x6be0ae71e6c41f2f9d0d1a3b8d0f75e6f6a0b46e",
+        "0x797d7ae72ebddcdea2a346c1834e04d1f8df102b",
+        "0x931546D9e66836AbF687d2bc64B30407bAc8C568",
+        "0xdcbEfFBECcE100cCE9E4b153C4e15cB885643193",
+        "0xed6e0a7e4ac94d976eebfb82ccf777a3c6bad921"
+      ],
+      "labels": {
+        "0x43fa21d92141BA9db43052492E0DeEE5aa5f0A93": "OFAC SDN listed (ETH)",
+        "0x5a7a51bfb49f190e5a6060a5bc6052ac14a3b59f": "OFAC SDN listed (ETH)",
+        "0x5f48c2a71b2cc96e3f0ccae4e39318ff0dc375b2": "OFAC SDN listed (ETH)",
+        "0x6be0ae71e6c41f2f9d0d1a3b8d0f75e6f6a0b46e": "OFAC SDN listed (ETH)",
+        "0x797d7ae72ebddcdea2a346c1834e04d1f8df102b": "OFAC SDN listed (ETH)",
+        "0x931546D9e66836AbF687d2bc64B30407bAc8C568": "OFAC SDN listed (ETH)",
+        "0xdcbEfFBECcE100cCE9E4b153C4e15cB885643193": "OFAC SDN listed (ETH)",
+        "0xed6e0a7e4ac94d976eebfb82ccf777a3c6bad921": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=44718",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: DPRK3. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "SHEN, Xingbiao",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x530a64c0ce595026a4a556b703644228179e2d57"
+      ],
+      "labels": {
+        "0x530a64c0ce595026a4a556b703644228179e2d57": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=45312",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "SHPS SHELBIT",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x6b69e2a7545c166417a80c61a77562052bffa9c5",
+        "0xe05f529f5284d75624eba386cb716928c3b54a2a"
+      ],
+      "labels": {
+        "0x6b69e2a7545c166417a80c61a77562052bffa9c5": "OFAC SDN listed (ETH)",
+        "0xe05f529f5284d75624eba386cb716928c3b54a2a": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58287",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "SIM, Hyon Sop",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x4f47bc496083c727c5fbe3ce9cdf2b0f6496270c",
+        "0x747AFB5c7A7fc34B547cD0FDEbf9b91759C5a52b",
+        "0x76EA76CA4Eb727f18956aB93445a94c5280412B9",
+        "0xFb3eFf152ea55D1BfA04Dbdd509A80fD7b72cdEB",
+        "0xFda1Ec4A6178d4916b001a065422D31EBE5F62FF",
+        "0xd04E33461FEA8302c5E1e13895b60cEe8AEfda7F"
+      ],
+      "labels": {
+        "0x4f47bc496083c727c5fbe3ce9cdf2b0f6496270c": "OFAC SDN listed (BSC)",
+        "0x747AFB5c7A7fc34B547cD0FDEbf9b91759C5a52b": "OFAC SDN listed (ETH)",
+        "0x76EA76CA4Eb727f18956aB93445a94c5280412B9": "OFAC SDN listed (ETH)",
+        "0xFb3eFf152ea55D1BfA04Dbdd509A80fD7b72cdEB": "OFAC SDN listed (ETH)",
+        "0xFda1Ec4A6178d4916b001a065422D31EBE5F62FF": "OFAC SDN listed (ETH)",
+        "0xd04E33461FEA8302c5E1e13895b60cEe8AEfda7F": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=42498",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: NPWMD. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "SOKOLOVSKI, Rolan",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x5d5b5dafecbf31bdb08bfd3edad4f2694372d0ef",
+        "0xc103b7dc095c904b92081eef0c1640081ec01c10",
+        "0xe1e4c5e5ed8f03ae61b581e2def126025f2b9401"
+      ],
+      "labels": {
+        "0x5d5b5dafecbf31bdb08bfd3edad4f2694372d0ef": "OFAC SDN listed (ETH)",
+        "0xc103b7dc095c904b92081eef0c1640081ec01c10": "OFAC SDN listed (ETH)",
+        "0xe1e4c5e5ed8f03ae61b581e2def126025f2b9401": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=56360",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "SOUTHFRONT",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x3cbded43efdaf0fc77b9c55f6fc9988fcc9b757d",
+        "0x9f4cda013e354b8fc285bf4b9a60460cee7f7ea9"
+      ],
+      "labels": {
+        "0x3cbded43efdaf0fc77b9c55f6fc9988fcc9b757d": "OFAC SDN listed (ETH)",
+        "0x9f4cda013e354b8fc285bf4b9a60460cee7f7ea9": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=31212",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2, ELECTION-EO13848, NPWMD. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "SUEX OTC, S.R.O.",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x19aa5fe80d33a56d56c78e82ea5e50e5d80b4dff",
+        "0x2f389ce8bd8ff92de3402ffce4691d17fc4f6535",
+        "0x308ed4b7b49797e1a98d3818bff6fe5385410370",
+        "0xe7aa314c77f4233c18c6cc84384a9247c0cf367b"
+      ],
+      "labels": {
+        "0x19aa5fe80d33a56d56c78e82ea5e50e5d80b4dff": "OFAC SDN listed (ETH)",
+        "0x2f389ce8bd8ff92de3402ffce4691d17fc4f6535": "OFAC SDN listed (ETH)",
+        "0x308ed4b7b49797e1a98d3818bff6fe5385410370": "OFAC SDN listed (ETH)",
+        "0xe7aa314c77f4233c18c6cc84384a9247c0cf367b": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=33151",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "TASK FORCE RUSICH",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x3AD9dB589d201A710Ed237c829c7860Ba86510Fc",
+        "0xc2a3829F459B3Edd87791c74cD45402BA0a20Be3"
+      ],
+      "labels": {
+        "0x3AD9dB589d201A710Ed237c829c7860Ba86510Fc": "OFAC SDN listed (ETH)",
+        "0xc2a3829F459B3Edd87791c74cD45402BA0a20Be3": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=38665",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: RUSSIA-EO14024. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "VALERIAN LABS, INC.",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x983a81ca6FB1e441266D2FbcB7D8E530AC2E05A2"
+      ],
+      "labels": {
+        "0x983a81ca6FB1e441266D2FbcB7D8E530AC2E05A2": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=45314",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "WANG, Mingming",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0xfac583c0cf07ea434052c49115a4682172ab6b4f"
+      ],
+      "labels": {
+        "0xfac583c0cf07ea434052c49115a4682172ab6b4f": "OFAC SDN listed (USDT)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=45404",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "WANG, Yunhe",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0xe1d865c3d669dcc8c57c8d023140cb204e672ee4"
+      ],
+      "labels": {
+        "0xe1d865c3d669dcc8c57c8d023140cb204e672ee4": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=43421",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "YUN, Song Guk",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x95584C303FCd48AF5c6B9873015f2AD0ca84EaE3",
+        "0xb637f84b66876ebf609c2a4208905f9ddac9d075"
+      ],
+      "labels": {
+        "0x95584C303FCd48AF5c6B9873015f2AD0ca84EaE3": "OFAC SDN listed (ETH)",
+        "0xb637f84b66876ebf609c2a4208905f9ddac9d075": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=57034",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: DPRK4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "ZHANG, Wei",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x961c5be54a2ffc17cf4cb021d863c42dacd47fc1"
+      ],
+      "labels": {
+        "0x961c5be54a2ffc17cf4cb021d863c42dacd47fc1": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=45391",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "ZIMENKOV, Jonatan",
+      "kind": "sanctioned",
+      "chain": "ethereum",
+      "addresses": [
+        "0x39D908dac893CBCB53Cc86e0ECc369aA4DeF1A29"
+      ],
+      "labels": {
+        "0x39D908dac893CBCB53Cc86e0ECc369aA4DeF1A29": "OFAC SDN listed (ETH)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=40488",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: RUSSIA-EO14024. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "BT.Finance",
+      "kind": "scam",
+      "chain": "ethereum",
+      "addresses": [
+        "0x358abccb4f5bb715482271890929fdabb3015878"
+      ],
+      "labels": {
+        "0x358abccb4f5bb715482271890929fdabb3015878": "BT.Finance Exploiter"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "ChainSwap",
+      "kind": "scam",
+      "chain": "ethereum",
+      "addresses": [
+        "0x941a9e3b91e1cc015702b897c512d265fae88a9c",
+        "0xeda5066780de29d00dfb54581a707ef6f52d8113"
+      ],
+      "labels": {
+        "0x941a9e3b91e1cc015702b897c512d265fae88a9c": "ChainSwap Exploiter",
+        "0xeda5066780de29d00dfb54581a707ef6f52d8113": "ChainSwap Hacker"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Etherscan phishing tag",
+      "kind": "scam",
+      "chain": "ethereum",
+      "addresses": [
+        "0x55d398326f99059ff775485246999027b3197955",
+        "0xa14d5da3c6bf2d9304fe6d4bc6942395b4de048b"
+      ],
+      "labels": {
+        "0x55d398326f99059ff775485246999027b3197955": "Fake_Phishing6512",
+        "0xa14d5da3c6bf2d9304fe6d4bc6942395b4de048b": "Fake_Phishing4940"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Kucoin",
+      "kind": "scam",
+      "chain": "ethereum",
+      "addresses": [
+        "0xeb31973e0febf3e3d7058234a5ebbae1ab4b8c23"
+      ],
+      "labels": {
+        "0xeb31973e0febf3e3d7058234a5ebbae1ab4b8c23": "Kucoin Hacker"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "Yearn (yDai)",
+      "kind": "scam",
+      "chain": "ethereum",
+      "addresses": [
+        "0x14ec0cd2acee4ce37260b925f74648127a889a28"
+      ],
+      "labels": {
+        "0x14ec0cd2acee4ce37260b925f74648127a889a28": "Yearn (yDai) Exploiter"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
+    {
+      "name": "bZx PrivKey",
+      "kind": "scam",
+      "chain": "ethereum",
+      "addresses": [
+        "0x74487eed1e67f4787e8c0570e8d5d168a05254d4"
+      ],
+      "labels": {
+        "0x74487eed1e67f4787e8c0570e8d5d168a05254d4": "bZx PrivKey Exploiter"
+      },
+      "source": "Etherscan public name tag",
+      "source_url": "https://etherscan.io/address/<address>",
+      "retrieved_at": "2026-12-30"
+    },
     {
       "name": "88EX",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TCXu6W8MQRHTLjrooWahJq8magHeqmkAKd"
@@ -21,11 +1970,13 @@
       "labels": {
         "TCXu6W8MQRHTLjrooWahJq8magHeqmkAKd": "88EX Hot Wallet 15"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "8MAX",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TGqLY6MH9iGAAdSBpFRVs7QcZCTUssckX5",
@@ -37,11 +1988,13 @@
         "TPH2HdoyD4HTYHi2wMjc6bjvbXExJyZ18B": "8MAX Hot Wallet 34",
         "TSWUmWFUUKUnNa6JDsg3Jp1WeAwXpcSyQy": "8MAX Hot Wallet 35"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "Binance",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TADfh7Q4KA9LD6WfjjjcPMNra33gNRrCkb",
@@ -73,11 +2026,13 @@
         "TWd4WrZ9wn84f5x1hZhL4DHvk738ns5jwb": "Binance-Cold 2",
         "TYLRgzUKgLHw5wCYox2xRUkCQaWo9koP6K": "Binance-Hot 13"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "Bitfinex",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TXFBqBbqJommqZf7BV8NNYzePh97UmJodJ"
@@ -85,11 +2040,13 @@
       "labels": {
         "TXFBqBbqJommqZf7BV8NNYzePh97UmJodJ": "Bitfinex"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "Bitget",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TJ7hhYhVhaxNx6BPyq7yFpqZrQULL3JSdb"
@@ -97,11 +2054,13 @@
       "labels": {
         "TJ7hhYhVhaxNx6BPyq7yFpqZrQULL3JSdb": "Bitget 9"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "Bithumb",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TP1V18T1UvFMA2RtFzLfa6n4BGkygHtWHZ"
@@ -109,11 +2068,13 @@
       "labels": {
         "TP1V18T1UvFMA2RtFzLfa6n4BGkygHtWHZ": "Bithumb Exchange Hot Wallet"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "Bybit",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TTH75Z9rfRgzCLNDDYBaR2WjUvuSDRtSMg",
@@ -123,11 +2084,13 @@
         "TTH75Z9rfRgzCLNDDYBaR2WjUvuSDRtSMg": "Bybit Cold",
         "TU4vEruvZwLLkSfV9bNw12EJTPvNr7Pvaa": "Bybit"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "Cobo (custodian)",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TCTSGYpsV7hjvaFDrjzcvWr9UU7pWyjHnR"
@@ -135,11 +2098,13 @@
       "labels": {
         "TCTSGYpsV7hjvaFDrjzcvWr9UU7pWyjHnR": "Cobo Custody"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "Coinone",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TDoyjmPJHzRFmYfCRLRsPhKjLETwd9fKr9"
@@ -147,11 +2112,13 @@
       "labels": {
         "TDoyjmPJHzRFmYfCRLRsPhKjLETwd9fKr9": "Coinone"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "FixedFloat (instant swap)",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TDoXUNZ6PajKuiUkcYg3EDSV9bnqGqsbcf"
@@ -159,11 +2126,13 @@
       "labels": {
         "TDoXUNZ6PajKuiUkcYg3EDSV9bnqGqsbcf": "FixedFloat Exchange Hot Wallet"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "Gate.io",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TBA6CypYJizwA9XdC7Ubgc5F1bxrQ7SqPt"
@@ -171,11 +2140,13 @@
       "labels": {
         "TBA6CypYJizwA9XdC7Ubgc5F1bxrQ7SqPt": "Gate"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "Kraken",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TG2CMGxnTPgQ6V58kiKd7wbyN8ewtAmY76"
@@ -183,11 +2154,13 @@
       "labels": {
         "TG2CMGxnTPgQ6V58kiKd7wbyN8ewtAmY76": "Kraken: Hot Wallet"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "KuCoin",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TK1U4Hym23Jz9fP3p8oker4A8VQdoq88Ms",
@@ -197,11 +2170,13 @@
         "TK1U4Hym23Jz9fP3p8oker4A8VQdoq88Ms": "KuCoin 10",
         "TUpHuDkiCCmwaTZBHZvQdwWzGNm5t8J2b9": "Kucoin 4"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "MEXC",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TB37WWozkkenGVYWD7Do2N5WT2CedqDktJ",
@@ -211,11 +2186,13 @@
         "TB37WWozkkenGVYWD7Do2N5WT2CedqDktJ": "MXC 2",
         "TEPSrSYPDSQ7yXpMFPq91Fb1QEWpMkRGfn": "MXC"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "MaskEX",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TBuewzfShUacG3T7C78P5oaQF8xV31iB79",
@@ -229,11 +2206,13 @@
         "THZFs43mD3vqrsS6fNvrKPhyBQfGEno4Ae": "MaskEX Hot Wallet 59",
         "TXrQGFo7HZtZaomQFh8kHPeK1fPoS6htDH": "MaskEX Hot Wallet 58"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "OKX",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TLaGjwhvA8XQYSxFAcAXy7Dvuue9eGYitv"
@@ -241,11 +2220,13 @@
       "labels": {
         "TLaGjwhvA8XQYSxFAcAXy7Dvuue9eGYitv": "OKX Hot Wallet 8"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "Ourbit",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TJP6zoGwWwUmANvMdrtqYq9iWA8qMAAY4q"
@@ -253,11 +2234,13 @@
       "labels": {
         "TJP6zoGwWwUmANvMdrtqYq9iWA8qMAAY4q": "OURBIT Exchange Reserves"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "Urban Crypto",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TWm5Rmboo1dSLQGuRaQTNAuqtWnxLqgjYa"
@@ -265,11 +2248,13 @@
       "labels": {
         "TWm5Rmboo1dSLQGuRaQTNAuqtWnxLqgjYa": "Urban Crypto Exchange Hot Wallet"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
       "name": "VIR8",
+      "kind": "exchange",
       "chain": "tron",
       "addresses": [
         "TYR4w7SWcaWCHHoTvvR5aVWh6y7pa6wgdK"
@@ -277,287 +2262,1454 @@
       "labels": {
         "TYR4w7SWcaWCHHoTvvR5aVWh6y7pa6wgdK": "VIR8 Hot Wallet 1"
       },
-      "source": "Tronscan address tag (https://tronscan.org/#/address/<address>)",
-      "as_of": "2026-12-16"
+      "source": "Tronscan address tag",
+      "source_url": "https://tronscan.org/#/address/<address>",
+      "retrieved_at": "2026-12-16"
     },
     {
-      "name": "Binance",
-      "chain": "ethereum",
+      "name": "1380079 BC LTD",
+      "kind": "sanctioned",
+      "chain": "tron",
       "addresses": [
-        "0x0681d8Db095565FE8A346fA0277bFfdE9C0eDBBF",
-        "0x21a31Ee1afC51d94C2eFcCAa2092aD1028285549",
-        "0x28C6c06298d514Db089934071355E5743bf21d60",
-        "0x3f5CE5FBFe3E9af3971dD833D26bA9b5C936f0bE",
-        "0x4976A4A02f38326660D17bf34b431dC6e2eb2327",
-        "0x4E9ce36E442e55EcD9025B9a6E0D88485d628A67",
-        "0x564286362092D8e7936f0549571a803B203aAceD",
-        "0x56Eddb7aa87536c09CCc2793473599fD21A8b17F",
-        "0x5a52E96BAcdaBb82fd05763E25335261B270Efcb",
-        "0x9696f59E4d72E237BE84fFD425DCaD154Bf96976",
-        "0xBE0eB53F46cd790Cd13851d5EFf43D12404d33E8",
-        "0xD551234Ae421e3BCBA99A0Da6d736074f22192FF",
-        "0xDFd5293D8e347dFe59E90eFd55b2956a1343963d",
-        "0xF977814e90dA44bFA03b6295A0616a897441aceC",
-        "0xfE9e8709d3215310075d67E3ed32A380CCf451C8"
+        "THauYJJEaFGLpEknoKnYmXmT5TCeQGKjDE",
+        "TJT3JZKJWVHVkKRKSmWmg5UYHhAqBM7mfP",
+        "TLyRLCNwBhaXkYak1bTFUYTj72crbgN5Vy"
       ],
       "labels": {
-        "0x0681d8Db095565FE8A346fA0277bFfdE9C0eDBBF": "Binance 4",
-        "0x21a31Ee1afC51d94C2eFcCAa2092aD1028285549": "Binance 15",
-        "0x28C6c06298d514Db089934071355E5743bf21d60": "Binance 14",
-        "0x3f5CE5FBFe3E9af3971dD833D26bA9b5C936f0bE": "Binance",
-        "0x4976A4A02f38326660D17bf34b431dC6e2eb2327": "Binance 20",
-        "0x4E9ce36E442e55EcD9025B9a6E0D88485d628A67": "Binance 6",
-        "0x564286362092D8e7936f0549571a803B203aAceD": "Binance 3",
-        "0x56Eddb7aa87536c09CCc2793473599fD21A8b17F": "Binance 17",
-        "0x5a52E96BAcdaBb82fd05763E25335261B270Efcb": "Binance: Cold Wallet 28",
-        "0x9696f59E4d72E237BE84fFD425DCaD154Bf96976": "Binance 18",
-        "0xBE0eB53F46cd790Cd13851d5EFf43D12404d33E8": "Binance: Cold Wallet 7",
-        "0xD551234Ae421e3BCBA99A0Da6d736074f22192FF": "Binance 2",
-        "0xDFd5293D8e347dFe59E90eFd55b2956a1343963d": "Binance 16",
-        "0xF977814e90dA44bFA03b6295A0616a897441aceC": "Binance: Cold Wallet 20",
-        "0xfE9e8709d3215310075d67E3ed32A380CCf451C8": "Binance 5"
+        "THauYJJEaFGLpEknoKnYmXmT5TCeQGKjDE": "OFAC SDN listed (TRX)",
+        "TJT3JZKJWVHVkKRKSmWmg5UYHhAqBM7mfP": "OFAC SDN listed (TRX)",
+        "TLyRLCNwBhaXkYak1bTFUYTj72crbgN5Vy": "OFAC SDN listed (TRX)"
       },
-      "kinds": {
-        "0x0681d8Db095565FE8A346fA0277bFfdE9C0eDBBF": "unknown",
-        "0x21a31Ee1afC51d94C2eFcCAa2092aD1028285549": "unknown",
-        "0x28C6c06298d514Db089934071355E5743bf21d60": "unknown",
-        "0x3f5CE5FBFe3E9af3971dD833D26bA9b5C936f0bE": "unknown",
-        "0x4976A4A02f38326660D17bf34b431dC6e2eb2327": "unknown",
-        "0x4E9ce36E442e55EcD9025B9a6E0D88485d628A67": "unknown",
-        "0x564286362092D8e7936f0549571a803B203aAceD": "unknown",
-        "0x56Eddb7aa87536c09CCc2793473599fD21A8b17F": "unknown",
-        "0x5a52E96BAcdaBb82fd05763E25335261B270Efcb": "cold",
-        "0x9696f59E4d72E237BE84fFD425DCaD154Bf96976": "unknown",
-        "0xBE0eB53F46cd790Cd13851d5EFf43D12404d33E8": "cold",
-        "0xD551234Ae421e3BCBA99A0Da6d736074f22192FF": "unknown",
-        "0xDFd5293D8e347dFe59E90eFd55b2956a1343963d": "unknown",
-        "0xF977814e90dA44bFA03b6295A0616a897441aceC": "cold",
-        "0xfE9e8709d3215310075d67E3ed32A380CCf451C8": "unknown"
-      },
-      "source": "Etherscan public name tag (https://etherscan.io/address/<address>)",
-      "as_of": "2026-12-19"
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=59096",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: IRAN-EO13902. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
     },
     {
-      "name": "Bitfinex",
-      "chain": "ethereum",
+      "name": "2397639 ONTARIO LTD",
+      "kind": "sanctioned",
+      "chain": "tron",
       "addresses": [
-        "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
-        "0x876EabF441B2EE5B5b0554Fd502a8E0600950cFa"
+        "TW5NEaaoPHXC1rt5PaYgG474gQ49oiZ2F5"
       ],
       "labels": {
-        "0x742d35Cc6634C0532925a3b844Bc454e4438f44e": "Bitfinex 2",
-        "0x876EabF441B2EE5B5b0554Fd502a8E0600950cFa": "Bitfinex 3"
+        "TW5NEaaoPHXC1rt5PaYgG474gQ49oiZ2F5": "OFAC SDN listed (TRX)"
       },
-      "kinds": {
-        "0x742d35Cc6634C0532925a3b844Bc454e4438f44e": "unknown",
-        "0x876EabF441B2EE5B5b0554Fd502a8E0600950cFa": "unknown"
-      },
-      "source": "Etherscan public name tag (https://etherscan.io/address/<address>)",
-      "as_of": "2026-12-19"
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=59095",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: IRAN-EO13902. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
     },
     {
-      "name": "Bybit",
-      "chain": "ethereum",
+      "name": "ABDERRAHMANE, Miloud",
+      "kind": "sanctioned",
+      "chain": "tron",
       "addresses": [
-        "0x1Db92e2EeBC8E0c075a02BeA49a2935BcD2dFCF4",
-        "0xf89d7b9c864f589bbF53a82105107622B35EaA40"
+        "TBXMiRqUp1XH1zLazWu8cWitMAScv4HsYq",
+        "TDFj8tYzfLDkwEMo4MJ2DfrbpMztuCCnan"
       ],
       "labels": {
-        "0x1Db92e2EeBC8E0c075a02BeA49a2935BcD2dFCF4": "Bybit: Cold Wallet 1",
-        "0xf89d7b9c864f589bbF53a82105107622B35EaA40": "Bybit: Hot Wallet"
+        "TBXMiRqUp1XH1zLazWu8cWitMAScv4HsYq": "OFAC SDN listed (TRX)",
+        "TDFj8tYzfLDkwEMo4MJ2DfrbpMztuCCnan": "OFAC SDN listed (TRX)"
       },
-      "kinds": {
-        "0x1Db92e2EeBC8E0c075a02BeA49a2935BcD2dFCF4": "cold",
-        "0xf89d7b9c864f589bbF53a82105107622B35EaA40": "hot"
-      },
-      "source": "Etherscan public name tag (https://etherscan.io/address/<address>)",
-      "as_of": "2026-12-19"
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=57961",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
     },
     {
-      "name": "Coinbase",
-      "chain": "ethereum",
+      "name": "AEZA GROUP LLC",
+      "kind": "sanctioned",
+      "chain": "tron",
       "addresses": [
-        "0x3cD751E6b0078Be393132286c442345e5DC49699",
-        "0x503828976D22510aad0201ac7EC88293211D23Da",
-        "0x7c195D981AbFdC3DdeCd2CA0FeD0958430488e34",
-        "0xA9D1e08C7793af67e9d92fe308d5697FB81d3E43",
-        "0xb5d85CBf7cB3EE0D56b3bB207D5Fc4B82f43F511",
-        "0xeb2629a2734e272bcc07bda959863f316f4bd4cf"
+        "TU4tDFRvcKhAZ1jdihojmBWZqvJhQCnJ4F"
       ],
       "labels": {
-        "0x3cD751E6b0078Be393132286c442345e5DC49699": "Coinbase 33",
-        "0x503828976D22510aad0201ac7EC88293211D23Da": "Coinbase 12",
-        "0x7c195D981AbFdC3DdeCd2CA0FeD0958430488e34": "Coinbase 4",
-        "0xA9D1e08C7793af67e9d92fe308d5697FB81d3E43": "Coinbase 10",
-        "0xb5d85CBf7cB3EE0D56b3bB207D5Fc4B82f43F511": "Coinbase 44",
-        "0xeb2629a2734e272bcc07bda959863f316f4bd4cf": "Coinbase 54"
+        "TU4tDFRvcKhAZ1jdihojmBWZqvJhQCnJ4F": "OFAC SDN listed (TRX)"
       },
-      "kinds": {
-        "0x3cD751E6b0078Be393132286c442345e5DC49699": "unknown",
-        "0x503828976D22510aad0201ac7EC88293211D23Da": "unknown",
-        "0x7c195D981AbFdC3DdeCd2CA0FeD0958430488e34": "unknown",
-        "0xA9D1e08C7793af67e9d92fe308d5697FB81d3E43": "unknown",
-        "0xb5d85CBf7cB3EE0D56b3bB207D5Fc4B82f43F511": "unknown",
-        "0xeb2629a2734e272bcc07bda959863f316f4bd4cf": "unknown"
-      },
-      "source": "Etherscan public name tag (https://etherscan.io/address/<address>)",
-      "as_of": "2026-12-19"
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=54566",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CAATSA - RUSSIA, CYBER4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
     },
     {
-      "name": "Crypto.com",
-      "chain": "ethereum",
+      "name": "AL-JAMAL, Sa'id Ahmad Muhammad",
+      "kind": "sanctioned",
+      "chain": "tron",
       "addresses": [
-        "0x46340b20830761efd32832A74d7169B29FEB9758",
-        "0x6262998Ced04146fA42253a5C0AF90CA02dfd2A3"
+        "TFFvv7NAWmbcVfA7QN81mMvUC25TWj1WJx",
+        "THh5woR8qfmDsNknQ3agPYzQSiRtMnKsTh",
+        "TLNRT524dzL5FF1nJHDhYEMFpeWjLjRbz1",
+        "TTAHMdqoom4f2VTWniroPWQHcTRZ4caoH4",
+        "TV5ZTpKDszLTF6XcMnPongS33pwBgF91by"
       ],
       "labels": {
-        "0x46340b20830761efd32832A74d7169B29FEB9758": "Crypto.com 12",
-        "0x6262998Ced04146fA42253a5C0AF90CA02dfd2A3": "Crypto.com 1"
+        "TFFvv7NAWmbcVfA7QN81mMvUC25TWj1WJx": "OFAC SDN listed (USDT)",
+        "THh5woR8qfmDsNknQ3agPYzQSiRtMnKsTh": "OFAC SDN listed (USDT)",
+        "TLNRT524dzL5FF1nJHDhYEMFpeWjLjRbz1": "OFAC SDN listed (USDT)",
+        "TTAHMdqoom4f2VTWniroPWQHcTRZ4caoH4": "OFAC SDN listed (USDT)",
+        "TV5ZTpKDszLTF6XcMnPongS33pwBgF91by": "OFAC SDN listed (USDT)"
       },
-      "kinds": {
-        "0x46340b20830761efd32832A74d7169B29FEB9758": "unknown",
-        "0x6262998Ced04146fA42253a5C0AF90CA02dfd2A3": "unknown"
-      },
-      "source": "Etherscan public name tag (https://etherscan.io/address/<address>)",
-      "as_of": "2026-12-19"
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=32171",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: IFSR, SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
     },
     {
-      "name": "Gate.io",
-      "chain": "ethereum",
+      "name": "AL-JEBOURI, Zaid Issam Ahmed",
+      "kind": "sanctioned",
+      "chain": "tron",
       "addresses": [
-        "0x0D0707963952f2fBA59dD06f2b425ace40b492Fe"
+        "TAhHpxPRwo1Bmm1A9m51uZ31tcB7EPq7SY",
+        "TGr2i8ZQiiMRjP3mWyQUH2MQBfKu8GJNqm",
+        "THJUJFyTnrBWb1ijWav7qfRBrjUuKgP49Z",
+        "TLoG3vbjDgqmTD5bM7w9rMgA6ysaNReuRy",
+        "TPyE2oSoaysrXfLzwf9wetBVr9JudLwjtD",
+        "TScXZTbDjjZ6a6jiC7dZjgCqfNo4vm7atV",
+        "TVgUsVzA7mpFExP4zS7HHbtKti6UuBDuwZ"
       ],
       "labels": {
-        "0x0D0707963952f2fBA59dD06f2b425ace40b492Fe": "Gate Deposit: 0x0d0707963952f2fba59dd06f2b425ace40b492fe"
+        "TAhHpxPRwo1Bmm1A9m51uZ31tcB7EPq7SY": "OFAC SDN listed (TRX)",
+        "TGr2i8ZQiiMRjP3mWyQUH2MQBfKu8GJNqm": "OFAC SDN listed (TRX)",
+        "THJUJFyTnrBWb1ijWav7qfRBrjUuKgP49Z": "OFAC SDN listed (TRX)",
+        "TLoG3vbjDgqmTD5bM7w9rMgA6ysaNReuRy": "OFAC SDN listed (TRX)",
+        "TPyE2oSoaysrXfLzwf9wetBVr9JudLwjtD": "OFAC SDN listed (TRX)",
+        "TScXZTbDjjZ6a6jiC7dZjgCqfNo4vm7atV": "OFAC SDN listed (TRX)",
+        "TVgUsVzA7mpFExP4zS7HHbtKti6UuBDuwZ": "OFAC SDN listed (TRX)"
       },
-      "kinds": {
-        "0x0D0707963952f2fBA59dD06f2b425ace40b492Fe": "deposit"
-      },
-      "source": "Etherscan public name tag (https://etherscan.io/address/<address>)",
-      "as_of": "2026-12-19"
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58199",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
     },
     {
-      "name": "Gemini",
-      "chain": "ethereum",
+      "name": "AL-LAW, Tawfiq Muhammad Sa'id",
+      "kind": "sanctioned",
+      "chain": "tron",
       "addresses": [
-        "0xD24400ae8BfEBb18cA49Be86258a3C749cf46853"
+        "TWBAPzpPiZarfVsY2BLXeaLhNHurn4wkWG"
       ],
       "labels": {
-        "0xD24400ae8BfEBb18cA49Be86258a3C749cf46853": "Gemini"
+        "TWBAPzpPiZarfVsY2BLXeaLhNHurn4wkWG": "OFAC SDN listed (USDT)"
       },
-      "kinds": {
-        "0xD24400ae8BfEBb18cA49Be86258a3C749cf46853": "unknown"
-      },
-      "source": "Etherscan public name tag (https://etherscan.io/address/<address>)",
-      "as_of": "2026-12-19"
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=48302",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
     },
     {
-      "name": "HTX (Huobi)",
-      "chain": "ethereum",
+      "name": "ALIVAND, Arash Estaki",
+      "kind": "sanctioned",
+      "chain": "tron",
       "addresses": [
-        "0x18709E89BD403f470088aBDAcEbE86CC60dda12e"
+        "TQ5H49Wz3K57zNHmuXVp6uLzFwitxviABs",
+        "TRakpsE1mZjCUMNPyozR4BW2ZtJsF7ZWFN",
+        "TYDUutYN4YLKUPeT7TG27Yyqw6kNVLq9QZ"
       ],
       "labels": {
-        "0x18709E89BD403f470088aBDAcEbE86CC60dda12e": "Huobi: Recovery"
+        "TQ5H49Wz3K57zNHmuXVp6uLzFwitxviABs": "OFAC SDN listed (TRX)",
+        "TRakpsE1mZjCUMNPyozR4BW2ZtJsF7ZWFN": "OFAC SDN listed (TRX)",
+        "TYDUutYN4YLKUPeT7TG27Yyqw6kNVLq9QZ": "OFAC SDN listed (TRX)"
       },
-      "kinds": {
-        "0x18709E89BD403f470088aBDAcEbE86CC60dda12e": "unknown"
-      },
-      "source": "Etherscan public name tag (https://etherscan.io/address/<address>)",
-      "as_of": "2026-12-19"
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=55502",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: IFSR, SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
     },
     {
-      "name": "Kraken",
-      "chain": "ethereum",
+      "name": "AMNOKGANG TECHNOLOGY DEVELOPMENT COMPANY",
+      "kind": "sanctioned",
+      "chain": "tron",
       "addresses": [
-        "0x267be1C1D684F78cb4F6a176C4911b741E4Ffdc0",
-        "0x2910543Af39abA0Cd09dBb2D50200b3E800A63D2",
-        "0xDA9dfA130Df4dE4673b89022EE50ff26f6EA73Cf",
-        "0xE853c56864A2ebe4576a807D26Fdc4A0adA51919",
-        "0xaE2D4617c862309A3d75A0fFB358c7a5009c673F"
+        "TDe2UNAvuUnTbbDo7518eMe3TXN5qJW8Ft",
+        "TEEYCuGDyeNkuDj4u6GQRXxXo3Nh29r2vP",
+        "TNrX2FwrHKoo4XACGkmSzqeK4pdnKYn6Z7",
+        "TZB4NrX7k9ZsV6PRc1GigAztLL8WHpLvwP"
       ],
       "labels": {
-        "0x267be1C1D684F78cb4F6a176C4911b741E4Ffdc0": "Kraken 4",
-        "0x2910543Af39abA0Cd09dBb2D50200b3E800A63D2": "Kraken 1",
-        "0xDA9dfA130Df4dE4673b89022EE50ff26f6EA73Cf": "Kraken 13",
-        "0xE853c56864A2ebe4576a807D26Fdc4A0adA51919": "Kraken 3",
-        "0xaE2D4617c862309A3d75A0fFB358c7a5009c673F": "Kraken 10"
+        "TDe2UNAvuUnTbbDo7518eMe3TXN5qJW8Ft": "OFAC SDN listed (TRX)",
+        "TEEYCuGDyeNkuDj4u6GQRXxXo3Nh29r2vP": "OFAC SDN listed (TRX)",
+        "TNrX2FwrHKoo4XACGkmSzqeK4pdnKYn6Z7": "OFAC SDN listed (TRX)",
+        "TZB4NrX7k9ZsV6PRc1GigAztLL8WHpLvwP": "OFAC SDN listed (TRX)"
       },
-      "kinds": {
-        "0x267be1C1D684F78cb4F6a176C4911b741E4Ffdc0": "unknown",
-        "0x2910543Af39abA0Cd09dBb2D50200b3E800A63D2": "unknown",
-        "0xDA9dfA130Df4dE4673b89022EE50ff26f6EA73Cf": "unknown",
-        "0xE853c56864A2ebe4576a807D26Fdc4A0adA51919": "unknown",
-        "0xaE2D4617c862309A3d75A0fFB358c7a5009c673F": "unknown"
-      },
-      "source": "Etherscan public name tag (https://etherscan.io/address/<address>)",
-      "as_of": "2026-12-19"
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=57056",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: DPRK4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
     },
     {
-      "name": "KuCoin",
-      "chain": "ethereum",
+      "name": "ANSARALLAH",
+      "kind": "sanctioned",
+      "chain": "tron",
       "addresses": [
-        "0x2B5634C42055806a59e9107ED44D43c426E58258",
-        "0x689C56AEf474Df92D44A1B70850f808488F9769C",
-        "0xa1D8d972560C2f8144AF871Db508F0B0B10a3fBf"
+        "TC4VsFHJdZ66BdwobZxkudVZBVmQZgCP65",
+        "TDprk9jeYPVm6khkBp1u7fwuyJcEJFrPWD",
+        "TDwN1Eq62bqvVhfGAjdRRJjE46jsi5KNMV",
+        "TGUPpmW2bAnMCLe5ih2CFisfCHk4gTFDsx",
+        "TM6Kix9wH8cYQ4rLpFifsQ4ddH3rPX3f8p",
+        "TQ5mpZPbQMSq2s1vSM3RJgiB1AsTsiTpFZ",
+        "TVn4q7L4fKEPbygi7UHq1CKfZxtbeuMV5q",
+        "TXEaKf4rT3rMoD3Vuqnuhwr6vLq6BL5t33"
       ],
       "labels": {
-        "0x2B5634C42055806a59e9107ED44D43c426E58258": "KuCoin 1",
-        "0x689C56AEf474Df92D44A1B70850f808488F9769C": "KuCoin 2",
-        "0xa1D8d972560C2f8144AF871Db508F0B0B10a3fBf": "KuCoin 3"
+        "TC4VsFHJdZ66BdwobZxkudVZBVmQZgCP65": "OFAC SDN listed (USDT)",
+        "TDprk9jeYPVm6khkBp1u7fwuyJcEJFrPWD": "OFAC SDN listed (USDT)",
+        "TDwN1Eq62bqvVhfGAjdRRJjE46jsi5KNMV": "OFAC SDN listed (USDT)",
+        "TGUPpmW2bAnMCLe5ih2CFisfCHk4gTFDsx": "OFAC SDN listed (USDT)",
+        "TM6Kix9wH8cYQ4rLpFifsQ4ddH3rPX3f8p": "OFAC SDN listed (USDT)",
+        "TQ5mpZPbQMSq2s1vSM3RJgiB1AsTsiTpFZ": "OFAC SDN listed (USDT)",
+        "TVn4q7L4fKEPbygi7UHq1CKfZxtbeuMV5q": "OFAC SDN listed (USDT)",
+        "TXEaKf4rT3rMoD3Vuqnuhwr6vLq6BL5t33": "OFAC SDN listed (USDT)"
       },
-      "kinds": {
-        "0x2B5634C42055806a59e9107ED44D43c426E58258": "unknown",
-        "0x689C56AEf474Df92D44A1B70850f808488F9769C": "unknown",
-        "0xa1D8d972560C2f8144AF871Db508F0B0B10a3fBf": "unknown"
-      },
-      "source": "Etherscan public name tag (https://etherscan.io/address/<address>)",
-      "as_of": "2026-12-19"
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=47664",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: FTO, SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
     },
     {
-      "name": "OKX",
-      "chain": "ethereum",
+      "name": "BANK MARKAZI JOMHOURI ISLAMI IRAN",
+      "kind": "sanctioned",
+      "chain": "tron",
       "addresses": [
-        "0x6cC5F688a315f3dC28A7781717a9A798a59fDA7b"
+        "TAhwhFv3JpK39Nc2m8W5LPCcoTisutiRfp",
+        "TFQbqaNbmq2xsVor2NbufLkYZvxFC9wC7k",
+        "TJdgB1k6ot3f2nLuZug6D8eD3HavTmzmSK",
+        "TNiq9AXBp9EjUqhDhrwrfvAA8U3GUQZH81",
+        "TTiDLWE6fZK8okMJv6ijg42yrH6W2pjSr9",
+        "TXGHxdYbGy574z5hBu4LNzq9NzjZQ9bhUf"
       ],
       "labels": {
-        "0x6cC5F688a315f3dC28A7781717a9A798a59fDA7b": "OKX"
+        "TAhwhFv3JpK39Nc2m8W5LPCcoTisutiRfp": "OFAC SDN listed (TRX)",
+        "TFQbqaNbmq2xsVor2NbufLkYZvxFC9wC7k": "OFAC SDN listed (TRX)",
+        "TJdgB1k6ot3f2nLuZug6D8eD3HavTmzmSK": "OFAC SDN listed (TRX)",
+        "TNiq9AXBp9EjUqhDhrwrfvAA8U3GUQZH81": "OFAC SDN listed (TRX)",
+        "TTiDLWE6fZK8okMJv6ijg42yrH6W2pjSr9": "OFAC SDN listed (TRX)",
+        "TXGHxdYbGy574z5hBu4LNzq9NzjZQ9bhUf": "OFAC SDN listed (TRX)"
       },
-      "kinds": {
-        "0x6cC5F688a315f3dC28A7781717a9A798a59fDA7b": "unknown"
-      },
-      "source": "Etherscan public name tag (https://etherscan.io/address/<address>)",
-      "as_of": "2026-12-19"
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=4632",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: IFSR, IRAN, IRGC, SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
     },
     {
-      "name": "Poloniex",
-      "chain": "ethereum",
+      "name": "BLAGH, Keyvan Fayyaz Gareh",
+      "kind": "sanctioned",
+      "chain": "tron",
       "addresses": [
-        "0x32Be343B94f860124dC4fEe278FDCBD38C102D88"
+        "TP3kVtnFgDSoSqzw178nLJtGWNjrbKNgB6",
+        "TXR4FDAZZLDSvuRxveW9aBMybbaS12WWHk"
       ],
       "labels": {
-        "0x32Be343B94f860124dC4fEe278FDCBD38C102D88": "Poloniex 1"
+        "TP3kVtnFgDSoSqzw178nLJtGWNjrbKNgB6": "OFAC SDN listed (TRX)",
+        "TXR4FDAZZLDSvuRxveW9aBMybbaS12WWHk": "OFAC SDN listed (TRX)"
       },
-      "kinds": {
-        "0x32Be343B94f860124dC4fEe278FDCBD38C102D88": "unknown"
-      },
-      "source": "Etherscan public name tag (https://etherscan.io/address/<address>)",
-      "as_of": "2026-12-19"
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=57061",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
     },
     {
-      "name": "Robinhood",
-      "chain": "ethereum",
+      "name": "BOYKOV, Ilya Aleksandrovich",
+      "kind": "sanctioned",
+      "chain": "tron",
       "addresses": [
-        "0x40B38765696e3d5d8d9d834D8AaD4bB6e418E489"
+        "TQKoDq5aCrWAciiNtete5pDYVN38i4qFN1",
+        "TXmrnVgsqCMJncYHTXchuJ5z111BXSj4g3"
       ],
       "labels": {
-        "0x40B38765696e3d5d8d9d834D8AaD4bB6e418E489": "Robinhood"
+        "TQKoDq5aCrWAciiNtete5pDYVN38i4qFN1": "OFAC SDN listed (TRX)",
+        "TXmrnVgsqCMJncYHTXchuJ5z111BXSj4g3": "OFAC SDN listed (TRX)"
       },
-      "kinds": {
-        "0x40B38765696e3d5d8d9d834D8AaD4bB6e418E489": "unknown"
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58886",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: DPRK2. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "CANELON AGUIRRE, Anibal Alexander",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TJjRAn9kLiyh8h6gjBjaYjkfDkskgZfyW9"
+      ],
+      "labels": {
+        "TJjRAn9kLiyh8h6gjBjaYjkfDkskgZfyW9": "OFAC SDN listed (TRX)"
       },
-      "source": "Etherscan public name tag (https://etherscan.io/address/<address>)",
-      "as_of": "2026-12-19"
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58161",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT, TCO. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "CARDENAS ARZOLA, Eric Gabriel",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TCUmMCHQEbFFdGvfdg2LeS64QfzUKP2AgW"
+      ],
+      "labels": {
+        "TCUmMCHQEbFFdGvfdg2LeS64QfzUKP2AgW": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58257",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT, TCO. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "CCC INC",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TCreRMzGspdHNEkqkasejS6xTzqXNkYJJZ"
+      ],
+      "labels": {
+        "TCreRMzGspdHNEkqkasejS6xTzqXNkYJJZ": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=59093",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: IRAN-EO13902. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "CHEIL CREDIT BANK",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TA3941uFAvmVibSkQ6fMJXxmaSNovX86mz",
+        "TA39q3p75XRSWYAEaSF7dANtyksoa3sLge",
+        "TBATDh41qMQ1yeVYecneEvhpfayYmkAQWS",
+        "TBWRDpQsW1ZVPGGaBAwVLNb7iqmVBuM1nj",
+        "TBYRhsZR7Mdn9ezpGVLwZiNVnGm8wZGLAD",
+        "TBZefVsyQpzzxc2WSCLbZBECvxVdzGqdtC",
+        "TBwghbQMsBC5xcUxE7ZpYXhfDMXZAfiFv6",
+        "TC5UNu3LGrjjVCuLNDdVgjm4oL5cQAyFRZ",
+        "TCA7AfTSuDmgYk2VaezfPuZF4Z4X8wxwcQ",
+        "TDNKsLvsY2iSznyghddXz7ZDRc4X3191Z8",
+        "TE3mCcPULjPUE7ykX7RArDPAhyahoy3d2j",
+        "TF4J8Gp7zbS8NA3HLuxsLdx7Ebzr6weCGn",
+        "TFdHux43bs21qRsygv5WQWfgtbQeT6nXey",
+        "TFrH3dcpnR3tADrAcfyJwiK4brsgf3B7PG",
+        "TFurWgnyNMq9bhLrLoT9FGnrLfAL2BtR5R",
+        "TGDaYNWFXi9HJ7NacfETF15vhUH7eRhKzt",
+        "TGKgLatirRpTugS6wgCUKerjLbzWKXAVqx",
+        "TGMFaAXH15oaW8MpcNHLid6NbMKWaaNPdC",
+        "TGRZZsD8gxahF5oE6C7K8LLRHqQzoPa5bX",
+        "TGdpkwNVFjw2DnbHBCFKLvCygPVPz9w4iM",
+        "TGpNzk9noyvCCdnFPuSg5cqptPs16LjXZq",
+        "THEQTsqPhRDDfgcfBW5npH5Lr9PZhpthrf",
+        "THHb5iMAbZgQYY19h6uY66y5xt6e11gcZC",
+        "THUqqeevBQS3EYordDJKwp8DLFknesnfCD",
+        "THob8vRrpDybXeqZDj8ukQhMjJVJ5nCbTW",
+        "TJ812KESWjzJZGEWBPFCu74Js5zQS7jN5A",
+        "TJBg9SxwiUUoqJGk18vK9avxkuV8GrKMK7",
+        "TLRMHPjLGXsVpD9RVzSfat6zDiVDrd4b4w",
+        "TMECKT19hfumcK3KqQKbhxkn1ohyeR58xu",
+        "TMgnRWb9xFMtktny9Lzty21QYLLQD93ft6",
+        "TMiSGhXXVsvJzqwGbwAsGiFxWg2eALZoM5",
+        "TPF9UQhqpV18BPWg5xo6MeB3h8t4iEg9gP",
+        "TPPR7e8hGC57dexrE2jy1f94wtuGyVP6Dp",
+        "TPcUZYthDfxNsHQnZZGBM1BDNBeNSjfPZE",
+        "TPo3JyryRcQ3uhBWexeYhtkpMitsUwY4uB",
+        "TQKQ4ntejdYYJpuYkFz8oCSDoXW6RKRDdY",
+        "TQthYM5nLqwAEr6DScC8tRtw29ncEB53mK",
+        "TR18rEj7gWjKBJLYrowyfnvjWLTTsXGngK",
+        "TRkGqvaobVp4XDNmSceRo5hDcJYDTFmYjd",
+        "TTUqoT6EAmiM1xLvwVwxhjvjaoEUGtKDdZ",
+        "TTct1DezYvriNWU7Wi3mygLoskkaw61mra",
+        "TTzMs5AR66jr9mQMkWfCHVwd3AiLLYPepQ",
+        "TUKsuPVb8kgJVFp5x528KC5HisUVdzxami",
+        "TVDsEFm19zLV8HeXdt6G75rLroxnp6uqpV",
+        "TVu2SiQrWSnfwk8quAeDxfiaLy6FHzYkMA",
+        "TVyiDQ25H6Rx6PcNV1WyjGasGSa8ehj1Uv",
+        "TW3RgbhYkFEFnmRJ9mE9b83T9XYSMkjwuD",
+        "TWwv8FQiES3yHGig7y3zJWYuPaZfSV3vmY",
+        "TXFUYHVJMDyKikutvCG6qNgTUS5pxtZhHs",
+        "TXc4kRiMEcdXRxWpSKkD5qKaARExN4uxPq",
+        "TYD6a4PAAfAgegEdDf9oZUnW4DFmS8jeFT",
+        "TYK29mbyvVxLaLUKdFSTRADMwoxaVbVZQg",
+        "TYxwUhoLPF7AgfG9GaXFEp8CQi8K8KG1m3"
+      ],
+      "labels": {
+        "TA3941uFAvmVibSkQ6fMJXxmaSNovX86mz": "OFAC SDN listed (USDT)",
+        "TA39q3p75XRSWYAEaSF7dANtyksoa3sLge": "OFAC SDN listed (USDT)",
+        "TBATDh41qMQ1yeVYecneEvhpfayYmkAQWS": "OFAC SDN listed (USDT)",
+        "TBWRDpQsW1ZVPGGaBAwVLNb7iqmVBuM1nj": "OFAC SDN listed (USDT)",
+        "TBYRhsZR7Mdn9ezpGVLwZiNVnGm8wZGLAD": "OFAC SDN listed (USDT)",
+        "TBZefVsyQpzzxc2WSCLbZBECvxVdzGqdtC": "OFAC SDN listed (USDT)",
+        "TBwghbQMsBC5xcUxE7ZpYXhfDMXZAfiFv6": "OFAC SDN listed (USDT)",
+        "TC5UNu3LGrjjVCuLNDdVgjm4oL5cQAyFRZ": "OFAC SDN listed (USDT)",
+        "TCA7AfTSuDmgYk2VaezfPuZF4Z4X8wxwcQ": "OFAC SDN listed (USDT)",
+        "TDNKsLvsY2iSznyghddXz7ZDRc4X3191Z8": "OFAC SDN listed (USDT)",
+        "TE3mCcPULjPUE7ykX7RArDPAhyahoy3d2j": "OFAC SDN listed (USDT)",
+        "TF4J8Gp7zbS8NA3HLuxsLdx7Ebzr6weCGn": "OFAC SDN listed (USDT)",
+        "TFdHux43bs21qRsygv5WQWfgtbQeT6nXey": "OFAC SDN listed (USDT)",
+        "TFrH3dcpnR3tADrAcfyJwiK4brsgf3B7PG": "OFAC SDN listed (USDT)",
+        "TFurWgnyNMq9bhLrLoT9FGnrLfAL2BtR5R": "OFAC SDN listed (USDT)",
+        "TGDaYNWFXi9HJ7NacfETF15vhUH7eRhKzt": "OFAC SDN listed (USDT)",
+        "TGKgLatirRpTugS6wgCUKerjLbzWKXAVqx": "OFAC SDN listed (USDT)",
+        "TGMFaAXH15oaW8MpcNHLid6NbMKWaaNPdC": "OFAC SDN listed (USDT)",
+        "TGRZZsD8gxahF5oE6C7K8LLRHqQzoPa5bX": "OFAC SDN listed (USDT)",
+        "TGdpkwNVFjw2DnbHBCFKLvCygPVPz9w4iM": "OFAC SDN listed (USDT)",
+        "TGpNzk9noyvCCdnFPuSg5cqptPs16LjXZq": "OFAC SDN listed (USDT)",
+        "THEQTsqPhRDDfgcfBW5npH5Lr9PZhpthrf": "OFAC SDN listed (USDT)",
+        "THHb5iMAbZgQYY19h6uY66y5xt6e11gcZC": "OFAC SDN listed (USDT)",
+        "THUqqeevBQS3EYordDJKwp8DLFknesnfCD": "OFAC SDN listed (USDT)",
+        "THob8vRrpDybXeqZDj8ukQhMjJVJ5nCbTW": "OFAC SDN listed (USDT)",
+        "TJ812KESWjzJZGEWBPFCu74Js5zQS7jN5A": "OFAC SDN listed (USDT)",
+        "TJBg9SxwiUUoqJGk18vK9avxkuV8GrKMK7": "OFAC SDN listed (USDT)",
+        "TLRMHPjLGXsVpD9RVzSfat6zDiVDrd4b4w": "OFAC SDN listed (USDT)",
+        "TMECKT19hfumcK3KqQKbhxkn1ohyeR58xu": "OFAC SDN listed (USDT)",
+        "TMgnRWb9xFMtktny9Lzty21QYLLQD93ft6": "OFAC SDN listed (USDT)",
+        "TMiSGhXXVsvJzqwGbwAsGiFxWg2eALZoM5": "OFAC SDN listed (USDT)",
+        "TPF9UQhqpV18BPWg5xo6MeB3h8t4iEg9gP": "OFAC SDN listed (USDT)",
+        "TPPR7e8hGC57dexrE2jy1f94wtuGyVP6Dp": "OFAC SDN listed (USDT)",
+        "TPcUZYthDfxNsHQnZZGBM1BDNBeNSjfPZE": "OFAC SDN listed (USDT)",
+        "TPo3JyryRcQ3uhBWexeYhtkpMitsUwY4uB": "OFAC SDN listed (USDT)",
+        "TQKQ4ntejdYYJpuYkFz8oCSDoXW6RKRDdY": "OFAC SDN listed (USDT)",
+        "TQthYM5nLqwAEr6DScC8tRtw29ncEB53mK": "OFAC SDN listed (USDT)",
+        "TR18rEj7gWjKBJLYrowyfnvjWLTTsXGngK": "OFAC SDN listed (USDT)",
+        "TRkGqvaobVp4XDNmSceRo5hDcJYDTFmYjd": "OFAC SDN listed (USDT)",
+        "TTUqoT6EAmiM1xLvwVwxhjvjaoEUGtKDdZ": "OFAC SDN listed (USDT)",
+        "TTct1DezYvriNWU7Wi3mygLoskkaw61mra": "OFAC SDN listed (USDT)",
+        "TTzMs5AR66jr9mQMkWfCHVwd3AiLLYPepQ": "OFAC SDN listed (USDT)",
+        "TUKsuPVb8kgJVFp5x528KC5HisUVdzxami": "OFAC SDN listed (USDT)",
+        "TVDsEFm19zLV8HeXdt6G75rLroxnp6uqpV": "OFAC SDN listed (USDT)",
+        "TVu2SiQrWSnfwk8quAeDxfiaLy6FHzYkMA": "OFAC SDN listed (USDT)",
+        "TVyiDQ25H6Rx6PcNV1WyjGasGSa8ehj1Uv": "OFAC SDN listed (USDT)",
+        "TW3RgbhYkFEFnmRJ9mE9b83T9XYSMkjwuD": "OFAC SDN listed (USDT)",
+        "TWwv8FQiES3yHGig7y3zJWYuPaZfSV3vmY": "OFAC SDN listed (USDT)",
+        "TXFUYHVJMDyKikutvCG6qNgTUS5pxtZhHs": "OFAC SDN listed (USDT)",
+        "TXc4kRiMEcdXRxWpSKkD5qKaARExN4uxPq": "OFAC SDN listed (USDT)",
+        "TYD6a4PAAfAgegEdDf9oZUnW4DFmS8jeFT": "OFAC SDN listed (USDT)",
+        "TYK29mbyvVxLaLUKdFSTRADMwoxaVbVZQg": "OFAC SDN listed (USDT)",
+        "TYxwUhoLPF7AgfG9GaXFEp8CQi8K8KG1m3": "OFAC SDN listed (USDT)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=22985",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: DPRK4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "CHIRKINYAN, Elena",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TDdbRFoBTEmE3qiR69Y6rKRSG1hoF65QaE"
+      ],
+      "labels": {
+        "TDdbRFoBTEmE3qiR69Y6rKRSG1hoF65QaE": "OFAC SDN listed (USDT)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=52074",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: RUSSIA-EO14024. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "CRYPTEX",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TTUDyVhhpCC1xJoPmWzdjLAzeoPwbSABdr"
+      ],
+      "labels": {
+        "TTUDyVhhpCC1xJoPmWzdjLAzeoPwbSABdr": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=50641",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2, RUSSIA-EO14024. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "CRYPTO HOME DMCC",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TTVJuXWCusAURrpNShiypauagEH1N4CrxV"
+      ],
+      "labels": {
+        "TTVJuXWCusAURrpNShiypauagEH1N4CrxV": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58258",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "DERAKHSHAN, Alireza",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TSxAAo67VTDgKT537EVXxdogkJtk9c6ojz"
+      ],
+      "labels": {
+        "TSxAAo67VTDgKT537EVXxdogkJtk9c6ojz": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=55484",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: IFSR, SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "DIVERSE TRADE INC",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TJHZswisiMgjioAVpmpMSWXCeQGCPjcTMK"
+      ],
+      "labels": {
+        "TJHZswisiMgjioAVpmpMSWXCeQGCPjcTMK": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=59091",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: IRAN-EO13902. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "FIRST VPN SERVICE",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TUuaxBAWfA5nmsqNfycxYrzEvz4a5GJMGY"
+      ],
+      "labels": {
+        "TUuaxBAWfA5nmsqNfycxYrzEvz4a5GJMGY": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=57975",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "FUNNULL TECHNOLOGY INC",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TNmRfnSUXZoWWzxcDDbf95eGQYXt1mJDt8"
+      ],
+      "labels": {
+        "TNmRfnSUXZoWWzxcDDbf95eGQYXt1mJDt8": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=53953",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER3. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "GALEANO BAZURTO, Jose Dario",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "THwbVuBBb26abe5TrAsYUpYz9mhWnBppdz"
+      ],
+      "labels": {
+        "THwbVuBBb26abe5TrAsYUpYz9mhWnBppdz": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58256",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT, TCO. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "GAMBASHIDZE, Ilya Andreevich",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TEFph7dZoUN5233cGEzF6XFwRpjPF8fQDS",
+        "TMGLqRQ4twjW8wJhVH1mQR7nUThpGHUsN3"
+      ],
+      "labels": {
+        "TEFph7dZoUN5233cGEzF6XFwRpjPF8fQDS": "OFAC SDN listed (USDT)",
+        "TMGLqRQ4twjW8wJhVH1mQR7nUThpGHUsN3": "OFAC SDN listed (USDT)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=45213",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: RUSSIA-EO14024. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "GARANTEX EUROPE OU",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TFwjPScaJRCbSWVAywE1S1WgaUgSnyYUbD",
+        "TJkBr9TZ1xBeJoF7RNWqyEMbYqVJ6fXXHR",
+        "TNDjh6WGLYyWmkh8vfu42bXVHUqFNQ3rDq"
+      ],
+      "labels": {
+        "TFwjPScaJRCbSWVAywE1S1WgaUgSnyYUbD": "OFAC SDN listed (TRX)",
+        "TJkBr9TZ1xBeJoF7RNWqyEMbYqVJ6fXXHR": "OFAC SDN listed (TRX)",
+        "TNDjh6WGLYyWmkh8vfu42bXVHUqFNQ3rDq": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=36025",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER4, RUSSIA-EO14024. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "GAZA NOW",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TGJVc32ig2u8tQsYMLE7KXHT5NDQroaVNU",
+        "TH96tFMn8KGiYSLiwcV3E2UiaJc8jmcbz3",
+        "TTgcTTNbNuFdbrhvbjMZVrdU5KALyzDaPw",
+        "TXEsK1sEsKjZ1xtHitnyAAoqw3WLdYdRNW"
+      ],
+      "labels": {
+        "TGJVc32ig2u8tQsYMLE7KXHT5NDQroaVNU": "OFAC SDN listed (USDT)",
+        "TH96tFMn8KGiYSLiwcV3E2UiaJc8jmcbz3": "OFAC SDN listed (USDT)",
+        "TTgcTTNbNuFdbrhvbjMZVrdU5KALyzDaPw": "OFAC SDN listed (USDT)",
+        "TXEsK1sEsKjZ1xtHitnyAAoqw3WLdYdRNW": "OFAC SDN listed (USDT)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=47635",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "GRINEX",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TAYhjpL8pPs8T84FSM329nffQpc6jD8GBM",
+        "TC8axQvzJEVR3NKN6mZnJtGy7537GEmh38",
+        "TEcuHDQthTmULe8fFLUccBPpjfXaTmJuuD",
+        "TGckaiamj5NzaYx6Qp6Zu7kahuHArzUo99",
+        "TL1k1U6SHohxBqb68kCodxHc9y2LXoDSep",
+        "TMuCgBejD5RsNANZdjGtaM3YyKGNgDoy7N",
+        "TNZxGWCwvsHr6JxQxzoeDXV597Yf7Zb7nV"
+      ],
+      "labels": {
+        "TAYhjpL8pPs8T84FSM329nffQpc6jD8GBM": "OFAC SDN listed (TRX)",
+        "TC8axQvzJEVR3NKN6mZnJtGy7537GEmh38": "OFAC SDN listed (TRX)",
+        "TEcuHDQthTmULe8fFLUccBPpjfXaTmJuuD": "OFAC SDN listed (TRX)",
+        "TGckaiamj5NzaYx6Qp6Zu7kahuHArzUo99": "OFAC SDN listed (TRX)",
+        "TL1k1U6SHohxBqb68kCodxHc9y2LXoDSep": "OFAC SDN listed (TRX)",
+        "TMuCgBejD5RsNANZdjGtaM3YyKGNgDoy7N": "OFAC SDN listed (TRX)",
+        "TNZxGWCwvsHr6JxQxzoeDXV597Yf7Zb7nV": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=55045",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "HERNANDEZ GUERRERO, Anthony Wuiliam",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TBEmt7kPSwAv6NJTYKNdBVW524bUfPwJpJ"
+      ],
+      "labels": {
+        "TBEmt7kPSwAv6NJTYKNdBVW524bUfPwJpJ": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58262",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT, TCO. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "ISIL KHORASAN",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TA3rH2A7iHnm6pKH8gr9cK1EZnShnmZdFg",
+        "TA82wQ77kb9DieW4C8q7C4KwMfnCzfziqN",
+        "TAgZxxuvfuKYJY5UPC1DXF8NPHbKtTzEGu",
+        "TAwNQN5tmzJJ694PPuoFUxQY13quBs8YgA",
+        "TAyyw6ZoTZexvTcN7WRR9t79JUFgSAvkL8",
+        "TB1Bcv3x8mg7PVV4nVM48pgHJKcYboTypU",
+        "TB5J8W166YTUmtpUsy4XnNTKLVtesuE9eV",
+        "TBJqexr1FfGxVKhDsKeou6FVLBW1aS1Ny7",
+        "TBKq3SzXigsGhQNzdCYocpt8RzoMh3uxAr",
+        "TBfVDwNS6hC2Ln2qTLTRKMMPddscFEhhrU",
+        "TBhR5MLrTsNZ8FUyKgzdrCjWkYD2orYLdx",
+        "TBhTMBAaEWiTtMgMdJ97ZmYotgHeY543cc",
+        "TBmqXsFNYTMkyw9jVGBAecGaLyLwbxFTM1",
+        "TBtRqkiFzyuwe8nSAGQghxygAfwAF5eERq",
+        "TByksCkUtMaYwHCSaetmAGufpeyfdXBrJk",
+        "TC7vaJsxZteEEnnm2EFm9BRSZvezvsuA86",
+        "TCCryMcQb5A5FSYkmcVy26Nd8J1FWHtfWh",
+        "TCEe3McjK9FWby8YsNmtRDwJt1x2s5dFTL",
+        "TCUTmWspsaJb3U5JUs5AhVcGwaftyK1qtp",
+        "TCXihiScsAodR942Xq45df9qQAdr5nhkjQ",
+        "TCk1g37N3x6PDda63waydNQwqTUzFNpsrR",
+        "TCn9wM828B1GtsVn8kUaCvoE3RpfCAmtEB",
+        "TCqKhk7MpPnGH3UfygE1TRzUo92a5tuVy6",
+        "TCudJgJ14kk3Ss2PEgsT15frztKpyG7HEh",
+        "TCyAE8Lxa1rmTThhE5Z3X95PC9rgMrReMX",
+        "TD7TXyvmjPfJkfhJuQ58NXA9dX9q81mqAp",
+        "TDHJNJHosn6xNDxMecFZwXyTzE9bYGXp9L",
+        "TDSGtCciE9yFKYzDj1kBBc3F7gosguDqwC",
+        "TDX3dFNPvJeA9eVLLNqf1ixr4U2ktcDmoD",
+        "TDXBEozXRJy7eBYNCoqrDMRCx5QBN4jCCt",
+        "TDhtVUnmYwWfzWVrnzryr3fbQo8VTvj4ji",
+        "TDi9s3GeAtFBbUvGxqXiZnxiaH9QpqjYFn",
+        "TDxXXmCELgrb5VwYobDMyTKVTTdY9LjEjx",
+        "TE5R3hJ6REap6vh14YAqjXczKrYaiteTy3",
+        "TE5paMkU1hPr8BdjkSJLvEyUBxjKKSx1H6",
+        "TE6VgR7rAuY4kuzCjdSVCZFXPjjzSQYY7X",
+        "TEBHpD6iiAqhyS4w7zZFmD1rrv65a5HVTD",
+        "TEKeY9i4CcVySJMmhuh2AxZhtgTmugYUMW",
+        "TER8k4zWt3byuHyvyBkLstz3QVUUuBs9pt",
+        "TETfViHWf9ZNB6WJgZBRMB48pTaBFo5Rmd",
+        "TEtLieZwyjJTth7S5EJqUNjtSbM1ui9toK",
+        "TFS2LHNcrffdAVRHpDUpNvnmCHs78cSNbz",
+        "TFebC149jCDiow1MBphhfpHDLeMAKRNrqJ",
+        "TFh7Z4qmdiT7opAYYLmNVXQJtVCkAtg7Zh",
+        "TFqo5f16FJfSKesPxtGN4VN5HNZJebqMQX",
+        "TFtz6Ae6NNo9VvhnVrj6V1RyEFMtZQMh3r",
+        "TGLrjZc9c48iMFB4ZmDnSjSRMq27MXPg2k",
+        "TGNwKzHjYvYP2SwsrmCYrRRvCRdxQgLq1w",
+        "THPfLwEGvHVgRzi7EMnviAFy5WG1feDH1p",
+        "THfLaNMBAMz7xXnHoz5BkRMmrwuHKqfAfR",
+        "THstQuwNidzC4YeJ7uPowf55ZdVZtGcHJ5",
+        "TJCUwt9EKeTyzDw42658h8aYxQXScLdCZR",
+        "TJGVHmHVNuU1vsXGGALLoirPwoRZoMUuhg",
+        "TK7HUNru8YLMz7vv8kzWRPrE2ZSgZeCaHV",
+        "TKX6rgpGpGrJWzf1qXUUSNL5cYHQt7Z9rY",
+        "TL5WqcFX7XkhVLLwaXrdr57gnjC4stBeSG",
+        "TLC3piEQ5n4tcULKHqLTGhmYFUyHUVSxck",
+        "TLDtPq9PQsDuQunME8CSeVdYaLtRdrVgoJ",
+        "TLFqEhiG7RUSZ9x5iph99Ke5782dkgRnWf",
+        "TLj5ZRvem4DAdbZLTGU3qAbAdLQug57JVo",
+        "TMRxAJt87MVYnadWne53AxZFG1FPKGfoGz",
+        "TMfDhpUqW5W6HcMPXFaJfaiY271CYa51Hs",
+        "TMoMat6oyJLKxSb6SfQWBWc7q5PSm3Gr6U",
+        "TMocScwSbSn2cqRCHVkzZSEar3Jk5AsXgo",
+        "TMuBvwcgrTj6JysMmutXWaPjk1kREK2BDe",
+        "TN56YaCBymut2xoiRvy3v2qZ2pYgmBAtSo",
+        "TNHNySUf8LMzhzSiQnHCXCbgatscQbM4ZQ",
+        "TNKyDgjn2WHZwHhH2Mj5AGMnK4moBX9xQd",
+        "TNVbVXAgUT83Sv7E9oZwWutXqzs13sr6xN",
+        "TNmKrdYLPtFwPNWJUjrXdkQw4gSwpszUJd",
+        "TNsMJKvAtqiWntAnrcS8jkugL37FGzoqss",
+        "TNzvDTvcQTaY9jFrv85JnqibnGcudePj1z",
+        "TPCnxv28xNbvtAaEppddvnfkjQpaFeAkV3",
+        "TPH1ehJuNY8cRuJgWTXoGuzkVpK5ckueLF",
+        "TPTFrDhx5tntyp5mRX423DaAe8aLDMUs31",
+        "TPcwqbJ3ViWMUQMiKfMjDM7VTiCzdRu1cH",
+        "TPkNp2Z5KiA1sLWpPMWsfNErVo2dHxc4iy",
+        "TPnUDsrLYZg1UXGkpXSmhFEY5J5etfzE9S",
+        "TPwjq8YuABThppKM5ppsuagBFwDhzpnY11",
+        "TQ8a74SiDig3EDSC14tosLACWLbvaNYwCJ",
+        "TQVZEuLHacexyJX3nZStaPzxceS63C9bax",
+        "TQb6Pc4PmfUdUokLq5ygNioj4PnodNak9b",
+        "TQetJ6xMqvv2Fu4ftD9UdBhuaKem5HbMou",
+        "TQt3dWHiPdaKioG7nwovoTDUtxfimyuxYa",
+        "TR3yiEuFrbBnP8X5DKYFjRxCwbxcYyftD4",
+        "TR83KsDjUKeds62PcAgo7BfhPJPSpMk7Ba",
+        "TRWDtgCfXzTcMv8W6iJxh6umeqeF3zG7n5",
+        "TRZvMk2D4fmjGjtuZHRVpgw6yjk8NcjsHV",
+        "TRmrnQiUY1ofMcTQUXvgeauKcZPnmwUeUR",
+        "TRqbVMHWck3j2vKzA16L69v3cwuoyQSY8L",
+        "TS729BUXeZWBhJGPKCdK75q7VU4nhkJkYT",
+        "TSE5NWTJckiN8hJCUzwB3RgsMbdF4uCrmr",
+        "TSFCGGbR57b56c4MXdiW5gzpD8j6cmimgo",
+        "TSSQDgExKUELagzAKTAcoLMviq4SZ1eTFm",
+        "TSbGiFzG9xFXUYgGA6RwbS3jvKNpeA4c3R",
+        "TSi1d66cgg3cPm9L6c2ZD8K1381XusSjkc",
+        "TTrJwfL8SCSWBXWAPcZV8Pd5fZf1rznRhz",
+        "TTs7KRq39547ruAsxb9brAPuTLy7h3U6H1",
+        "TTuDmNhu8A6koPJRUd8Q5RnsT1FMfrZnoj",
+        "TU8hJXgHdxWuj4DaaBKQFUwDeB8B5Xacke",
+        "TUErmQ9GtRDGC4g4L5wjWS55Ju5hYfR3sa",
+        "TUa7BcRjT3eT7kPyNWPvHQkz4qF9v68D7A",
+        "TUcNB6c22JmcwXbbbuv9HVPeVqv5HSiTwQ",
+        "TUcjuVB6RFvsMgE352Kdc3VHvFvteti97B",
+        "TUfq9hfP7qUDMoJbzkjG4GPtNxhZewqk8Z",
+        "TUoixKFaWVsHxGWgnYyMzpkrT22YqU7VvH",
+        "TUyo1Kfnnjr2iMQdZxLWPX1U8Xiy1Wz5z5",
+        "TV62LkiP1GiNdFCJEdY3xf6GdNLCCi6mfu",
+        "TV6cvFEMcfxGsWqgxpBrXZ35MkhdtdhT3G",
+        "TVJ4B5R8c8dS65NtUXpZPMGUpCRq8BQUrC",
+        "TVUS1CVQnnzoJG8PBWkcWyf7DkLrS8yh5Z",
+        "TVXHp8bMrpRd5HGy3w1yu9f87qwRrMHFp8",
+        "TVXP7Aj5KFUPKMQUrsU6F3wUsyiLiUaUje",
+        "TVgJTK9qPg7wGTyeTG2MYF8aKMEx883xYU",
+        "TVttWTHTCU9kULP51m9BaHpmCW8H1BJJNQ",
+        "TW9mABkenngQyJBqce5khR9fNCBF5gsBFQ",
+        "TWAfC6htS1FyFv1r3aKENuD8DQGMzBbP8L",
+        "TWBqpQLDPCrXgRW1X9yFqR8NFfjyFSq5k4",
+        "TWdqVcA3NyrNv71NgbMwKv3C5XMxj4XjSp",
+        "TWoRwYzsifrD79DHDpTHC8fq787MvH9Qro",
+        "TWumrtaEaPCv8Bs9mXqKkhY5sZVd78QAdS",
+        "TWxoDF6qvjMUeTYRimaiARGsJTUnjrzZn3",
+        "TX1zyMrYZNbtQx7yPZp4adZV5NbToGNrkS",
+        "TXHb3BkGgYmygyS14MJKX8kTcFGT7dXN4r",
+        "TXR1nhqAek4c5Dq9EfjQLarcBWR9Jp6N7m",
+        "TXgm2Pej4dHzh6oAJvaxAVFDevgGJqfSKr",
+        "TXoVNrqm11FFVKcF1vEND64gibVkr1HwAR",
+        "TXw4d7BseHBn6sneMUzm4nEdfPVjuJGEH9",
+        "TYAiWf2KhXrGuWxmCPaJgC6zNYwFuKtioi",
+        "TYVveapkRkm5RHcDNPU9QnPk8N5RdsS4iY",
+        "TYvR9x3Dqx39s9rooaSAHwVwF8psBrcFBV"
+      ],
+      "labels": {
+        "TA3rH2A7iHnm6pKH8gr9cK1EZnShnmZdFg": "OFAC SDN listed (TRX)",
+        "TA82wQ77kb9DieW4C8q7C4KwMfnCzfziqN": "OFAC SDN listed (TRX)",
+        "TAgZxxuvfuKYJY5UPC1DXF8NPHbKtTzEGu": "OFAC SDN listed (TRX)",
+        "TAwNQN5tmzJJ694PPuoFUxQY13quBs8YgA": "OFAC SDN listed (TRX)",
+        "TAyyw6ZoTZexvTcN7WRR9t79JUFgSAvkL8": "OFAC SDN listed (TRX)",
+        "TB1Bcv3x8mg7PVV4nVM48pgHJKcYboTypU": "OFAC SDN listed (TRX)",
+        "TB5J8W166YTUmtpUsy4XnNTKLVtesuE9eV": "OFAC SDN listed (TRX)",
+        "TBJqexr1FfGxVKhDsKeou6FVLBW1aS1Ny7": "OFAC SDN listed (TRX)",
+        "TBKq3SzXigsGhQNzdCYocpt8RzoMh3uxAr": "OFAC SDN listed (TRX)",
+        "TBfVDwNS6hC2Ln2qTLTRKMMPddscFEhhrU": "OFAC SDN listed (TRX)",
+        "TBhR5MLrTsNZ8FUyKgzdrCjWkYD2orYLdx": "OFAC SDN listed (TRX)",
+        "TBhTMBAaEWiTtMgMdJ97ZmYotgHeY543cc": "OFAC SDN listed (TRX)",
+        "TBmqXsFNYTMkyw9jVGBAecGaLyLwbxFTM1": "OFAC SDN listed (TRX)",
+        "TBtRqkiFzyuwe8nSAGQghxygAfwAF5eERq": "OFAC SDN listed (TRX)",
+        "TByksCkUtMaYwHCSaetmAGufpeyfdXBrJk": "OFAC SDN listed (TRX)",
+        "TC7vaJsxZteEEnnm2EFm9BRSZvezvsuA86": "OFAC SDN listed (TRX)",
+        "TCCryMcQb5A5FSYkmcVy26Nd8J1FWHtfWh": "OFAC SDN listed (TRX)",
+        "TCEe3McjK9FWby8YsNmtRDwJt1x2s5dFTL": "OFAC SDN listed (TRX)",
+        "TCUTmWspsaJb3U5JUs5AhVcGwaftyK1qtp": "OFAC SDN listed (TRX)",
+        "TCXihiScsAodR942Xq45df9qQAdr5nhkjQ": "OFAC SDN listed (TRX)",
+        "TCk1g37N3x6PDda63waydNQwqTUzFNpsrR": "OFAC SDN listed (TRX)",
+        "TCn9wM828B1GtsVn8kUaCvoE3RpfCAmtEB": "OFAC SDN listed (TRX)",
+        "TCqKhk7MpPnGH3UfygE1TRzUo92a5tuVy6": "OFAC SDN listed (TRX)",
+        "TCudJgJ14kk3Ss2PEgsT15frztKpyG7HEh": "OFAC SDN listed (TRX)",
+        "TCyAE8Lxa1rmTThhE5Z3X95PC9rgMrReMX": "OFAC SDN listed (TRX)",
+        "TD7TXyvmjPfJkfhJuQ58NXA9dX9q81mqAp": "OFAC SDN listed (TRX)",
+        "TDHJNJHosn6xNDxMecFZwXyTzE9bYGXp9L": "OFAC SDN listed (TRX)",
+        "TDSGtCciE9yFKYzDj1kBBc3F7gosguDqwC": "OFAC SDN listed (TRX)",
+        "TDX3dFNPvJeA9eVLLNqf1ixr4U2ktcDmoD": "OFAC SDN listed (TRX)",
+        "TDXBEozXRJy7eBYNCoqrDMRCx5QBN4jCCt": "OFAC SDN listed (TRX)",
+        "TDhtVUnmYwWfzWVrnzryr3fbQo8VTvj4ji": "OFAC SDN listed (TRX)",
+        "TDi9s3GeAtFBbUvGxqXiZnxiaH9QpqjYFn": "OFAC SDN listed (TRX)",
+        "TDxXXmCELgrb5VwYobDMyTKVTTdY9LjEjx": "OFAC SDN listed (TRX)",
+        "TE5R3hJ6REap6vh14YAqjXczKrYaiteTy3": "OFAC SDN listed (TRX)",
+        "TE5paMkU1hPr8BdjkSJLvEyUBxjKKSx1H6": "OFAC SDN listed (TRX)",
+        "TE6VgR7rAuY4kuzCjdSVCZFXPjjzSQYY7X": "OFAC SDN listed (TRX)",
+        "TEBHpD6iiAqhyS4w7zZFmD1rrv65a5HVTD": "OFAC SDN listed (TRX)",
+        "TEKeY9i4CcVySJMmhuh2AxZhtgTmugYUMW": "OFAC SDN listed (TRX)",
+        "TER8k4zWt3byuHyvyBkLstz3QVUUuBs9pt": "OFAC SDN listed (TRX)",
+        "TETfViHWf9ZNB6WJgZBRMB48pTaBFo5Rmd": "OFAC SDN listed (TRX)",
+        "TEtLieZwyjJTth7S5EJqUNjtSbM1ui9toK": "OFAC SDN listed (TRX)",
+        "TFS2LHNcrffdAVRHpDUpNvnmCHs78cSNbz": "OFAC SDN listed (TRX)",
+        "TFebC149jCDiow1MBphhfpHDLeMAKRNrqJ": "OFAC SDN listed (TRX)",
+        "TFh7Z4qmdiT7opAYYLmNVXQJtVCkAtg7Zh": "OFAC SDN listed (TRX)",
+        "TFqo5f16FJfSKesPxtGN4VN5HNZJebqMQX": "OFAC SDN listed (TRX)",
+        "TFtz6Ae6NNo9VvhnVrj6V1RyEFMtZQMh3r": "OFAC SDN listed (TRX)",
+        "TGLrjZc9c48iMFB4ZmDnSjSRMq27MXPg2k": "OFAC SDN listed (TRX)",
+        "TGNwKzHjYvYP2SwsrmCYrRRvCRdxQgLq1w": "OFAC SDN listed (TRX)",
+        "THPfLwEGvHVgRzi7EMnviAFy5WG1feDH1p": "OFAC SDN listed (TRX)",
+        "THfLaNMBAMz7xXnHoz5BkRMmrwuHKqfAfR": "OFAC SDN listed (TRX)",
+        "THstQuwNidzC4YeJ7uPowf55ZdVZtGcHJ5": "OFAC SDN listed (TRX)",
+        "TJCUwt9EKeTyzDw42658h8aYxQXScLdCZR": "OFAC SDN listed (TRX)",
+        "TJGVHmHVNuU1vsXGGALLoirPwoRZoMUuhg": "OFAC SDN listed (TRX)",
+        "TK7HUNru8YLMz7vv8kzWRPrE2ZSgZeCaHV": "OFAC SDN listed (TRX)",
+        "TKX6rgpGpGrJWzf1qXUUSNL5cYHQt7Z9rY": "OFAC SDN listed (TRX)",
+        "TL5WqcFX7XkhVLLwaXrdr57gnjC4stBeSG": "OFAC SDN listed (TRX)",
+        "TLC3piEQ5n4tcULKHqLTGhmYFUyHUVSxck": "OFAC SDN listed (TRX)",
+        "TLDtPq9PQsDuQunME8CSeVdYaLtRdrVgoJ": "OFAC SDN listed (TRX)",
+        "TLFqEhiG7RUSZ9x5iph99Ke5782dkgRnWf": "OFAC SDN listed (TRX)",
+        "TLj5ZRvem4DAdbZLTGU3qAbAdLQug57JVo": "OFAC SDN listed (TRX)",
+        "TMRxAJt87MVYnadWne53AxZFG1FPKGfoGz": "OFAC SDN listed (TRX)",
+        "TMfDhpUqW5W6HcMPXFaJfaiY271CYa51Hs": "OFAC SDN listed (TRX)",
+        "TMoMat6oyJLKxSb6SfQWBWc7q5PSm3Gr6U": "OFAC SDN listed (TRX)",
+        "TMocScwSbSn2cqRCHVkzZSEar3Jk5AsXgo": "OFAC SDN listed (TRX)",
+        "TMuBvwcgrTj6JysMmutXWaPjk1kREK2BDe": "OFAC SDN listed (TRX)",
+        "TN56YaCBymut2xoiRvy3v2qZ2pYgmBAtSo": "OFAC SDN listed (TRX)",
+        "TNHNySUf8LMzhzSiQnHCXCbgatscQbM4ZQ": "OFAC SDN listed (TRX)",
+        "TNKyDgjn2WHZwHhH2Mj5AGMnK4moBX9xQd": "OFAC SDN listed (TRX)",
+        "TNVbVXAgUT83Sv7E9oZwWutXqzs13sr6xN": "OFAC SDN listed (TRX)",
+        "TNmKrdYLPtFwPNWJUjrXdkQw4gSwpszUJd": "OFAC SDN listed (TRX)",
+        "TNsMJKvAtqiWntAnrcS8jkugL37FGzoqss": "OFAC SDN listed (TRX)",
+        "TNzvDTvcQTaY9jFrv85JnqibnGcudePj1z": "OFAC SDN listed (TRX)",
+        "TPCnxv28xNbvtAaEppddvnfkjQpaFeAkV3": "OFAC SDN listed (TRX)",
+        "TPH1ehJuNY8cRuJgWTXoGuzkVpK5ckueLF": "OFAC SDN listed (TRX)",
+        "TPTFrDhx5tntyp5mRX423DaAe8aLDMUs31": "OFAC SDN listed (TRX)",
+        "TPcwqbJ3ViWMUQMiKfMjDM7VTiCzdRu1cH": "OFAC SDN listed (TRX)",
+        "TPkNp2Z5KiA1sLWpPMWsfNErVo2dHxc4iy": "OFAC SDN listed (TRX)",
+        "TPnUDsrLYZg1UXGkpXSmhFEY5J5etfzE9S": "OFAC SDN listed (TRX)",
+        "TPwjq8YuABThppKM5ppsuagBFwDhzpnY11": "OFAC SDN listed (TRX)",
+        "TQ8a74SiDig3EDSC14tosLACWLbvaNYwCJ": "OFAC SDN listed (TRX)",
+        "TQVZEuLHacexyJX3nZStaPzxceS63C9bax": "OFAC SDN listed (TRX)",
+        "TQb6Pc4PmfUdUokLq5ygNioj4PnodNak9b": "OFAC SDN listed (TRX)",
+        "TQetJ6xMqvv2Fu4ftD9UdBhuaKem5HbMou": "OFAC SDN listed (TRX)",
+        "TQt3dWHiPdaKioG7nwovoTDUtxfimyuxYa": "OFAC SDN listed (TRX)",
+        "TR3yiEuFrbBnP8X5DKYFjRxCwbxcYyftD4": "OFAC SDN listed (TRX)",
+        "TR83KsDjUKeds62PcAgo7BfhPJPSpMk7Ba": "OFAC SDN listed (TRX)",
+        "TRWDtgCfXzTcMv8W6iJxh6umeqeF3zG7n5": "OFAC SDN listed (TRX)",
+        "TRZvMk2D4fmjGjtuZHRVpgw6yjk8NcjsHV": "OFAC SDN listed (TRX)",
+        "TRmrnQiUY1ofMcTQUXvgeauKcZPnmwUeUR": "OFAC SDN listed (TRX)",
+        "TRqbVMHWck3j2vKzA16L69v3cwuoyQSY8L": "OFAC SDN listed (TRX)",
+        "TS729BUXeZWBhJGPKCdK75q7VU4nhkJkYT": "OFAC SDN listed (TRX)",
+        "TSE5NWTJckiN8hJCUzwB3RgsMbdF4uCrmr": "OFAC SDN listed (TRX)",
+        "TSFCGGbR57b56c4MXdiW5gzpD8j6cmimgo": "OFAC SDN listed (TRX)",
+        "TSSQDgExKUELagzAKTAcoLMviq4SZ1eTFm": "OFAC SDN listed (TRX)",
+        "TSbGiFzG9xFXUYgGA6RwbS3jvKNpeA4c3R": "OFAC SDN listed (TRX)",
+        "TSi1d66cgg3cPm9L6c2ZD8K1381XusSjkc": "OFAC SDN listed (TRX)",
+        "TTrJwfL8SCSWBXWAPcZV8Pd5fZf1rznRhz": "OFAC SDN listed (TRX)",
+        "TTs7KRq39547ruAsxb9brAPuTLy7h3U6H1": "OFAC SDN listed (TRX)",
+        "TTuDmNhu8A6koPJRUd8Q5RnsT1FMfrZnoj": "OFAC SDN listed (TRX)",
+        "TU8hJXgHdxWuj4DaaBKQFUwDeB8B5Xacke": "OFAC SDN listed (TRX)",
+        "TUErmQ9GtRDGC4g4L5wjWS55Ju5hYfR3sa": "OFAC SDN listed (TRX)",
+        "TUa7BcRjT3eT7kPyNWPvHQkz4qF9v68D7A": "OFAC SDN listed (TRX)",
+        "TUcNB6c22JmcwXbbbuv9HVPeVqv5HSiTwQ": "OFAC SDN listed (TRX)",
+        "TUcjuVB6RFvsMgE352Kdc3VHvFvteti97B": "OFAC SDN listed (TRX)",
+        "TUfq9hfP7qUDMoJbzkjG4GPtNxhZewqk8Z": "OFAC SDN listed (TRX)",
+        "TUoixKFaWVsHxGWgnYyMzpkrT22YqU7VvH": "OFAC SDN listed (TRX)",
+        "TUyo1Kfnnjr2iMQdZxLWPX1U8Xiy1Wz5z5": "OFAC SDN listed (TRX)",
+        "TV62LkiP1GiNdFCJEdY3xf6GdNLCCi6mfu": "OFAC SDN listed (TRX)",
+        "TV6cvFEMcfxGsWqgxpBrXZ35MkhdtdhT3G": "OFAC SDN listed (TRX)",
+        "TVJ4B5R8c8dS65NtUXpZPMGUpCRq8BQUrC": "OFAC SDN listed (TRX)",
+        "TVUS1CVQnnzoJG8PBWkcWyf7DkLrS8yh5Z": "OFAC SDN listed (TRX)",
+        "TVXHp8bMrpRd5HGy3w1yu9f87qwRrMHFp8": "OFAC SDN listed (TRX)",
+        "TVXP7Aj5KFUPKMQUrsU6F3wUsyiLiUaUje": "OFAC SDN listed (TRX)",
+        "TVgJTK9qPg7wGTyeTG2MYF8aKMEx883xYU": "OFAC SDN listed (TRX)",
+        "TVttWTHTCU9kULP51m9BaHpmCW8H1BJJNQ": "OFAC SDN listed (TRX)",
+        "TW9mABkenngQyJBqce5khR9fNCBF5gsBFQ": "OFAC SDN listed (TRX)",
+        "TWAfC6htS1FyFv1r3aKENuD8DQGMzBbP8L": "OFAC SDN listed (TRX)",
+        "TWBqpQLDPCrXgRW1X9yFqR8NFfjyFSq5k4": "OFAC SDN listed (TRX)",
+        "TWdqVcA3NyrNv71NgbMwKv3C5XMxj4XjSp": "OFAC SDN listed (TRX)",
+        "TWoRwYzsifrD79DHDpTHC8fq787MvH9Qro": "OFAC SDN listed (TRX)",
+        "TWumrtaEaPCv8Bs9mXqKkhY5sZVd78QAdS": "OFAC SDN listed (TRX)",
+        "TWxoDF6qvjMUeTYRimaiARGsJTUnjrzZn3": "OFAC SDN listed (TRX)",
+        "TX1zyMrYZNbtQx7yPZp4adZV5NbToGNrkS": "OFAC SDN listed (TRX)",
+        "TXHb3BkGgYmygyS14MJKX8kTcFGT7dXN4r": "OFAC SDN listed (TRX)",
+        "TXR1nhqAek4c5Dq9EfjQLarcBWR9Jp6N7m": "OFAC SDN listed (TRX)",
+        "TXgm2Pej4dHzh6oAJvaxAVFDevgGJqfSKr": "OFAC SDN listed (TRX)",
+        "TXoVNrqm11FFVKcF1vEND64gibVkr1HwAR": "OFAC SDN listed (TRX)",
+        "TXw4d7BseHBn6sneMUzm4nEdfPVjuJGEH9": "OFAC SDN listed (TRX)",
+        "TYAiWf2KhXrGuWxmCPaJgC6zNYwFuKtioi": "OFAC SDN listed (TRX)",
+        "TYVveapkRkm5RHcDNPU9QnPk8N5RdsS4iY": "OFAC SDN listed (TRX)",
+        "TYvR9x3Dqx39s9rooaSAHwVwF8psBrcFBV": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=18647",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: FTO, SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "KAYVANPOUR, Siavash",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TPgxjjB6AJeMSQFngbUM6dMMxPHa9GEtYa"
+      ],
+      "labels": {
+        "TPgxjjB6AJeMSQFngbUM6dMMxPHa9GEtYa": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58284",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: IRGC, SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "MARTINEZ ARMENTA, Carlos Javier",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TCifMAMwst3oEJx8GaNfqZw75dkFUa8vjG"
+      ],
+      "labels": {
+        "TCifMAMwst3oEJx8GaNfqZw75dkFUa8vjG": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58254",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT, TCO. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "MARTINEZ PIRONA, Oscar Leonardo",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TDxZ1XTZCmqkJJW2eJT362z6omRchJyGBX"
+      ],
+      "labels": {
+        "TDxZ1XTZCmqkJJW2eJT362z6omRchJyGBX": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58260",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT, TCO. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "MEJIA CASTILLO, Alejandro",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TWJmTGhquvdp1jhBmgeGxBBwefteGZUQYW"
+      ],
+      "labels": {
+        "TWJmTGhquvdp1jhBmgeGxBBwefteGZUQYW": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58255",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT, TCO. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "MESRI, Behzad",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TAbbVaBKgH4VBLXgWqACuwoKF4cH1HinQh",
+        "TEsxMcVocweTM82Mdmc5diKC6qyCWqSpPv"
+      ],
+      "labels": {
+        "TAbbVaBKgH4VBLXgWqACuwoKF4cH1HinQh": "OFAC SDN listed (TRX)",
+        "TEsxMcVocweTM82Mdmc5diKC6qyCWqSpPv": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=24003",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2, HRIT-IR. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "OBERTAS, Vitold Viktorovich",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TCV4qdpTxoMyqkn7sSPeRrXmhH5JFxMvmT",
+        "TFksjBcHPYqgAax2USheQuaT1ydRKyZRdg",
+        "TQCBdU4K92oxLAkzwexZpqVZJhmPbtLYMm"
+      ],
+      "labels": {
+        "TCV4qdpTxoMyqkn7sSPeRrXmhH5JFxMvmT": "OFAC SDN listed (TRX)",
+        "TFksjBcHPYqgAax2USheQuaT1ydRKyZRdg": "OFAC SDN listed (TRX)",
+        "TQCBdU4K92oxLAkzwexZpqVZJhmPbtLYMm": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58889",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: DPRK2. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "OBSHCHESTVO S OGRANICHENNOI OTVETSTVENNOSTYU KONSTRUKTORSKOE BYURO VOSTOK",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TLM3zA3EWycoDX4ZX4gKze7sgfbdkntTum"
+      ],
+      "labels": {
+        "TLM3zA3EWycoDX4ZX4gKze7sgfbdkntTum": "OFAC SDN listed (USDT)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=50110",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: RUSSIA-EO14024. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "OKO DESIGN BUREAU",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TFdTr9C3BqQrzKBXqSxJfAZFTh8UwBAfSg"
+      ],
+      "labels": {
+        "TFdTr9C3BqQrzKBXqSxJfAZFTh8UwBAfSg": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=48432",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: RUSSIA-EO14024. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "OLD VECTOR LLC",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TCFD8N3vM5b4Gr5f1kkajQsodRVNyyAq1d"
+      ],
+      "labels": {
+        "TCFD8N3vM5b4Gr5f1kkajQsodRVNyyAq1d": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=55046",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "RASHEVSKYI, Dmytro",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TBFW9gF4oDX5cG44gS7AoxQeujScmm3z6h",
+        "TTLRNgLpz5H5tLPuNU4FViUs7zmmAtyvzW"
+      ],
+      "labels": {
+        "TBFW9gF4oDX5cG44gS7AoxQeujScmm3z6h": "OFAC SDN listed (TRX)",
+        "TTLRNgLpz5H5tLPuNU4FViUs7zmmAtyvzW": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=57978",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER4. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "SAYYED, Sadiq Abbas Habib",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TDFtJtyLPgN3oWUoHh23oJox3T5V5nR11K"
+      ],
+      "labels": {
+        "TDFtJtyLPgN3oWUoHh23oJox3T5V5nR11K": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=55447",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "SHAFIU, Ali",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TVacWx7F5wgMgn49L5frDf9KLgdYy8nPHL"
+      ],
+      "labels": {
+        "TVacWx7F5wgMgn49L5frDf9KLgdYy8nPHL": "OFAC SDN listed (USDT)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=44445",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "SHEN, Xingbiao",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TEAqwfMhXLaomXhZ8KeMhx3njGmQEDnsUR"
+      ],
+      "labels": {
+        "TEAqwfMhXLaomXhZ8KeMhx3njGmQEDnsUR": "OFAC SDN listed (USDT)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=45312",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "SHPS SHELBIT",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TXN3hVukebhyYR31YPCYd7aJAvmUeXu1ab"
+      ],
+      "labels": {
+        "TXN3hVukebhyYR31YPCYd7aJAvmUeXu1ab": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58287",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "SIM, Hyon Sop",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TGXE9dGWawjfd3xqFSho1h1bRbRv9wUGrF",
+        "TK17wfSPp32RWrnzZPrGpv7TxdNFvvvE2s",
+        "TNTFhgFoKH4srBMiWbfrVFqP2AThSmdwf1",
+        "TPDLpXxPcaSsupEZ3yrVksmNkYP5SLeKxu",
+        "TXhf9nU9bjo1j9z5qEesHdr6gtdndfnA4T",
+        "TYeQD2VddTZ9NkFkAnT9DD8cUGetGUQZB2"
+      ],
+      "labels": {
+        "TGXE9dGWawjfd3xqFSho1h1bRbRv9wUGrF": "OFAC SDN listed (TRX)",
+        "TK17wfSPp32RWrnzZPrGpv7TxdNFvvvE2s": "OFAC SDN listed (TRX)",
+        "TNTFhgFoKH4srBMiWbfrVFqP2AThSmdwf1": "OFAC SDN listed (TRX)",
+        "TPDLpXxPcaSsupEZ3yrVksmNkYP5SLeKxu": "OFAC SDN listed (TRX)",
+        "TXhf9nU9bjo1j9z5qEesHdr6gtdndfnA4T": "OFAC SDN listed (TRX)",
+        "TYeQD2VddTZ9NkFkAnT9DD8cUGetGUQZB2": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=42498",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: NPWMD. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "SOKOLOVSKI, Rolan",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TBcLqqqyZjNj1ptuXFgj5H768NhNU5nDyn",
+        "TCu5onCzXuqxjvVzdB2tR4FLuF66d4yRqf"
+      ],
+      "labels": {
+        "TBcLqqqyZjNj1ptuXFgj5H768NhNU5nDyn": "OFAC SDN listed (TRX)",
+        "TCu5onCzXuqxjvVzdB2tR4FLuF66d4yRqf": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=56360",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "TASK FORCE RUSICH",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TX5GV4DyfxNB3rPkzZJhmqZ1efVmL4rEqG"
+      ],
+      "labels": {
+        "TX5GV4DyfxNB3rPkzZJhmqZ1efVmL4rEqG": "OFAC SDN listed (USDT)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=38665",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: RUSSIA-EO14024. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "TSORIS, Almpertos",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TJCBpxZ3yC7C7oegSRZMFxBcscmUVeSA36"
+      ],
+      "labels": {
+        "TJCBpxZ3yC7C7oegSRZMFxBcscmUVeSA36": "OFAC SDN listed (USDT)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58409",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: IRAN-EO13902. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "VARELA VILLAR, Alexandre",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TVwLtgUXyDhmcSoQ9x2z9QSua41f8mDFvU"
+      ],
+      "labels": {
+        "TVwLtgUXyDhmcSoQ9x2z9QSua41f8mDFvU": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58806",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "WANG, Jiantong",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TMStbg5fgb4uTV7fK1gEYF9hKAzP3siPsG"
+      ],
+      "labels": {
+        "TMStbg5fgb4uTV7fK1gEYF9hKAzP3siPsG": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=45349",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "WANG, Yunhe",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TBHTJqAy4DhHhmT3dNceJYNRz4SdLofLre"
+      ],
+      "labels": {
+        "TBHTJqAy4DhHhmT3dNceJYNRz4SdLofLre": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=43421",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: CYBER2. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "WEDDING, Ryan James",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TAoLw5yD5XUoHWeBZRSZ1ExK9HMv2CiPvP",
+        "TPJ1JNX98MJpHueBJeF5SVSg85z8mYg1P1",
+        "TVNyvx2astt2AB1Us67ENjfMZeEXZeiuu6"
+      ],
+      "labels": {
+        "TAoLw5yD5XUoHWeBZRSZ1ExK9HMv2CiPvP": "OFAC SDN listed (TRX)",
+        "TPJ1JNX98MJpHueBJeF5SVSg85z8mYg1P1": "OFAC SDN listed (TRX)",
+        "TVNyvx2astt2AB1Us67ENjfMZeEXZeiuu6": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=56357",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "XIA, Fengbing",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TTKnV2S1295UrPr7N67Tp9ykNL7xX2Z4Uj"
+      ],
+      "labels": {
+        "TTKnV2S1295UrPr7N67Tp9ykNL7xX2Z4Uj": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=45350",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "XINBI GUARANTEE",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TAQPzv9941nVuTj4ng2vd6L11Re57r42pW",
+        "TAkpWPt2JZdiLSkG7ZX2VAQkZQsnGZ1nqh",
+        "TBEqQGTxXRWXXeqe7ZwmSB6hc5MMMMMMMM",
+        "TBKpozurdWLrbKkxtDqkveeq1dSB8Axj3V",
+        "TBNjCi1d5Ns6ec5aMp28LpfKcX7xTpykAN",
+        "TCoKgVdQbSyPnJnf9oNUNQn3dWMDD9wbQL",
+        "TDU61o35UEe5hdB3R16c116DrPSV4kiyKz",
+        "TEECjwHqVG8sDmM3VtscjuCaRe5p351MU7",
+        "TF7LUSoZQyDFxTFzCL11saBHAqMAyPh8dK",
+        "TG83Fk56S2mycAUMYHZyZp9wMg6DCf4bUn",
+        "TGSGw4aUeAMNCfD8WqLRLe8ErQiJ1vqghj",
+        "TGcewGsDLy7Fzc66kXXEB8Kh2b6u2XCvnV",
+        "TGjYoJLhfAiD2BRV9hwCeuHhZ54D3gLKTd",
+        "TGu8xk3u1QcA9FNCQZ4RUTvniiCjNkjXkA",
+        "TH1yknksde3pBY3oWVhUxVTbWbLqdafqYT",
+        "THH9JJNbLDN7qs1CyTxJQEjhC9y5FnZUhU",
+        "THifikwE6RtxYNWdcP9CWUjXS8Gh1xBCoa",
+        "TJ6NznpBV5uUpp5uZGDub9zD1999999999",
+        "TK3n8pGHvDTcK53mpfeDAMzdwjb22qvFU3",
+        "TKRNCETxbiMmyyMraCkgdXKdLr1ZkmKxV5",
+        "TLHWeZcDmXk6idnaGwsQ9CEmK24KpoGgRM",
+        "TM9c5uR2UKwd5fMySgaoYSjphRyi3AjAtc",
+        "TMdZfVVAsxKsbXGmV3kBnEgM69z3QHH3kz",
+        "TNUQ2rZSRjZaGhtbwaFZEvuaemMj5z5Fnm",
+        "TNwe3WoEX6XrQ5NPAeWPkvpTtdaf27XYxK",
+        "TPD4pmojFA2f2RvgnSDa7YCuGJ4BeS9yK2",
+        "TQhT3QWAbFiy6GEYuBrbK97uP3XVmTpRD8",
+        "TR983hNyUNgrNSB1xncG9thZNhgYpbNvSh",
+        "TRyQivSkQChryfnYnE1bUmJhnL3TvKUpvS",
+        "TSmcHwvTR27Ao4NN8HhPFCVcPU5aTEqLDt",
+        "TT4WKPQscK7fkxrPj1E9PjZp1HTVBUpoTm",
+        "TTWBrNgoooSs9HQQKMty3ZQDbS9LzgjNiH",
+        "TTWRf2MD6zJ26bS4uKCNrcp84aAr7AmTjm",
+        "TTYf9kcvABTSizXsdbC2E5co6jx9jvJ111",
+        "TThRMUSidD4gQeCnu56cFfCmqS421Nmbu7",
+        "TTjHn8qNVxazB3UroiekGRPuM2w2GwvNbn",
+        "TTmvr41Fa9LeWJQ8NKQ5t4wFUspgEA1mJF",
+        "TTrHak4biV5ZtNwN1K8oi7916CjmeVVeH8",
+        "TW5tokvhEfrb77z98Rc8HqbkzQJ6sxYtGX",
+        "TWHwre81Mv4hvupNdHnsYX9FPocm29dQQQ",
+        "TWPma8xH48AEN93x2krdukV9e1j6sPsBeS",
+        "TWqcMjV7Wq2RHe2CSiKQHpkn6A7B2AWUPe",
+        "TXHX2NUvcgft4zs6MkkUtdNVERPTavHDWN",
+        "TXT9atp8qBMXKbFYnRyWkM88UXYyobQNLP",
+        "TXka5xc6mEkcoVXR7F2TFDKernyLt3XyW4",
+        "TXtH3iUipk6DZnYNu3kgjDsnSSLHLz8ZZU",
+        "TYZKYK2fbvw3EAPES2daFvoV4DqPna43Jd",
+        "TYkE8VwX1SGHM3Q2CA29nka5U2F2khKAj5",
+        "TYq3iRujcBELXX89i9JY32UmLxcyZAJe7E",
+        "TYvjt4ZKfsipHjA52nzgjUjDBF622SLCih",
+        "TZ42sU5kQ2n5rLZ6PhEGkmfLtmHjoi2vpr",
+        "TZ8zsUe9M9tkhrFtfE7vMMmEwgVEF3n2UN"
+      ],
+      "labels": {
+        "TAQPzv9941nVuTj4ng2vd6L11Re57r42pW": "OFAC SDN listed (TRX)",
+        "TAkpWPt2JZdiLSkG7ZX2VAQkZQsnGZ1nqh": "OFAC SDN listed (TRX)",
+        "TBEqQGTxXRWXXeqe7ZwmSB6hc5MMMMMMMM": "OFAC SDN listed (TRX)",
+        "TBKpozurdWLrbKkxtDqkveeq1dSB8Axj3V": "OFAC SDN listed (TRX)",
+        "TBNjCi1d5Ns6ec5aMp28LpfKcX7xTpykAN": "OFAC SDN listed (TRX)",
+        "TCoKgVdQbSyPnJnf9oNUNQn3dWMDD9wbQL": "OFAC SDN listed (TRX)",
+        "TDU61o35UEe5hdB3R16c116DrPSV4kiyKz": "OFAC SDN listed (TRX)",
+        "TEECjwHqVG8sDmM3VtscjuCaRe5p351MU7": "OFAC SDN listed (TRX)",
+        "TF7LUSoZQyDFxTFzCL11saBHAqMAyPh8dK": "OFAC SDN listed (TRX)",
+        "TG83Fk56S2mycAUMYHZyZp9wMg6DCf4bUn": "OFAC SDN listed (TRX)",
+        "TGSGw4aUeAMNCfD8WqLRLe8ErQiJ1vqghj": "OFAC SDN listed (TRX)",
+        "TGcewGsDLy7Fzc66kXXEB8Kh2b6u2XCvnV": "OFAC SDN listed (TRX)",
+        "TGjYoJLhfAiD2BRV9hwCeuHhZ54D3gLKTd": "OFAC SDN listed (TRX)",
+        "TGu8xk3u1QcA9FNCQZ4RUTvniiCjNkjXkA": "OFAC SDN listed (TRX)",
+        "TH1yknksde3pBY3oWVhUxVTbWbLqdafqYT": "OFAC SDN listed (TRX)",
+        "THH9JJNbLDN7qs1CyTxJQEjhC9y5FnZUhU": "OFAC SDN listed (TRX)",
+        "THifikwE6RtxYNWdcP9CWUjXS8Gh1xBCoa": "OFAC SDN listed (TRX)",
+        "TJ6NznpBV5uUpp5uZGDub9zD1999999999": "OFAC SDN listed (TRX)",
+        "TK3n8pGHvDTcK53mpfeDAMzdwjb22qvFU3": "OFAC SDN listed (TRX)",
+        "TKRNCETxbiMmyyMraCkgdXKdLr1ZkmKxV5": "OFAC SDN listed (TRX)",
+        "TLHWeZcDmXk6idnaGwsQ9CEmK24KpoGgRM": "OFAC SDN listed (TRX)",
+        "TM9c5uR2UKwd5fMySgaoYSjphRyi3AjAtc": "OFAC SDN listed (TRX)",
+        "TMdZfVVAsxKsbXGmV3kBnEgM69z3QHH3kz": "OFAC SDN listed (TRX)",
+        "TNUQ2rZSRjZaGhtbwaFZEvuaemMj5z5Fnm": "OFAC SDN listed (TRX)",
+        "TNwe3WoEX6XrQ5NPAeWPkvpTtdaf27XYxK": "OFAC SDN listed (TRX)",
+        "TPD4pmojFA2f2RvgnSDa7YCuGJ4BeS9yK2": "OFAC SDN listed (TRX)",
+        "TQhT3QWAbFiy6GEYuBrbK97uP3XVmTpRD8": "OFAC SDN listed (TRX)",
+        "TR983hNyUNgrNSB1xncG9thZNhgYpbNvSh": "OFAC SDN listed (TRX)",
+        "TRyQivSkQChryfnYnE1bUmJhnL3TvKUpvS": "OFAC SDN listed (TRX)",
+        "TSmcHwvTR27Ao4NN8HhPFCVcPU5aTEqLDt": "OFAC SDN listed (TRX)",
+        "TT4WKPQscK7fkxrPj1E9PjZp1HTVBUpoTm": "OFAC SDN listed (TRX)",
+        "TTWBrNgoooSs9HQQKMty3ZQDbS9LzgjNiH": "OFAC SDN listed (TRX)",
+        "TTWRf2MD6zJ26bS4uKCNrcp84aAr7AmTjm": "OFAC SDN listed (TRX)",
+        "TTYf9kcvABTSizXsdbC2E5co6jx9jvJ111": "OFAC SDN listed (TRX)",
+        "TThRMUSidD4gQeCnu56cFfCmqS421Nmbu7": "OFAC SDN listed (TRX)",
+        "TTjHn8qNVxazB3UroiekGRPuM2w2GwvNbn": "OFAC SDN listed (TRX)",
+        "TTmvr41Fa9LeWJQ8NKQ5t4wFUspgEA1mJF": "OFAC SDN listed (TRX)",
+        "TTrHak4biV5ZtNwN1K8oi7916CjmeVVeH8": "OFAC SDN listed (TRX)",
+        "TW5tokvhEfrb77z98Rc8HqbkzQJ6sxYtGX": "OFAC SDN listed (TRX)",
+        "TWHwre81Mv4hvupNdHnsYX9FPocm29dQQQ": "OFAC SDN listed (TRX)",
+        "TWPma8xH48AEN93x2krdukV9e1j6sPsBeS": "OFAC SDN listed (TRX)",
+        "TWqcMjV7Wq2RHe2CSiKQHpkn6A7B2AWUPe": "OFAC SDN listed (TRX)",
+        "TXHX2NUvcgft4zs6MkkUtdNVERPTavHDWN": "OFAC SDN listed (TRX)",
+        "TXT9atp8qBMXKbFYnRyWkM88UXYyobQNLP": "OFAC SDN listed (TRX)",
+        "TXka5xc6mEkcoVXR7F2TFDKernyLt3XyW4": "OFAC SDN listed (TRX)",
+        "TXtH3iUipk6DZnYNu3kgjDsnSSLHLz8ZZU": "OFAC SDN listed (TRX)",
+        "TYZKYK2fbvw3EAPES2daFvoV4DqPna43Jd": "OFAC SDN listed (TRX)",
+        "TYkE8VwX1SGHM3Q2CA29nka5U2F2khKAj5": "OFAC SDN listed (TRX)",
+        "TYq3iRujcBELXX89i9JY32UmLxcyZAJe7E": "OFAC SDN listed (TRX)",
+        "TYvjt4ZKfsipHjA52nzgjUjDBF622SLCih": "OFAC SDN listed (TRX)",
+        "TZ42sU5kQ2n5rLZ6PhEGkmfLtmHjoi2vpr": "OFAC SDN listed (TRX)",
+        "TZ8zsUe9M9tkhrFtfE7vMMmEwgVEF3n2UN": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=58361",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: TCO. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "ZEDCEX EXCHANGE LTD",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TASWbk6X1wiTku5TMmMQYqYFvshVEtfJy8",
+        "TCA9vmjsYw9MtPKEwRBtGhKFRfr4CLxJAv",
+        "TCzq6m2zxnQkrZrf8cqYcK6bbXQYAfWYKC",
+        "TGsNFrgWfbGN2gX25Wcf8oTejtxtQkvmEx",
+        "TLvuvpfBKdxddxSsJefeiGCe9eVY8HUroE",
+        "TNuA5CQ6LB4jTHoNrjEeQZJmcmhQuHMbQ7",
+        "TTS9o5KkpGgH8cK9LofLmMAPYb5zfQvSNa"
+      ],
+      "labels": {
+        "TASWbk6X1wiTku5TMmMQYqYFvshVEtfJy8": "OFAC SDN listed (TRX)",
+        "TCA9vmjsYw9MtPKEwRBtGhKFRfr4CLxJAv": "OFAC SDN listed (TRX)",
+        "TCzq6m2zxnQkrZrf8cqYcK6bbXQYAfWYKC": "OFAC SDN listed (TRX)",
+        "TGsNFrgWfbGN2gX25Wcf8oTejtxtQkvmEx": "OFAC SDN listed (TRX)",
+        "TLvuvpfBKdxddxSsJefeiGCe9eVY8HUroE": "OFAC SDN listed (TRX)",
+        "TNuA5CQ6LB4jTHoNrjEeQZJmcmhQuHMbQ7": "OFAC SDN listed (TRX)",
+        "TTS9o5KkpGgH8cK9LofLmMAPYb5zfQvSNa": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=56865",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: IFSR, IRAN-EO13902, SDGT. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
+    },
+    {
+      "name": "ZHANG, Wei",
+      "kind": "sanctioned",
+      "chain": "tron",
+      "addresses": [
+        "TRBACioxdrdsYEZHvJWiUDZcMdBPpEe5Ub"
+      ],
+      "labels": {
+        "TRBACioxdrdsYEZHvJWiUDZcMdBPpEe5Ub": "OFAC SDN listed (TRX)"
+      },
+      "source": "US Treasury OFAC SDN list, Digital Currency Address entry",
+      "source_url": "https://sanctionssearch.ofac.treas.gov/Details.aspx?id=45391",
+      "retrieved_at": "2026-12-30",
+      "note": "SDN programs: ILLICIT-DRUGS-EO14059. Sanctions are an order, not a finding by a court, and the listing can be amended or removed: re-read the source before relying on it."
     }
   ]
 }

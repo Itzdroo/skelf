@@ -79,6 +79,7 @@ class D3PayloadSerializer:
                 risk_score=float(visible_graph.nodes[node_id].get("risk_score", 0.0)),
                 tx_hashes=list(visible_graph.nodes[node_id].get("tx_hashes", [])),
                 report_hint=visible_graph.nodes[node_id].get("report_hint"),
+                entity=visible_graph.nodes[node_id].get("entity"),
             )
             for node_id in node_ids
         ]
