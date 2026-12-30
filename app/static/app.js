@@ -710,7 +710,9 @@ function renderRankRow(row) {
 
   const score = document.createElement("span");
   score.className = "rank-score";
-  score.textContent = row.score.toFixed(2);
+  // Four decimals, the same as the case file: at two, four different scores all
+  // print as 1.00 and the strongest claim on the page becomes a rounding.
+  score.textContent = row.score.toFixed(4);
   const scoreLabel = document.createElement("span");
   scoreLabel.textContent = "score";
   score.append(scoreLabel);
@@ -2921,7 +2923,14 @@ function looksPlaceholderToken(value) {
 // alone would read as a token called ETH, and the two are different claims about
 // where the money went, so the line says which one it is.
 function nativeMark(assetStandard) {
-  return String(assetStandard || "").toUpperCase() === "NATIVE" ? " (native, the chain's own coin)" : "";
+  const standard = String(assetStandard || "").toUpperCase();
+  if (standard === "NATIVE") return " (native, the chain's own coin)";
+  // One NFT is one unit, and "1 BSIDE left" reads as value that left. The case
+  // file says which asset standard it is; the panel has to say it too.
+  if (standard === "ERC721" || standard === "ERC1155") {
+    return ` (an ${standard} token: one unit of a non-fungible asset, not a sum of money)`;
+  }
+  return "";
 }
 
 function tokenText(symbol, contract) {
