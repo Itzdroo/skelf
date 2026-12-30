@@ -480,13 +480,15 @@ function mlNoteWithFallback(ml) {
  *
  * The artifact carries provisional: true and the card explains what it means,
  * but neither is where a reader meets a score. The flag is only worth carrying
- * if the ranking says it, and the fact that matters is not the word: it is that
- * the one false-positive measurement was taken before the frozen set and the
- * read path changed and has never been re-taken.
+ * if the ranking says it, and the fact that matters is not the word: it is the
+ * number beside it. The false-positive measurement was re-taken on the shipped
+ * build on 30 December 2026 and came out worse than the probe it replaced, so
+ * the sentence states the figure rather than pointing at a measurement the
+ * reader cannot see.
  */
 const PROVISIONAL_SENTENCE =
-  "The model is provisional. Its only false-positive measurement was taken on 16 December 2026, " +
-  "before the frozen set and the read path changed, and it has not been re-taken.";
+  "The model is provisional. On 126 ordinary wallets it never saw, 6.3% land in the high band, " +
+  "and the precision figures are measured on a sample missing the busiest ordinary wallets.";
 
 function renderMlRisk(ml, metadata = {}) {
   const panel = document.querySelector("#ml-panel");

@@ -109,6 +109,39 @@ def main() -> None:
         report[f"{name}_band_count"] = len(flagged)
         report[f"{name}_band_scam"] = sum(1 for _s, label in flagged if label == 1)
 
+    # False positives are the cost this model is judged on: an ordinary wallet
+    # in the high band is an investigator sent after someone innocent. The card
+    # quotes these two figures, so they are computed here rather than by hand.
+    ordinary = [score for score, label in scored if label == 0]
+    if ordinary:
+        report["ordinary_count"] = len(ordinary)
+        report["ordinary_mean_score"] = round(sum(ordinary) / len(ordinary), 4)
+        report["ordinary_median_score"] = round(sorted(ordinary)[len(ordinary) // 2], 4)
+        report["ordinary_high_band_count"] = sum(1 for s in ordinary if s >= model.high_band)
+        report["ordinary_high_band_share"] = round(
+            100 * report["ordinary_high_band_count"] / len(ordinary), 1
+        )
+    scam = [score for score, label in scored if label == 1]
+    if scam:
+        report["scam_high_band_share"] = round(
+            100 * sum(1 for s in scam if s >= model.high_band) / len(scam), 1
+        )
+    # The rows left out of the headline figure are reported beside it, because a
+    # rate quoted without them is the one that flatters itself.
+    censored_ordinary = [
+        model.score(row["features"])[0]
+        for row in censored_rows
+        if int(row["label"]) == 0
+    ]
+    if censored_ordinary:
+        report["censored_ordinary_count"] = len(censored_ordinary)
+        report["censored_ordinary_mean_score"] = round(
+            sum(censored_ordinary) / len(censored_ordinary), 4
+        )
+        report["censored_ordinary_high_band_share"] = round(
+            100 * sum(1 for s in censored_ordinary if s >= model.high_band) / len(censored_ordinary), 1
+        )
+
     if args.json:
         print(json.dumps(report, indent=2))
     else:
@@ -126,6 +159,17 @@ def main() -> None:
         for name in bands:
             print(f"  {name} band: {report[name + '_band_count']} wallets, "
                   f"{report[name + '_band_scam']} of them scam")
+        if report.get("ordinary_count"):
+            print(f"  ordinary wallets: {report['ordinary_count']}, mean score "
+                  f"{report['ordinary_mean_score']}, median {report['ordinary_median_score']}, "
+                  f"{report['ordinary_high_band_share']}% in the high band "
+                  f"({report['ordinary_high_band_count']} of {report['ordinary_count']}), "
+                  f"against {report.get('scam_high_band_share')}% of scam wallets")
+        if report.get("censored_ordinary_count"):
+            print(f"  censored ordinary wallets, excluded above: "
+                  f"{report['censored_ordinary_count']}, mean "
+                  f"{report['censored_ordinary_mean_score']}, "
+                  f"{report['censored_ordinary_high_band_share']}% in the high band")
 
 
 if __name__ == "__main__":
