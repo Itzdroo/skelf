@@ -132,6 +132,13 @@ class AnalysisBudget:
     def check(self, stage: str) -> None:
         if self.elapsed <= self.seconds:
             return
+        if self.stopped_reason:
+            # The walk already stopped itself and kept what it read. Raising now
+            # would throw that away and hand the reader the nothing this guard
+            # exists to avoid, so the rest of the report is allowed a grace
+            # period to be built from the partial trace - and no more.
+            if self.elapsed <= self.seconds * 1.25:
+                return
         raise AnalysisTimeoutError(
             f"The trace passed its {int(self.seconds)}-second budget at {stage} and was stopped. "
             "Narrow the block window, lower the trace depth, or start from a smaller wallet.",
