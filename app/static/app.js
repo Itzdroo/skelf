@@ -3308,15 +3308,66 @@ function debounce(callback, delay) {
    admin endpoints with it. It is not a login: anyone without the key gets 403.
 */
 
-const ownerToggle = document.querySelector("#owner-toggle");
-const ownerPanel = document.querySelector("#owner-panel");
-const ownerForm = document.querySelector("#owner-form");
-const ownerKey = document.querySelector("#owner-key");
-const ownerSubmit = document.querySelector("#owner-submit");
-const ownerSignout = document.querySelector("#owner-signout");
-const ownerStatus = document.querySelector("#owner-status");
-const ownerSummary = document.querySelector("#owner-summary");
+// The owner numbers are Dhruv's own analytics view. The key field used to sit in
+// the served HTML on a public page, where it read as unfinished to a lead who had
+// just been pitched and advertised that there is an admin view worth guessing a
+// key for. None of it ships now: it is built only when the page is asked for it,
+// with ?owner=1 on the URL or Ctrl/Cmd + Shift + O.
 const OWNER_KEY_STORAGE = "skelf.owner.key";
+const OWNER_REQUESTED = new URLSearchParams(window.location.search).get("owner") === "1";
+let ownerToggle = null;
+let ownerPanel = null;
+let ownerForm = null;
+let ownerKey = null;
+let ownerSubmit = null;
+let ownerSignout = null;
+let ownerStatus = null;
+let ownerSummary = null;
+
+function buildOwnerPanel() {
+  if (ownerPanel) return;
+  const topbar = document.querySelector(".topbar-right");
+  const header = document.querySelector("header.topbar");
+  if (!topbar || !header) return;
+
+  ownerToggle = document.createElement("button");
+  ownerToggle.type = "button";
+  ownerToggle.id = "owner-toggle";
+  ownerToggle.className = "owner-toggle";
+  ownerToggle.setAttribute("aria-expanded", "false");
+  ownerToggle.setAttribute("aria-controls", "owner-panel");
+  ownerToggle.title = "Owner usage numbers";
+  ownerToggle.innerHTML = "<span>Owner</span>";
+  topbar.appendChild(ownerToggle);
+
+  ownerPanel = document.createElement("section");
+  ownerPanel.id = "owner-panel";
+  ownerPanel.className = "owner-panel";
+  ownerPanel.setAttribute("aria-label", "Owner usage numbers");
+  ownerPanel.hidden = true;
+  ownerPanel.innerHTML = `
+      <form id="owner-form" class="owner-form">
+        <label>
+          <span>Owner key</span>
+          <input id="owner-key" type="password" autocomplete="off" spellcheck="false" required />
+        </label>
+        <button type="submit" id="owner-submit">Show numbers</button>
+        <button type="button" id="owner-signout" class="owner-secondary" hidden>Forget key</button>
+      </form>
+      <p id="owner-status" class="owner-status" hidden></p>
+      <div id="owner-summary" class="owner-summary" hidden></div>`;
+  header.after(ownerPanel);
+
+  ownerForm = ownerPanel.querySelector("#owner-form");
+  ownerKey = ownerPanel.querySelector("#owner-key");
+  ownerSubmit = ownerPanel.querySelector("#owner-submit");
+  ownerSignout = ownerPanel.querySelector("#owner-signout");
+  ownerStatus = ownerPanel.querySelector("#owner-status");
+  ownerSummary = ownerPanel.querySelector("#owner-summary");
+  wireOwnerPanel();
+}
+
+function wireOwnerPanel() {
 
 function readStoredOwnerKey() {
   try {
@@ -3476,7 +3527,6 @@ async function loadOwnerNumbers(key) {
   }
 }
 
-if (ownerToggle && ownerPanel) {
   ownerToggle.addEventListener("click", () => {
     const open = ownerPanel.hidden;
     ownerPanel.hidden = !open;
@@ -3491,9 +3541,7 @@ if (ownerToggle && ownerPanel) {
       }
     }
   });
-}
 
-if (ownerForm) {
   ownerForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const key = ownerKey.value.trim();
@@ -3503,9 +3551,7 @@ if (ownerForm) {
     }
     loadOwnerNumbers(key);
   });
-}
 
-if (ownerSignout) {
   ownerSignout.addEventListener("click", () => {
     storeOwnerKey("");
     ownerKey.value = "";
@@ -3515,3 +3561,17 @@ if (ownerSignout) {
     ownerKey.focus();
   });
 }
+
+if (OWNER_REQUESTED) {
+  buildOwnerPanel();
+}
+
+window.addEventListener("keydown", (event) => {
+  const chord = (event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "o";
+  if (!chord) return;
+  event.preventDefault();
+  buildOwnerPanel();
+  ownerPanel.hidden = false;
+  ownerToggle.setAttribute("aria-expanded", "true");
+  ownerKey.focus();
+});
