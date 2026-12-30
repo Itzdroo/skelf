@@ -4,7 +4,7 @@ Skelf traces stolen crypto and tells an investigator where it went.
 
 > The project was called Sentinel until 16 Dec 2026 and Cupel until 20 Dec 2026. The repository was renamed each time (GitHub redirects the old links), and the demo moved from `sentinel-avfp.onrender.com` to `cupel.onrender.com` and now to `skelf.onrender.com`.
 
-Give it an address and a block range. It pulls every token and NFT transfer in that window - and, when the window moved no token at all, the ETH movements instead, read from normal and internal transactions and marked native rather than passed off as token transfers - draws the money flow, runs rule checks, ranks the wallets downstream of the theft, and writes a report that a cyber-crime cell, a lawyer or a compliance team can hand to someone else.
+Give it an address and a block range. It pulls every token and NFT transfer in that window, and the traced wallet's own ETH movements as well - read from normal and internal transactions, marked native rather than passed off as token transfers, and read whether or not the window also moved tokens - draws the money flow, runs rule checks, ranks the wallets downstream of the theft, and writes a report that a cyber-crime cell, a lawyer or a compliance team can hand to someone else.
 
 Ethereum and TRON are both traced today. TRON support exists because the Indian cases we expect to see settle as USDT on TRC-20, and that is an assumption from the market rather than something we have measured on our own data. A TRON case gets the same graph, the same exit hop and the same rule checks as Ethereum. The risk ranking is Ethereum-only: the model was fitted on Ethereum behaviour and does not transfer to TRON, so TRON cases are traced and checked but not ranked.
 

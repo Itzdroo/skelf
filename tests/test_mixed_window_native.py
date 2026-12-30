@@ -3,8 +3,8 @@
 Bybit lost 401,346 ETH beside 90,375 stETH. The token read found the stETH, and
 the native read refused to run because the token read had found something, so 78%
 of the value never appeared in a case whose exit hop was still right. These tests
-pin the mixed-window read: off by default, root only when on, and honest about
-what it did not cover.
+pin the mixed-window read: on by default since a real case hid a coin leg, root
+only, and honest about what it did not cover.
 """
 
 from __future__ import annotations
@@ -65,8 +65,16 @@ def _native_row(address: str) -> dict:
     }
 
 
-def test_the_mixed_window_read_is_off_by_default(tmp_path, monkeypatch) -> None:
-    """A token case must not change shape until the fixtures are re-rendered."""
+def test_the_mixed_window_read_is_on_by_default() -> None:
+    """The Swerve case hid a 37.748 ETH payout because the token read had found
+    something and this pass refused to run. The coin leg is real value, so the
+    read happens unless a build turns it off."""
+
+    assert Settings().native_read_root_when_tokens is True
+
+
+def test_a_build_can_still_turn_the_mixed_window_read_off(tmp_path, monkeypatch) -> None:
+    """Explicitly off still means off, so a fixture set can pin the old shape."""
 
     def refuse(*args, **kwargs):
         raise AssertionError("the native read must not run unless the build asks for it")

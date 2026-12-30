@@ -177,9 +177,10 @@ class IngestionEngine:
 
         if get_chain_config(request.chain).family != "evm":
             return
-        # A window that moved tokens as well is read for the traced wallet only,
-        # and only when the build asks for it: the token read already paid for the
-        # rest of the walk, and turning this on changes every mixed token payload.
+        # A window that moved tokens as well is read for the traced wallet only.
+        # The token read already paid for the rest of the walk, so this pass is one
+        # address and no expansion; it is on by default because the coin leg is
+        # real value and leaving it out was a silent hole (Swerve: 37.748 ETH).
         root_only = bool(result.raw_logs)
         if root_only and not bool(getattr(getattr(client, "settings", None), "native_read_root_when_tokens", False)):
             return
