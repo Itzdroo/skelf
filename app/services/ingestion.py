@@ -165,6 +165,7 @@ class IngestionEngine:
             max_depth=min(request.max_depth, int(getattr(settings, "native_max_depth", 1))),
             max_events=request.max_total_logs or client.settings.max_total_logs,
             max_addresses=int(getattr(settings, "native_max_addresses", 25) or 25),
+            rows_per_address=int(getattr(settings, "native_max_rows_per_address", 100) or 100),
             clock=clock,
         )
         if native_to < int(requested_to):
@@ -221,6 +222,7 @@ class IngestionEngine:
         max_depth: int,
         max_events: int,
         max_addresses: int,
+        rows_per_address: int = 100,
         clock: Any = None,
     ) -> tuple[list[DecodedTransferEvent], list[str], str, str, int, set[str], set[str]]:
         """Breadth-first over native value, with the token walk's budget rules.
@@ -239,6 +241,7 @@ class IngestionEngine:
         seen_events: dict[tuple[str, int], DecodedTransferEvent] = {}
         warnings: list[str] = []
         truncated: list[str] = []
+        cut_rows: list[tuple[str, int, int]] = []
         source = ""
         status = ""
         depth_reached = 0
@@ -269,6 +272,29 @@ class IngestionEngine:
                 status = status or fetch.status
                 if fetch.status == HISTORY_PAGE_CAP:
                     truncated.append(address)
+                if depth and len(events) > rows_per_address:
+                    # One hop out, an address is often a pool or a router whose
+                    # own native activity is the whole chain's business. The cut
+                    # keeps what connects to this case first and fills with the
+                    # largest after that, so the case's own edges survive it.
+                    known = seen_addresses | queued
+                    connecting = [
+                        event
+                        for event in events
+                        if _other_side(event, address) in known
+                    ]
+                    if len(connecting) > rows_per_address:
+                        connecting = sorted(connecting, key=lambda event: event.amount, reverse=True)[
+                            :rows_per_address
+                        ]
+                    rest = sorted(
+                        (event for event in events if event not in connecting),
+                        key=lambda event: event.amount,
+                        reverse=True,
+                    )
+                    kept = connecting + rest[: max(0, rows_per_address - len(connecting))]
+                    cut_rows.append((address, len(events), len(kept)))
+                    events = sorted(kept, key=lambda event: (event.block_number, event.log_index))
                 fetched.append(events)
 
             for (address, depth), address_events in zip(to_read, fetched):
@@ -312,6 +338,12 @@ class IngestionEngine:
             warnings.append(
                 f"the native transfer list for {len(truncated)} address(es) was cut at the page cap "
                 f"({truncated[0]} first); some movements in this window are not shown"
+            )
+        for address, total, kept in cut_rows:
+            warnings.append(
+                f"one hop out, {address} moved native value {total} times in this window and {kept} of those rows "
+                f"are shown: the list was cut at {rows_per_address} rows, keeping what touches this case first and "
+                "then the largest. A pool or router's own withdrawals are its traffic, not this case's."
             )
         events = list(seen_events.values())
         if events:
@@ -479,6 +511,15 @@ class IngestionEngine:
             discovered_addresses=set(discovered),
             depth_reached=depth_reached,
         )
+
+
+def _other_side(event: DecodedTransferEvent, address: str) -> str:
+    """The counterparty of ``event`` from ``address``'s side, lowercased."""
+
+    key = address.lower()
+    if event.from_address.lower() == key:
+        return event.to_address.lower()
+    return event.from_address.lower()
 
 
 def _address_key(client: object, address: str) -> str:

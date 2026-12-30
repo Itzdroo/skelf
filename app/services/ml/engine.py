@@ -34,6 +34,7 @@ from app.models.schemas import (
     DecodedTransferEvent,
     ExitHop,
     MlRecipient,
+    NativeStructuralRank,
     MlRiskAssessment,
     MlRiskDriver,
     MlWalletRisk,
@@ -136,6 +137,13 @@ class MlRiskEngine:
             )
         native_only = bool(events) and all(event.asset_standard == "NATIVE" for event in events)
         if native_only:
+            order = structural_order(
+                events,
+                target=target,
+                graph=graph,
+                exchange_addresses=exchange_addresses,
+                protocol_addresses=protocol_addresses,
+            )
             # The artifact was fitted on token-transfer behaviour, and the case
             # window here is the chain's own coin. Measured on the Euler exploit
             # on 30 December 2026 - six native rows, four wallets scored - it put
@@ -154,17 +162,12 @@ class MlRiskEngine:
                 decision_threshold=self.model.decision_threshold,
                 exit_hop=exit_hop,
                 ranking=[],
+                structural_order=order,
                 recipients=[],
                 recipients_total=0,
                 wallets_scored=0,
                 provisional=self.model.provisional,
-                note=(
-                    "No wallet is ranked on this case. The window moved the chain's own coin rather than "
-                    "tokens, and the model was fitted on token-transfer behaviour: scored on native rows it "
-                    "ranks the pools the funds came from above the wallet they were paid to, so a number "
-                    "here would read as a ranking and is not one. The exit hop, the rule findings and the "
-                    "graph are the evidence on this case."
-                ),
+                note=_structural_note(exit_hop, order),
             )
         profiles = build_profiles(events, narrow_block_window=narrow_block_window)
         excluded = (
@@ -551,6 +554,144 @@ def _format_value(driver: Driver) -> str:
     return f"{driver.value:g}"
 
 
+STRUCTURAL_ROLES = ("holds_value", "passed_value_on", "funded_the_case")
+
+
+def structural_order(
+    events: list[DecodedTransferEvent],
+    *,
+    target: str,
+    graph: nx.DiGraph | None = None,
+    exchange_addresses: frozenset[str] = frozenset(),
+    protocol_addresses: frozenset[str] = frozenset(),
+    limit: int = MAX_RANKED,
+) -> list[NativeStructuralRank]:
+    """Order the wallets of a native-value case by what they did with the money.
+
+    No model was fitted on the chain's own coin, so there is no score to give and
+    inventing one would be worse than the order. The rule is stated in the report
+    and is the rule an investigator applies by hand:
+
+    1. wallets that received value from this case and kept it, largest first -
+       that is where the money sits;
+    2. wallets that received it and paid it on, largest received first - the
+       pass-through, where the next hop leaves from;
+    3. wallets that only paid into the case, largest paid first - a pool or a
+       router that lost money is where the funds came from, not a suspect.
+
+    Measured on the Euler exploit, this puts the wallet that took the 88,752 ETH
+    first and the two pools last, which scoring the same rows with the token model
+    got the other way round.
+    """
+
+    target_key = target.lower()
+    token_contracts = {event.contract_address.lower() for event in events}
+    excluded = set(exchange_addresses) | set(protocol_addresses) | token_contracts | {target_key}
+    received: dict[str, float] = {}
+    sent: dict[str, float] = {}
+    display: dict[str, str] = {}
+    blocks: dict[str, list[int]] = {}
+    hashes: dict[str, list[str]] = {}
+    symbol_by_wallet: dict[str, str] = {}
+    for event in events:
+        sender = event.from_address.lower()
+        recipient = event.to_address.lower()
+        display.setdefault(sender, event.from_address)
+        display.setdefault(recipient, event.to_address)
+        sent[sender] = sent.get(sender, 0.0) + event.amount
+        received[recipient] = received.get(recipient, 0.0) + event.amount
+        for address in (sender, recipient):
+            blocks.setdefault(address, []).append(event.block_number)
+            bucket = hashes.setdefault(address, [])
+            if event.tx_hash not in bucket:
+                bucket.append(event.tx_hash)
+            symbol_by_wallet.setdefault(address, event.token_symbol)
+
+    rows: list[tuple[int, float, str, str, float, float]] = []
+    for address in set(received) | set(sent):
+        if address in excluded:
+            continue
+        into = received.get(address, 0.0)
+        out = sent.get(address, 0.0)
+        if into > 0 and out == 0:
+            role, tier, order_value = "holds_value", 0, into
+        elif into > 0:
+            role, tier, order_value = "passed_value_on", 1, into
+        elif out > 0:
+            role, tier, order_value = "funded_the_case", 2, out
+        else:
+            continue
+        rows.append((tier, order_value, address, role, into, out))
+    rows.sort(key=lambda item: (item[0], -item[1], item[2]))
+
+    hops = _lowercase_nodes(graph) if graph is not None else {}
+    order: list[NativeStructuralRank] = []
+    for index, (_tier, _value, address, role, into, out) in enumerate(rows[:limit], start=1):
+        wallet_blocks = blocks.get(address) or [0]
+        symbol = symbol_by_wallet.get(address, "ETH")
+        if role == "holds_value":
+            justification = (
+                f"Received {into:,.6g} {symbol} from this case and sent nothing on inside the window, "
+                "so the money is sitting here."
+            )
+        elif role == "passed_value_on":
+            justification = (
+                f"Received {into:,.6g} {symbol} and paid {out:,.6g} on inside the window: a pass-through, "
+                "so the next hop leaves from here."
+            )
+        else:
+            justification = (
+                f"Paid {out:,.6g} {symbol} into this case and received nothing in the window: a source of "
+                "the funds, not a destination."
+            )
+        hops_from_root = _hops_from(graph, hops, target, address) if graph is not None and hops else None
+        order.append(
+            NativeStructuralRank(
+                rank=index,
+                address=display.get(address, address),
+                role=role,
+                received=round(into, 6),
+                sent=round(out, 6),
+                net=round(into - out, 6),
+                token_symbol=symbol,
+                hops_from_root=hops_from_root,
+                first_block=min(wallet_blocks),
+                last_block=max(wallet_blocks),
+                tx_hashes=hashes.get(address, [])[:5],
+                justification=justification,
+            )
+        )
+    return order
+
+
+def _structural_note(exit_hop: ExitHop | None, order: list[NativeStructuralRank]) -> str:
+    """What a reader is told instead of a score on a native-value case."""
+
+    lead = (
+        "No wallet is scored on this case: the window moved the chain's own coin rather than tokens, and the "
+        "model was fitted on token-transfer behaviour. Scored on native rows it put the pools the funds came "
+        "from above the wallet they were paid to, which is why no score is shown."
+    )
+    if not order:
+        return (
+            lead
+            + " There is no wallet to order either: nothing in the window received or paid native value "
+            "beyond the traced wallet itself."
+        )
+    if exit_hop is None:
+        shape = (
+            "The order below is structural, not a model score: the traced wallet sent no native value in this "
+            "window, so there is no exit hop and the order follows the value that moved around it."
+        )
+    else:
+        shape = (
+            "The order is structural, not a model score: the wallets holding value from this case come first, "
+            "largest first; then the wallets that received it and paid it on; then the wallets that only paid "
+            "into it, because a pool that lost money is not a suspect."
+        )
+    return f"{lead} {shape}"
+
+
 def _note(
     exit_hop: ExitHop | None,
     ranked: int,
@@ -578,10 +719,18 @@ def _note(
             "No exit hop found: every transfer out of the traced wallet landed on an exchange, "
             "a token contract or a known protocol. The ranking covers the whole case instead."
         )
-    else:
+    elif ranked:
         parts.append(
             f"{count(ranked, 'wallet')} ranked downstream of the exit hop. Scores use only the transfer "
             "behaviour of each wallet, and every entry lists the features that drove it."
+        )
+    else:
+        # The exit hop is there and nothing was scored below it. "0 wallets
+        # ranked" leaves the reader to work out whether the funds stopped moving
+        # or the ranking failed; this sentence says which.
+        parts.append(
+            "Nothing is ranked below the exit hop: the funds did not move again inside this window, so there "
+            "is no downstream movement to order. The exit hop above is the evidence on this case."
         )
     if widened:
         parts.append(

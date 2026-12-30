@@ -136,7 +136,12 @@ def _patch_explorer(monkeypatch: pytest.MonkeyPatch, fixture: dict, *, refuse: b
         if refuse:
             return {"status": "0", "message": "NOTOK", "result": "Error! Invalid address"}
         rows = (fixture.get("addresses", {}).get(address) or {}).get(action, [])
-        return {"status": "1", "message": "OK", "result": rows}
+        # The account API pages by offset, and a stub that ignored the page would
+        # answer every page with the whole list: the duplicate rows then collapse
+        # on de-duplication and the test measures the stub instead of the cap.
+        page = int(query.get("page", ["1"])[0])
+        offset = int(query.get("offset", ["100"])[0])
+        return {"status": "1", "message": "OK", "result": rows[(page - 1) * offset : page * offset]}
 
     monkeypatch.setattr(native_transfers, "_get_json", fake_get_json)
     return calls
@@ -607,7 +612,153 @@ def test_a_native_case_is_not_ranked_and_says_why(tmp_path, monkeypatch) -> None
     assert payload.ml_risk is not None
     assert payload.ml_risk.ranking == []
     assert payload.ml_risk.wallets_scored == 0
-    assert "No wallet is ranked on this case" in payload.ml_risk.note
+    assert "No wallet is scored on this case" in payload.ml_risk.note
     # The structural facts the reader does get are still there.
     assert payload.report.protocol_roles or payload.anomalies
     assert payload.wallet_features
+
+
+# -- the structural order -----------------------------------------------------
+
+
+def test_the_structural_order_puts_the_thief_above_the_pools(tmp_path, monkeypatch) -> None:
+    """Euler: the wallet that took the 88,752 ETH first, the funding pools last."""
+
+    _patch_explorer(monkeypatch, _fixture("native_euler.json"))
+    flow = _analyzer(tmp_path, monkeypatch)
+    _wire_native(flow, tmp_path)
+
+    payload = flow.analyze(_request())
+
+    assert payload.ml_risk is not None
+    order = payload.ml_risk.structural_order
+    assert order, "a native case has to come back with an order, not an empty panel"
+    assert order[0].address.lower() == EULER_ATTACKER_WALLET
+    assert order[0].role == "holds_value"
+    assert round(order[0].received, 4) == round(88752697459828535340019 / 1e18, 4)
+
+    addresses = [row.address.lower() for row in order]
+    thief = addresses.index(EULER_ATTACKER_WALLET)
+    for pool in (WETH, LIDO_POOL):
+        assert addresses.index(pool) > thief, "a funding pool must not sit above the wallet it paid"
+        assert order[addresses.index(pool)].role == "funded_the_case"
+    assert [row.rank for row in order] == list(range(1, len(order) + 1))
+    # The order is a rule, not a score: no row carries one.
+    assert all(not hasattr(row, "score") for row in order)
+    assert "structural order, not a model score" in payload.report.highlights[0]
+
+
+def test_an_order_is_never_a_model_score(tmp_path, monkeypatch) -> None:
+    _patch_explorer(monkeypatch, _fixture("native_euler.json"))
+    flow = _analyzer(tmp_path, monkeypatch)
+    _wire_native(flow, tmp_path)
+
+    payload = flow.analyze(_request())
+
+    assert payload.ml_risk is not None
+    assert payload.ml_risk.ranking == []
+    assert payload.ml_risk.wallets_scored == 0
+    assert "structural" in payload.ml_risk.note
+    assert "No wallet is scored" in payload.ml_risk.note
+
+
+def test_a_case_with_nothing_downstream_says_there_is_nothing_to_order(tmp_path, monkeypatch) -> None:
+    """Poly's shape: the exit hop is the attacker wallet and the funds stop there."""
+
+    root = "0x" + "a" * 40
+    attacker = "0x" + "b" * 40
+    usdc = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+    log = {
+        "blockNumber": 12996694,
+        "address": usdc,
+        "topics": [
+            TRANSFER_TOPIC,
+            "0x" + "0" * 24 + root.removeprefix("0x"),
+            "0x" + "0" * 24 + attacker.removeprefix("0x"),
+        ],
+        "data": hex(96_400_000 * 10**6),
+        "transactionHash": "0x" + "c" * 64,
+        "logIndex": 3,
+    }
+    flow = _analyzer(tmp_path, monkeypatch, logs={root: [log]}, max_block_range=100)
+    # A token case never spends a call on the native read, so the provider is a
+    # refusal: if it were asked, this test would fail rather than pass quietly.
+    _wire_native(flow, tmp_path)
+
+    payload = flow.analyze(_request(target=root, from_block=12996659, to_block=12996730, max_depth=2))
+
+    assert payload.ml_risk is not None
+    assert payload.ml_risk.exit_hop is not None
+    assert payload.ml_risk.exit_hop.address.lower() == attacker
+    assert payload.ml_risk.ranking == []
+    assert payload.ml_risk.structural_order == []
+    assert "no downstream movement to order" in payload.ml_risk.note
+
+
+def test_one_hop_out_is_capped_and_the_cut_is_reported(tmp_path, monkeypatch) -> None:
+    """A pool the first hop touched answers with every withdrawal it made; the
+    case keeps what connects to it, the largest of the rest, and says so."""
+
+    root = "0x" + "4" * 40
+    pool = "0x" + "5" * 40
+    rows = []
+    for n in range(150):
+        rows.append(
+            {
+                "blockNumber": str(200 + n),
+                "timeStamp": str(1_700_000_000 + n * 12),
+                "transactionHash": "0x" + f"{n:064x}",
+                "from": pool,
+                "to": "0x" + f"{n:040x}",
+                "value": str((n + 1) * 10**17),
+                "isError": "0",
+                "type": "call",
+                "index": str(n),
+            }
+        )
+    # One row that connects to the case, small in value and last in the list: it
+    # has to survive the cut even though 100 larger rows do not touch the case.
+    rows.append(
+        {
+            "blockNumber": "400",
+            "timeStamp": "1700009999",
+            "transactionHash": "0x" + "f" * 64,
+            "from": pool,
+            "to": root,
+            "value": "1",
+            "isError": "0",
+            "type": "call",
+            "index": "999",
+        }
+    )
+    fixture = {
+        "addresses": {
+            root: {
+                "txlist": [
+                    {
+                        "blockNumber": "199",
+                        "timeStamp": "1700000000",
+                        "hash": "0x" + "9" * 64,
+                        "from": root,
+                        "to": pool,
+                        "value": str(10**18),
+                        "isError": "0",
+                    }
+                ],
+                "txlistinternal": [],
+            },
+            pool: {"txlist": [], "txlistinternal": rows},
+        }
+    }
+    _patch_explorer(monkeypatch, fixture)
+    flow = _analyzer(tmp_path, monkeypatch, max_block_range=100)
+    _wire_native(flow, tmp_path)
+
+    payload = flow.analyze(_request(target=root, from_block=199, to_block=410, max_depth=1))
+
+    assert payload.metadata.native_transfer_count == 101, "one row from the root, 100 kept at one hop"
+    cut = [warning for warning in payload.metadata.warnings if "the list was cut" in warning]
+    assert len(cut) == 1
+    assert "151 times" in cut[0] and "100 of those rows" in cut[0]
+    # The row that touches the case survived a cut that dropped 51 larger ones.
+    assert any(link.value == 1e-18 for link in payload.links)

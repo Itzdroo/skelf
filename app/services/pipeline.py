@@ -571,6 +571,21 @@ class FlowAnalyzer:
             history_provider=self.wallet_history,
             widen_limit=self.settings.ml_history_wallets,
         )
+        if payload.ml_risk and payload.ml_risk.structural_order:
+            # A case the model cannot score still has an order, and the reader has
+            # to be told which of the two they are looking at before they read it.
+            order = payload.ml_risk.structural_order
+            lead = order[0]
+            line = (
+                f"Wallets are in a structural order, not a model score. First is {lead.address}: "
+                f"{lead.justification[0].lower()}{lead.justification[1:]}"
+            )
+            if any(row.role == "funded_the_case" for row in order):
+                line += (
+                    " The wallets that only paid into the case come last: a pool that lost money is a source "
+                    "of the funds, not a suspect."
+                )
+            report.highlights.insert(0, line)
         if payload.ml_risk and payload.ml_risk.exit_hop:
             report.highlights.insert(
                 0,

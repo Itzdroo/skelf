@@ -542,6 +542,16 @@ function renderMlRisk(ml, metadata = {}) {
   caveat.hidden = !ml.window_only_note;
 
   list.replaceChildren(...(ml.ranking || []).map(renderRankRow));
+  // A native-value case has no score to show, so it carries a stated structural
+  // order instead: what each wallet received and sent, and why it sits where it
+  // sits. Rendering it here keeps one panel for "which wallet do I read first".
+  const structural = ml.structural_order || [];
+  if (structural.length) {
+    const heading = document.createElement("li");
+    heading.className = "rank-heading";
+    heading.textContent = "Ordered by structure, not scored";
+    list.append(heading, ...structural.map(renderStructuralRow));
+  }
   const recipients = ml.recipients || [];
   if (recipients.length) {
     const heading = document.createElement("li");
@@ -601,6 +611,40 @@ function renderRecipientRow(row) {
   body.append(address, meta, why);
 
   item.append(badge, body);
+  return item;
+}
+
+const STRUCTURAL_ROLE_LABELS = {
+  holds_value: "Holds value from this case",
+  passed_value_on: "Received and paid on",
+  funded_the_case: "Only paid into the case",
+};
+
+function renderStructuralRow(row) {
+  const item = document.createElement("li");
+  item.className = "rank-row";
+
+  const index = document.createElement("span");
+  index.className = "rank-index";
+  index.textContent = String(row.rank).padStart(2, "0");
+
+  const body = document.createElement("div");
+  body.className = "rank-body";
+  const address = document.createElement("code");
+  address.className = "rank-address";
+  address.textContent = shortAddress(row.address);
+  address.title = row.address;
+  const meta = document.createElement("span");
+  meta.className = "rank-meta";
+  const hops = row.hops_from_root
+    ? ` \u00b7 ${row.hops_from_root} hop${row.hops_from_root > 1 ? "s" : ""} from the traced wallet`
+    : "";
+  meta.textContent = `${STRUCTURAL_ROLE_LABELS[row.role] || row.role}${hops}`;
+  const why = document.createElement("span");
+  why.className = "rank-drivers";
+  why.textContent = row.justification;
+  body.append(address, meta, why);
+  item.append(index, body);
   return item;
 }
 
