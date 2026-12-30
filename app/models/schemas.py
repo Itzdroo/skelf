@@ -120,6 +120,11 @@ class TokenMetadata(BaseModel):
     contract_address: str
     symbol: str
     decimals: int = Field(default=18, ge=0, le=255)
+    # True when the contract did not answer decimals() and 18 is the ERC-20
+    # default rather than a value we read. Every amount for this token is then
+    # an assumption, and a missing answer must not be representable as a real
+    # number: the flag travels with the token so a warning can name it.
+    decimals_assumed: bool = False
 
 
 class DecodedTransferEvent(BaseModel):
@@ -139,6 +144,9 @@ class DecodedTransferEvent(BaseModel):
     amount: float = Field(ge=0)
     token_symbol: str
     decimals: int = Field(ge=0, le=255)
+    # The token's decimals were assumed, not read: this event's amount is not a
+    # number the value features may use.
+    decimals_assumed: bool = False
     token_id: int | None = None
     block_number: int = Field(ge=0)
     block_timestamp: int = Field(ge=0)
