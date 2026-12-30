@@ -300,6 +300,7 @@ textarea { resize: vertical; min-height: 96px; }
   white-space: normal; text-align: center; font-weight: 500;
 }
 
+.tier-cards { display: none; }
 .table-scroll {
   overflow-x: auto; margin-top: 34px;
   border: 1px solid var(--line); border-radius: 10px;
@@ -377,6 +378,14 @@ html.no-anim .trace svg .edge { opacity: 1 !important; transform: none !importan
   .tiers { grid-template-columns: 1fr; }
   .tier, .tier:nth-child(even) { padding: 24px 0; border-left: 0; }
   .tier-cta { width: 100%; }
+  .table-scroll, .swipe-note { display: none; }
+  .tier-cards { display: block; margin-top: 26px; }
+  .tier-card { border-top: 1px solid var(--line); padding: 20px 0; }
+  .tier-card h3 { font-size: 21px; margin: 0 0 2px; }
+  .tc-price { color: var(--accent); font-size: 14px; margin: 0 0 14px; }
+  .tier-card dl { display: grid; grid-template-columns: 45% 1fr; gap: 9px 14px; margin: 0; }
+  .tier-card dt { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); line-height: 1.5; }
+  .tier-card dd { margin: 0; font-size: 14px; color: var(--ink-soft); line-height: 1.4; }
   .t-name { font-size: 21px; }
   .t-sub { font-size: 13.5px; }
   .t-score { font-size: 16px; }
@@ -388,4 +397,8 @@ html.no-anim .trace svg .edge { opacity: 1 !important; transform: none !importan
   .contact-list li { flex-direction: column; gap: 4px; }
   .label-in { width: auto; }
   .foot-links { margin-left: 0; }
+}
+
+@media (min-width: 981px) {
+  .swipe-note { display: none; }
 }

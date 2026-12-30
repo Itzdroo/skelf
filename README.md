@@ -10,6 +10,8 @@ Ethereum and TRON are both traced today. TRON support exists because the Indian 
 
 Live demo: <https://skelf.onrender.com/> (free tier, it sleeps when idle, first load takes about a minute)
 
+Marketing site: <https://skelf.vercel.app/>. Its source is `site/` in this repository, deployed to Vercel as a static site by API rather than through the Vercel GitHub app, so Vercel is not wired to this repository on purpose: the app asks for write access to the code, workflows and hooks, and the site does not need it. Changing anything under `site/` does not deploy by itself - the files have to be pushed to the Vercel project as a new deployment.
+
 ## What it is, in one paragraph
 
 Skelf is a tracing tool for the investigators who cannot buy an enterprise platform: a state or district cyber-crime cell taking a crypto complaint with no tooling, a private investigator or detective agency working a fraud, a lawyer or insolvency practitioner tracing funds for a client. Give it one wallet and one block range and it pulls the transfers, draws the flow, runs named rule checks, ranks the wallets downstream of the first hop out, and writes a report you can hand to someone else. Shipped and working today: Ethereum (ERC-20, ERC-721, and native ETH, including the traced wallet's own coin in a mixed window), TRON (TRC-20), the rule checks, the explainable logistic ranking, JSON and PDF export, and a free token-identity check. Not shipped: team case management, an API with an uptime commitment, other EVM chains beyond a smoke test, and TRC-721 on TRON. How each part decides, and what it does not do, is written up at `/methods` on the demo (`app/static/methods.html`).
