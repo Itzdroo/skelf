@@ -103,3 +103,24 @@ def test_the_mixed_window_reads_the_traced_wallet_and_says_what_it_missed(tmp_pa
     note = " ".join(payload.metadata.warnings)
     assert "read for the traced wallet only" in note
     assert "floor rather than a whole" in note
+
+
+def test_a_case_with_tokens_is_not_told_it_found_nothing(tmp_path, monkeypatch) -> None:
+    """The "no token transfers and no native ETH movements" sentence printed
+    under a case with 46 nodes, 78 links and five ranked wallets, because the
+    native pass found nothing and said so without checking the token read."""
+
+    def fetch(address, chain, from_block, to_block):
+        return native_transfers.NativeFetch(rows=[], source="stub")
+
+    flow = _flow(tmp_path, monkeypatch, read_root_when_tokens=True)
+    monkeypatch.setattr(flow.native_transfers, "_fetch", fetch)
+
+    request = AnalyzeRequest(
+        target=WAZIRX_ROOT, from_block=20331571, to_block=20331575, max_depth=1, use_cache=False
+    )
+    payload = flow.analyze(request)
+
+    text = " ".join(payload.metadata.warnings)
+    assert "No token transfers and no native ETH movements" not in text
+    assert "native ETH read found no movements" in text

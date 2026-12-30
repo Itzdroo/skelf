@@ -692,9 +692,22 @@ class FlowAnalyzer:
             narrow_block_window=window_blocks,
             chain=request.chain,
             history_provider=self.wallet_history,
-            widen_limit=self.settings.ml_history_wallets,
+            # Widening asks a second provider for the history of up to 25 wallets,
+            # two pages each. On a case that has already spent its budget that is
+            # another minute of the slot for a ranking nobody will see, so it is
+            # skipped and said so rather than run past the deadline.
+            widen_limit=(
+                0
+                if budget is not None and budget.remaining() < 20
+                else self.settings.ml_history_wallets
+            ),
             partial_addresses=frozenset(ingestion_result.native_cut_addresses),
         )
+        if budget is not None and budget.remaining() < 20 and self.settings.ml_history_wallets:
+            warnings.append(
+                "the history widening was skipped: the trace reached this point with less than 20 seconds left, "
+                "so the ranking is built from the first-hop features only"
+            )
         if payload.ml_risk:
             # The ranking stays exactly as it was: the label sits beside it, and a
             # wallet a source names reads as what it is rather than only as a score.
