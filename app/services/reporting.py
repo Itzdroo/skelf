@@ -55,8 +55,9 @@ def _format_value(value: float, unit: str = "tokens") -> str:
 def native_only(events: list[DecodedTransferEvent]) -> bool:
     """True when every row in the case is a native value movement.
 
-    The trace only reads native value when the window moved no token at all, so
-    this is also the answer to "did the token read come back empty", which is
+    The trace reads native value in a window that moved no token at all, and in a
+    mixed window for the traced wallet only, so this is also the answer to "did the
+    token read come back empty", which is
     what the report has to say out loud: an empty findings panel and a case that
     followed ETH look the same otherwise.
     """

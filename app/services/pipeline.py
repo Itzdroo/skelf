@@ -452,8 +452,9 @@ class FlowAnalyzer:
             provider_label(resolve_rpc_url("ethereum")),
             provider_label(trace_fallback) if trace_fallback else "none",
         )
-        # Native value movements, read only when a window moved no token at all.
-        # The provider order is the history path's - the public explorer, then
+        # Native value movements, read when a window moved no token at all and, in
+        # a mixed window, for the traced wallet only (Swerve's 37.75 ETH was
+        # invisible without that). The provider order is the history path's - the public explorer, then
         # Alchemy, then Etherscan - and the rows are cached per address and
         # window, so a second trace of the same case spends no calls on it.
         self.native_transfers = NativeTransferProvider(

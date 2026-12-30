@@ -102,8 +102,9 @@ class Settings(BaseModel):
     # the primary one. A page is 100 rows, so the depth is its own number again.
     # The ABI path keeps its own ETHERSCAN_API_KEY: this key is for history, so
     # turning it on cannot change how contracts are decoded.
-    # Native value movements, read only when a window moved no token transfers
-    # at all. The MAX_BLOCK_RANGE cap above exists to keep eth_getLogs inside a
+    # Native value movements, read when a window moved no token at all and, in a
+    # mixed window, for the traced wallet only. The MAX_BLOCK_RANGE cap above
+    # exists to keep eth_getLogs inside a
     # free RPC tier's quota; an explorer's account API answers a block range one
     # page at a time and does not, so the native read is held to its own bound.
     # Measured on the Euler exploiter's window: 110 blocks, thirteen transactions
