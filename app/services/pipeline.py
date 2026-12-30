@@ -532,7 +532,22 @@ class FlowAnalyzer:
                 "wallet address; a token contract as the root has no transfers of its own to follow."
             )
 
-        for raw_log in ingestion_result.raw_logs:
+        # Decoding is not free either: every log asks for its block timestamp,
+        # its token metadata and sometimes its ABI. A case with thousands of
+        # logs spent longer here than in the walk, with the clock never read,
+        # which is how a trace that had already stopped its walk still ran past
+        # the budget it was supposed to respect.
+        decode_stopped_at = 0
+        for position, raw_log in enumerate(ingestion_result.raw_logs):
+            if budget is not None and budget.expired:
+                decode_stopped_at = position
+                budget.stopped_reason = budget.stopped_reason or "time"
+                budget.stopped_note = budget.stopped_note or (
+                    f"the trace stopped at its {int(budget.seconds)}-second budget while decoding transfers: "
+                    f"{position:,} of {len(ingestion_result.raw_logs):,} logs were decoded and the rest were not"
+                )
+                warnings.append(budget.stopped_note)
+                break
             try:
                 block_timestamp = client.get_block_timestamp(int(raw_log["blockNumber"]))
                 token_metadata = client.get_token_metadata(raw_log["address"])
@@ -567,6 +582,9 @@ class FlowAnalyzer:
         self.last_decoded_events = list(decoded_events)
 
         graph = self.graph_factory.build(decoded_events, max_depth=request.max_depth)
+        if decode_stopped_at and not ingestion_result.stopped_reason:
+            ingestion_result.stopped_reason = "time"
+            ingestion_result.stopped_note = budget.stopped_note if budget is not None else ""
         coverage = build_coverage(ingestion_result, decoded_events, root=request.target)
         # The window is a duration; the detectors compare block numbers. This is
         # the one place the conversion happens, so every rule and every feature

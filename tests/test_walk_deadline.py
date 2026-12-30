@@ -142,3 +142,61 @@ def test_a_parallel_level_also_stops_at_the_clock() -> None:
     assert result.stopped_reason == "time"
     assert "120-second budget" in result.stopped_note
     assert result.raw_logs
+
+
+def test_decoding_stops_at_the_clock_too(tmp_path, monkeypatch) -> None:
+    """Every log asks for a block timestamp and token metadata, so a case with
+    thousands of logs spent longer decoding than walking, with the clock unread.
+    """
+
+    from app.core.config import Settings
+    from app.models.schemas import AnalyzeRequest
+    from app.services.pipeline import AnalysisBudget, FlowAnalyzer
+    from tests.test_native_transfers import StubClient, StubEtherscan
+
+    settings = Settings(
+        cache_enabled=False,
+        ml_history_pages=0,
+        persistence_path=tmp_path / "cache.sqlite3",
+        analytics_db_path=tmp_path / "analytics.sqlite3",
+        native_cache_path=tmp_path / "native.sqlite3",
+        max_block_range=5,
+    )
+    flow = FlowAnalyzer(settings)
+    logs = {CASE_ROOT: [_log(address, index + 1) for index, address in enumerate(COUNTERPARTIES)]}
+    client = StubClient(logs=logs, settings=settings, timestamps={20331573: 1721283563})
+    flow._clients["ethereum"] = client
+    flow._provider_fingerprints["ethereum"] = "test-provider"
+    monkeypatch.setattr(flow, "etherscan_for", lambda chain: StubEtherscan())
+
+    class ArmsDuringDecode(AnalysisBudget):
+        """Not spent until a timestamp is asked for, which only decoding does."""
+
+        def __init__(self) -> None:
+            super().__init__(120.0)
+            self.armed = False
+
+        @property
+        def expired(self) -> bool:
+            return self.armed
+
+        def check(self, stage: str) -> None:
+            return None
+
+    budget = ArmsDuringDecode()
+    original = client.get_block_timestamp
+
+    def arming_timestamp(block_number: int) -> int:
+        budget.armed = True
+        return original(block_number)
+
+    monkeypatch.setattr(client, "get_block_timestamp", arming_timestamp)
+
+    payload = flow.analyze(
+        AnalyzeRequest(target=CASE_ROOT, from_block=20331571, to_block=20331575, max_depth=1, use_cache=False),
+        budget,
+    )
+
+    assert payload.coverage.stopped_early is True
+    assert payload.coverage.stopped_reason == "time"
+    assert "while decoding transfers" in (payload.coverage.stopped_note or "")
