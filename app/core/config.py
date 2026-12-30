@@ -109,6 +109,12 @@ class Settings(BaseModel):
     # withdrawals, two hundred rows of wallets that have nothing to do with the
     # case. One hop already shows what the first hop received and paid out.
     native_max_depth: int = Field(default=1, ge=0, le=4)
+    # Rows one address may contribute from one hop out. A pool or a router that
+    # the first hop touched answers with every ETH withdrawal it made in the
+    # window - WETH alone is about 1,500 in 110 blocks - and those wallets are
+    # not the case. The cut keeps the rows that touch this case first and then
+    # the largest, and the report says the list was cut and by how much.
+    native_max_rows_per_address: int = Field(default=100, ge=1, le=5_000)
     native_pages_per_address: int = Field(default=2, ge=1, le=10)
     native_cache_path: Path = Field(default=APP_DIR.parent / "data" / "native_transfers.sqlite3")
 
@@ -161,6 +167,7 @@ class Settings(BaseModel):
             native_max_blocks=int(os.getenv("NATIVE_MAX_BLOCKS", "2000")),
             native_max_addresses=int(os.getenv("NATIVE_MAX_ADDRESSES", "25")),
             native_max_depth=int(os.getenv("NATIVE_MAX_DEPTH", "1")),
+            native_max_rows_per_address=int(os.getenv("NATIVE_MAX_ROWS_PER_ADDRESS", "100")),
             native_pages_per_address=int(os.getenv("NATIVE_PAGES_PER_ADDRESS", "2")),
             native_cache_path=Path(os.getenv("NATIVE_CACHE_PATH", str(APP_DIR.parent / "data" / "native_transfers.sqlite3"))),
             etherscan_history_api_key=os.getenv("ETHERSCAN_HISTORY_API_KEY") or None,
