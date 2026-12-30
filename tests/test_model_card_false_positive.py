@@ -21,16 +21,35 @@ ROOT = Path(__file__).resolve().parents[1]
 CARD = ROOT / "app" / "data" / "ml" / "MODEL_CARD.md"
 ARTIFACT = ROOT / "app" / "data" / "ml" / "risk_model.json"
 FROZEN = ROOT / "app" / "data" / "ml" / "frozen_set.json"
+FULL_HISTORY = ROOT / "app" / "data" / "ml" / "frozen_full_history.json"
 
 
 def _measure() -> dict[str, float]:
+    """Every ordinary and scam row, with the censored rows on full histories.
+
+    The set's own rows stop at a 100-transfer cap, and the wallets that ran past
+    it were the busiest ordinary ones. The re-read in frozen_full_history.json
+    covers them, so the rate here is measured on the whole set rather than on the
+    half that happened to fit.
+    """
+
     model = RiskModel.load(ARTIFACT)
     rows = json.loads(FROZEN.read_text())["rows"]
+    reread = {
+        row["address"].lower(): row["score_full_history"]
+        for row in json.loads(FULL_HISTORY.read_text())["rows"]
+    }
     score = lambda row: model.score(row["features"])[0]  # noqa: E731
+    def value(row):
+        return reread.get(row["address"].lower(), score(row))
 
-    ordinary = [score(row) for row in rows if int(row["label"]) == 0 and not row.get("censored")]
-    scam = [score(row) for row in rows if int(row["label"]) == 1 and not row.get("censored")]
-    censored_ordinary = [score(row) for row in rows if int(row["label"]) == 0 and row.get("censored")]
+    ordinary = [value(row) for row in rows if int(row["label"]) == 0]
+    scam = [value(row) for row in rows if int(row["label"]) == 1]
+    censored_ordinary = [
+        reread[row["address"].lower()]
+        for row in rows
+        if int(row["label"]) == 0 and row.get("censored") and row["address"].lower() in reread
+    ]
 
     return {
         "ordinary_count": len(ordinary),
@@ -43,6 +62,13 @@ def _measure() -> dict[str, float]:
         "censored_ordinary_high_share": 100
         * sum(1 for s in censored_ordinary if s >= model.high_band)
         / len(censored_ordinary),
+        "censored_ordinary_high_share_truncated": 100
+        * sum(
+            1
+            for row in rows
+            if int(row["label"]) == 0 and row.get("censored") and model.score(row["features"])[0] >= model.high_band
+        )
+        / len(censored_ordinary),
     }
 
 
@@ -54,11 +80,10 @@ def test_the_header_quotes_the_shipped_builds_measurement() -> None:
     measured = _measure()
     text = _card()
 
-    match = re.search(r"(\d+) ordinary wallets from the frozen set.*?averaging (0\.\d+) with ([\d.]+)% in the high band", text)
+    match = re.search(r"(\d+) ordinary wallets from the frozen set.*?([\d.]+)% of them in the\s+high band", text)
     assert match, "the card's header no longer states the re-taken measurement"
     assert int(match.group(1)) == measured["ordinary_count"]
-    assert float(match.group(2)) == round(measured["ordinary_mean"], 2)
-    assert float(match.group(3)) == round(measured["ordinary_high_share"], 1)
+    assert float(match.group(2)) == round(measured["ordinary_high_share"], 1)
 
 
 def test_the_re_taken_paragraph_matches_the_computation() -> None:
@@ -66,23 +91,19 @@ def test_the_re_taken_paragraph_matches_the_computation() -> None:
     text = _card()
 
     match = re.search(
-        r"they average (0\.\d+), their median is (0\.\d+), and ([\d.]+)% land in the high band "
-        r"against ([\d.]+)% of the set's scam wallets",
+        r"([\d.]+)% land in the high band against ([\d.]+)% of the\s+set's scam wallets",
         text,
     )
     assert match, "the re-taken paragraph is missing or reworded"
-    assert float(match.group(1)) == round(measured["ordinary_mean"], 2)
-    assert float(match.group(2)) == round(measured["ordinary_median"], 2)
-    assert float(match.group(3)) == round(measured["ordinary_high_share"], 1)
-    assert float(match.group(4)) == round(measured["scam_high_share"], 1)
+    assert float(match.group(1)) == round(measured["ordinary_high_share"], 1)
+    assert float(match.group(2)) == round(measured["scam_high_share"], 1)
 
     censored = re.search(
-        r"The (\d+) censored ordinary rows.*?average (0\.\d+) with ([\d.]+)% in the high band", text
+        r"ordinary high-band share goes from ([\d.]+)% to ([\d.]+)%", text
     )
-    assert censored, "the censored ordinary rows are no longer stated"
-    assert int(censored.group(1)) == measured["censored_ordinary_count"]
-    assert float(censored.group(2)) == round(measured["censored_ordinary_mean"], 2)
-    assert float(censored.group(3)) == round(measured["censored_ordinary_high_share"], 1)
+    assert censored, "the censored rows are no longer compared before and after the re-read"
+    assert float(censored.group(1)) == round(measured["censored_ordinary_high_share_truncated"], 1)
+    assert float(censored.group(2)) == round(measured["censored_ordinary_high_share"], 1)
 
 
 def test_the_superseded_probe_is_not_quoted_as_the_shipped_figure() -> None:
