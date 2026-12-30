@@ -244,6 +244,27 @@ async def analyze_post(
 # mode, where a deployment's own concurrency is its own business.
 _demo_trace_slot = threading.Lock()
 DEMO_BUSY_MESSAGE = "The demo is busy with another trace. Try again in a couple of minutes."
+
+
+def _demo_busy_message() -> str:
+    """The busy sentence, with how long the running trace has held the slot.
+
+    A client told only "busy" cannot tell a two-second queue from a stuck trace.
+    The number is the running time of the trace holding the slot, so the answer
+    to "wait or come back" is in the sentence itself.
+    """
+
+    started = _trace_state.get("started_at")
+    if started is None:
+        return DEMO_BUSY_MESSAGE
+    running = round(time.monotonic() - float(started), 1)
+    budget = _trace_state.get("budget_seconds")
+    if budget:
+        return (
+            f"The demo is busy with another trace, which has been running for {running:.0f} seconds of its "
+            f"{int(float(budget))}-second budget. Try again in a couple of minutes."
+        )
+    return f"The demo is busy with another trace, running for {running:.0f} seconds. Try again in a couple of minutes."
 # What the health check reads. A liveness probe that only proves the process is
 # up stayed green through eight minutes of every visitor being turned away, so
 # the trace state is part of the answer now: idle, running inside its budget, or
@@ -398,7 +419,7 @@ async def _run_analysis(
     if guarded and not held:
         raise HTTPException(
             status_code=503,
-            detail={"message": DEMO_BUSY_MESSAGE, "details": {"public_demo": True}},
+            detail={"message": _demo_busy_message(), "details": {"public_demo": True}},
             headers={"Retry-After": "120"},
         )
     budget_seconds = float(getattr(settings, "analysis_timeout_seconds", 120) or 120)

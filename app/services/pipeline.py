@@ -96,6 +96,10 @@ class AnalysisBudget:
     def __init__(self, seconds: float) -> None:
         self.seconds = float(seconds)
         self.started = time.monotonic()
+        # Set by a walk that stopped itself inside the budget: which budget ran
+        # out and what it covered. Empty when the trace finished.
+        self.stopped_reason = ""
+        self.stopped_note = ""
 
     @property
     def elapsed(self) -> float:
@@ -113,6 +117,17 @@ class AnalysisBudget:
 
     def remaining(self) -> float:
         return self.seconds - self.elapsed
+
+    @property
+    def expired(self) -> bool:
+        """Whether the budget is spent, as a question rather than an exception.
+
+        A walk that asks this stops at the next step and keeps what it read. The
+        exception is only for the stages where stopping means abandoning the
+        trace; inside the walk, stopping means a shorter honest answer.
+        """
+
+        return self.elapsed > self.seconds
 
     def check(self, stage: str) -> None:
         if self.elapsed <= self.seconds:
