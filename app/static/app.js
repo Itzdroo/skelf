@@ -1504,6 +1504,33 @@ function labelsByDefault(node) {
   return true;
 }
 
+function tokenLabelPlain(symbol, contract, assetStandard) {
+  const value = String(symbol || "").trim();
+  if (value && !looksPlaceholderToken(value)) return value;
+  const address = String(contract || "").trim();
+  if (address) return `contract ${shortAddress(address)}`;
+  if (String(assetStandard || "").toUpperCase() === "NATIVE") return "native";
+  return "token";
+}
+
+function edgeAmountText(edge) {
+  const amount = Number(edge.amount ?? edge.value ?? 0);
+  if (!amount) return "";
+  return `${formatAmount(amount)} ${tokenLabelPlain(edge.token, edge.contract_address, edge.asset_standard)}`;
+}
+
+// The default view drew roles and scores and no money at all, so the one number
+// a complainant asks about first - how much moved - existed only on hover, which
+// a phone never sees. The largest transfers carry their amount on the canvas;
+// the rest stay on hover, because a label on every edge is unreadable at this
+// density.
+function labelledEdges(edges, limit = 6) {
+  const ranked = edges
+    .filter((edge) => Number(edge.amount ?? edge.value ?? 0) > 0)
+    .sort((a, b) => Number(b.amount ?? b.value ?? 0) - Number(a.amount ?? a.value ?? 0));
+  return new Set(ranked.slice(0, limit).map((edge) => `${edge.source}|${edge.target}`));
+}
+
 function nodeLabelText(node) {
   if (node.isBucket) return `${node.memberCount} wallets`;
   const address = shortAddress(node.rawId || node.id);
@@ -1766,6 +1793,27 @@ function renderNodeLink(graph, visible, animate) {
     .attr("d", (edge) => linkPath(position.get(edge.source), position.get(edge.target)));
 
   link.append("title").text(linkTooltip);
+
+  const labelled = labelledEdges(edges);
+  viewport
+    .append("g")
+    .attr("class", "graph-edge-amounts")
+    .selectAll("text")
+    .data(edges.filter((edge) => labelled.has(`${edge.source}|${edge.target}`)))
+    .join("text")
+    .attr("class", "graph-edge-amount")
+    .attr("text-anchor", "middle")
+    .attr("x", (edge) => {
+      const from = position.get(edge.source);
+      const to = position.get(edge.target);
+      return (from.x + to.x) / 2;
+    })
+    .attr("y", (edge) => {
+      const from = position.get(edge.source);
+      const to = position.get(edge.target);
+      return (from.y + to.y) / 2 - 4;
+    })
+    .text(edgeAmountText);
 
 
   const node = viewport
