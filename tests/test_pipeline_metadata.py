@@ -316,3 +316,58 @@ def test_a_failed_code_read_is_reported_not_swallowed(caplog) -> None:
         assert client.is_contract("0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2") is False
     assert "contract_check_failed" in caplog.text
     assert "RpcQueryError" in caplog.text
+
+
+def test_a_case_that_would_not_finish_in_the_slot_is_refused_in_seconds() -> None:
+    """The slot is made of seconds, so the estimate that protects it is in seconds.
+
+    A 21-block window at depth two, with history widening on, is thousands of
+    provider calls even when its log count and its one-hop address count both fit
+    their budgets. That case ran 115.8s of a 120s slot on the live demo while both
+    of those budgets said it was fine, so the estimate now multiplies the calls by
+    the observed latency and refuses before the walk starts.
+    """
+
+    from app.core.exceptions import AnalysisTooLargeError
+    from app.services.pipeline import estimate_root_load
+
+    def topic(address: str) -> str:
+        return "0x" + "0" * 24 + address.removeprefix("0x")
+
+    class Busy:
+        def get_transfer_logs_for_contract(self, address, from_block, to_block):
+            return [
+                {"topics": ["0xddf2", topic(f"0x{'a' * 39}{n}"), topic(f"0x{'b' * 39}{n}")]}
+                for n in range(8)
+            ]
+
+        def get_transfer_logs_for_participant(self, address, from_block, to_block):
+            return []
+
+    with pytest.raises(AnalysisTooLargeError) as raised:
+        estimate_root_load(
+            "ethereum", Busy(), "0xwallet", 100, 120, 5_000, 400, 15.0, 200,
+            depth=2, widen_pages=2, widen_wallets=25, seconds_budget=90.0,
+        )
+    details = raised.value.details
+    assert details["estimated_seconds"] > 90
+    assert details["depth"] == 2
+    assert details["blocks_that_fit"] >= 1
+    assert "seconds" in str(raised.value)
+    assert "Narrow the block window" in str(raised.value)
+
+
+def test_a_quiet_case_at_the_same_shape_still_passes() -> None:
+    from app.services.pipeline import estimate_root_load
+
+    class Quiet:
+        def get_transfer_logs_for_contract(self, address, from_block, to_block):
+            return []
+
+        def get_transfer_logs_for_participant(self, address, from_block, to_block):
+            return []
+
+    estimate_root_load(
+        "ethereum", Quiet(), "0xwallet", 100, 120, 5_000, 400, 0.1, 200,
+        depth=2, widen_pages=2, widen_wallets=25, seconds_budget=90.0,
+    )
