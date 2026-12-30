@@ -6,11 +6,33 @@
 // is the honest default: it costs a click, not a wrong claim.
 
 const ACCOUNT_LINK_ID = "account-link";
+const SIGNOUT_ID = "account-signout";
+
+// The header can say who you are, but it holds no sign-out of its own: that
+// button lives on /login. So a signed-in reader gets a control beside the
+// address that goes there, rather than an address that looks like a label.
+
+function paintSignOutLink(link, signedIn) {
+  const existing = document.getElementById(SIGNOUT_ID);
+  if (!signedIn) {
+    if (existing) existing.remove();
+    return;
+  }
+  if (existing) return;
+  const control = document.createElement("a");
+  control.id = SIGNOUT_ID;
+  control.className = "topbar-link";
+  control.href = "/login";
+  control.textContent = "Sign out";
+  control.title = "Sign out on your account page";
+  link.after(control);
+}
 
 function paintAccountLink(session) {
   const link = document.getElementById(ACCOUNT_LINK_ID);
   if (!link) return;
-  if (session && session.signed_in) {
+  const signedIn = Boolean(session && session.signed_in);
+  if (signedIn) {
     link.textContent = session.email || "Signed in";
     link.title = session.email ? `Signed in as ${session.email}` : "Signed in";
     link.dataset.signedIn = "true";
@@ -20,6 +42,7 @@ function paintAccountLink(session) {
     delete link.dataset.signedIn;
   }
   link.href = "/login";
+  paintSignOutLink(link, signedIn);
 }
 
 async function refreshAccountLink() {
