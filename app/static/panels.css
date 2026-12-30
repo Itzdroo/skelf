@@ -740,6 +740,24 @@ html[data-theme="editorial"] .rank-row {
   font-style: italic;
 }
 
+/* What a wallet is, not only how it scored. It sits on its own line so a label
+   never reads as part of the score beside it. */
+.exit-hop .hop-entity {
+  display: block;
+  margin-top: 5px;
+}
+
+.rank-entity,
+.hop-entity,
+.candidate-entity {
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  border-left: 2px solid var(--accent, var(--ink));
+  padding-left: 6px;
+  line-height: 1.45;
+}
+
 .rank-score {
   font-family: var(--font-mono);
   font-size: 13px;

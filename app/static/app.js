@@ -527,6 +527,20 @@ function renderMlRisk(ml, metadata = {}) {
     meta.className = "hop-meta";
     meta.textContent = `${formatAmount(ml.exit_hop.amount)} ${ml.exit_hop.token_symbol}${nativeMark(ml.exit_hop.asset_standard)} left at block ${ml.exit_hop.block_number}`;
     hopBox.append(eyebrow, address, meta);
+    if (ml.exit_hop.entity) {
+      // A hop that lands on a named wallet reads as what it is. An exchange hot
+      // wallet is where the money stopped, not a suspect, and a mixer or a
+      // sanctioned address is a harder fact than any score on the page.
+      const hopEntity = entityChip(ml.exit_hop.entity, "hop-entity");
+      hopBox.append(hopEntity);
+      const hopNote = entityNoteText(ml.exit_hop.entity);
+      if (hopNote) {
+        const note = document.createElement("span");
+        note.className = "hop-meta";
+        note.textContent = hopNote;
+        hopBox.append(note);
+      }
+    }
   } else {
     const empty = document.createElement("span");
     empty.className = "hop-meta";
@@ -585,6 +599,57 @@ function renderMlRisk(ml, metadata = {}) {
   }
 }
 
+// What a wallet is, beside how it scored. The label file names the entity and
+// the source it came from; the page shows both, because "Binance 14" and
+// "Binance 14, read 2026-12-30" are different claims about today.
+const ENTITY_KIND_WORDS = {
+  exchange: "exchange wallet",
+  custodian: "custodian wallet",
+  mixer: "mixer",
+  bridge: "bridge contract",
+  sanctioned: "sanctioned address",
+  scam: "reported scam address",
+};
+// Kinds where a high score is a fact about the flow, not about the operator.
+const ENTITY_INFRASTRUCTURE = new Set(["exchange", "custodian", "bridge"]);
+
+function entitySummary(entity) {
+  const kind = ENTITY_KIND_WORDS[entity.kind] || entity.kind;
+  const read = entity.retrieved_at ? ` \u00b7 read ${entity.retrieved_at}` : "";
+  return `${entity.name} \u00b7 ${kind}${read}`;
+}
+
+function entityTitle(entity) {
+  const source = entity.source_url ? ` \u2014 ${entity.source_url}` : "";
+  return `${entity.label || entity.name}${source}`;
+}
+
+function entityChip(entity, className) {
+  const chip = document.createElement("span");
+  chip.className = className || "rank-entity";
+  chip.textContent = entitySummary(entity);
+  chip.title = entityTitle(entity);
+  return chip;
+}
+
+// The same fact in a string, for the case file, which is built as HTML rather
+// than as elements.
+function entityFileLine(entity) {
+  const kind = ENTITY_KIND_WORDS[entity.kind] || entity.kind;
+  // The same separator as the panel chip: the two are read side by side, and one
+  // of them saying " · read" while the other says ", read" looks like two facts.
+  const read = entity.retrieved_at ? ` \u00b7 read ${entity.retrieved_at}` : "";
+  const title = entity.source_url ? ` title="${escapeHtml(entityTitle(entity))}"` : "";
+  return `<div class="file-entity"${title}>${escapeHtml(entity.name)} \u00b7 ${escapeHtml(kind)}${escapeHtml(read)}</div>`;
+}
+
+function entityNoteText(entity) {
+  if (ENTITY_INFRASTRUCTURE.has(entity.kind)) {
+    return "Value stopped at this operator's wallet, so this is not a suspect: a freeze request goes to them.";
+  }
+  return "";
+}
+
 function renderRecipientRow(row) {
   const item = document.createElement("li");
   item.className = "rank-row rank-recipient";
@@ -608,7 +673,11 @@ function renderRecipientRow(row) {
   const why = document.createElement("span");
   why.className = "rank-drivers";
   why.textContent = "received only, not scored";
-  body.append(address, meta, why);
+  // Same order as the ranked rows: what the wallet is sits under what it did,
+  // and the reading of the row follows it.
+  body.append(address, meta);
+  if (row.entity) body.append(entityChip(row.entity));
+  body.append(why);
 
   item.append(badge, body);
   return item;
@@ -644,6 +713,7 @@ function renderStructuralRow(row) {
   why.className = "rank-drivers";
   why.textContent = row.justification;
   body.append(address, meta, why);
+  if (row.entity) body.append(entityChip(row.entity));
   if (row.partial_note) {
     // The totals on this row are sums over the rows the case kept. A partial
     // value must not read as a whole one, so the row says it itself.
@@ -700,7 +770,13 @@ function renderRankRow(row) {
         `${driver.label} ${formatDriverValue(driver)} ${driver.contribution >= 0 ? "+" : "\u2212"}${Math.abs(driver.contribution).toFixed(2)}`,
     )
     .join(" \u00b7 ");
-  body.append(address, meta, drivers);
+  body.append(address, meta);
+  if (row.entity) {
+    // Attribution sits beside the score, never instead of it: the row still
+    // ranks where it ranked, and now says who the wallet belongs to.
+    body.append(entityChip(row.entity));
+  }
+  body.append(drivers);
   if (row.evidence_note) {
     const evidence = document.createElement("span");
     evidence.className = "rank-evidence";
@@ -996,6 +1072,7 @@ function renderReport(payload) {
       card.innerHTML = `
         <div class="candidate-info">
           <div class="candidate-addr">${formatAddress(cand.address)}</div>
+          ${cand.entity ? `<div class="candidate-entity" title="${escapeHtml(entityTitle(cand.entity))}">${escapeHtml(entitySummary(cand.entity))}</div>` : ""}
           <div class="candidate-justification">${escapeHtml(cand.justification)}</div>
           ${cand.partial ? `<div class="finding-partial">${partialNote(cand.partial_note)}</div>` : ""}
         </div>
@@ -2242,6 +2319,8 @@ function buildReportHtml(payload) {
          <div class="hop-label">Exit hop</div>
          <div class="hop-addr">${escapeHtml(ml.exit_hop.address)}</div>
          <div class="hop-meta">${escapeHtml(formatAmount(ml.exit_hop.amount))} ${tokenText(ml.exit_hop.token_symbol, ml.exit_hop.token_address || ml.exit_hop.contract_address)}${nativeMark(ml.exit_hop.asset_standard)} left at block ${ml.exit_hop.block_number}</div>
+         ${ml.exit_hop.entity ? entityFileLine(ml.exit_hop.entity) : ""}
+         ${ml.exit_hop.entity && entityNoteText(ml.exit_hop.entity) ? `<div class="hop-meta">${escapeHtml(entityNoteText(ml.exit_hop.entity))}</div>` : ""}
        </div>`
     : transferCount === 0
       ? `<p class="muted">No transfers from this wallet appeared in the blocks read (${escapeHtml(String(metadata.from_block))} - ${escapeHtml(String(metadata.to_block))}), so there is no exit hop to report.</p>`
@@ -2284,7 +2363,7 @@ function buildReportHtml(payload) {
             : "";
           return `<tr>
             <td class="num">${escapeHtml(String(row.rank))}</td>
-            <td class="addr">${escapeHtml(row.address)}</td>
+            <td class="addr">${escapeHtml(row.address)}${row.entity ? entityFileLine(row.entity) : ""}</td>
             <td class="num">${escapeHtml(key)}${tieNote}</td>
             <td>${escapeHtml(row.band)}</td>
             <td class="num">${transfers}</td>
@@ -2467,6 +2546,7 @@ function buildReportHtml(payload) {
       /* A four-decimal score and the line that says two rows print the same one
          need room of their own; at the natural column width the note wraps. */
       .ranking th:nth-child(3), .ranking td:nth-child(3) { width: 96px; }
+      .file-entity { font-size: 8.5pt; color: #333; margin-top: 2pt; }
       .tie { display: block; font-size: 8px; color: #6f6a5f; margin-top: 2px; }
       .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: #e6e0d5; }
       .metric { background: #faf8f4; padding: 6px 10px; }

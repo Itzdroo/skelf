@@ -170,16 +170,22 @@ def list_exchanges(
     chain: str | None = Query(None),
     analyzer: FlowAnalyzer = Depends(get_analyzer),
 ) -> dict[str, object]:
-    """The exchange wallets this instance knows, by chain.
+    """The labelled wallets this instance knows, by chain.
 
-    Read-only and already public: every address is a tag a block explorer
-    published, recorded with the URL it came from in the registry file. The
-    page needs the names so a freeze request can be addressed to the exchange
-    that actually received the funds.
+    Read-only and already public: every address is a tag or a listing a public
+    source published, recorded with the URL it came from and the date it was
+    read. The page needs the names so a freeze request can be addressed to the
+    exchange that actually received the funds, and the kind so a mixer, a bridge
+    or a sanctioned address is not mistaken for one.
     """
     registry = analyzer.exchange_registry
     entries = registry.listing(chain)
-    return {"as_of": registry.as_of, "count": len(entries), "exchanges": entries}
+    return {
+        "as_of": registry.as_of,
+        "count": len(entries),
+        "kinds": registry.kinds(),
+        "exchanges": entries,
+    }
 
 
 @router.get("/analyze", response_model=SankeyPayload)

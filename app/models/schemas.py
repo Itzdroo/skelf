@@ -147,6 +147,28 @@ class DecodedTransferEvent(BaseModel):
     depth: int = Field(default=0, ge=0, le=4)
 
 
+class WalletEntity(BaseModel):
+    """What an address is, who published that, and when it was read.
+
+    Attribution sits beside the risk ranking rather than replacing it: a score
+    says where a wallet sits in the flow, and this says who controls it. Every
+    label carries the source URL and the date it was read, because an exchange
+    rotates hot wallets and a sanctions list changes, so a label is a lead to
+    re-check rather than a fact about today.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    kind: Literal["exchange", "custodian", "mixer", "bridge", "sanctioned", "scam"]
+    # The words the source used, kept verbatim so a reader can open the URL and
+    # read the same tag rather than trusting a paraphrase.
+    label: str
+    source_url: str
+    retrieved_at: str
+    note: str | None = None
+
+
 class GraphNode(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -170,6 +192,8 @@ class GraphNode(BaseModel):
     risk_score: float = Field(default=0.0, ge=0.0, le=1.0)
     tx_hashes: list[str] = Field(default_factory=list)
     report_hint: str | None = None
+    # Who controls this wallet, when a public source says so.
+    entity: WalletEntity | None = None
 
 
 class GraphLink(BaseModel):
@@ -273,6 +297,9 @@ class RankedDispersalCandidate(BaseModel):
     total_value: float = Field(default=0.0, ge=0.0)
     hops: int = Field(default=1, ge=1)
     is_exchange: bool = False
+    # Set when a source names the wallet: a venue is not a suspect, and a
+    # labelled mixer or sanctioned address is a different reading from a score.
+    entity: WalletEntity | None = None
     justification: str
     # Same vocabulary as AnomalyFinding: the number on the card is a total over
     # a transfer list that was cut, and a reader who quotes it has to know.
@@ -351,6 +378,9 @@ class ExitHop(BaseModel):
     # reader of this one line knows which of the two they are looking at.
     asset_standard: str | None = None
     skipped_addresses: list[str] = Field(default_factory=list)
+    # What the receiving wallet is, when a source names it. An exit hop that is
+    # an exchange hot wallet is where the money stopped, not a suspect.
+    entity: WalletEntity | None = None
 
 
 class MlRiskDriver(BaseModel):
@@ -388,6 +418,11 @@ class MlWalletRisk(BaseModel):
     # on a single transfer. None on a wallet with a full history.
     evidence_note: str | None = None
     drivers: list[MlRiskDriver] = Field(default_factory=list)
+    # Attribution, beside the score: who controls this wallet, if a public
+    # source names it. A ranked wallet that turns out to be a venue is not a
+    # suspect, and a labelled mixer or sanctioned address is a harder fact than
+    # any score.
+    entity: WalletEntity | None = None
     evidence_tx_hashes: list[str] = Field(default_factory=list)
     explanation: str
 
@@ -408,6 +443,9 @@ class MlRecipient(BaseModel):
     block_number: int = Field(ge=0)
     tx_hash: str
     hops_from_exit_hop: int | None = Field(default=None, ge=1)
+    # Who controls the wallet that received, when a public source names it: an
+    # exchange deposit or a sanctioned address reads differently from a stranger.
+    entity: WalletEntity | None = None
 
 
 class NativeStructuralRank(BaseModel):
@@ -437,6 +475,8 @@ class NativeStructuralRank(BaseModel):
     # value must never be readable as a whole one.
     partial: bool = False
     partial_note: str | None = None
+    # Who controls this wallet, when a public source names it.
+    entity: WalletEntity | None = None
 
 
 class MlRiskAssessment(BaseModel):
