@@ -515,6 +515,20 @@ class FlowAnalyzer:
         self.client_for(chain)
         return self._provider_fingerprints[chain]
 
+    def cached(self, request: AnalyzeRequest) -> SankeyPayload | None:
+        """A stored answer for this request, read in the caller's own process.
+
+        The cache is SQLite, so a hit is one row and no provider call. It used to
+        be looked up inside the analysis child process, which meant paying that
+        child's interpreter start and its imports before reading the row: the
+        documented case came back in 15.4 seconds with cache_status "hit". The row
+        is the same row from either process, so it is read where the request is.
+        """
+
+        if not (self.settings.cache_enabled and request.use_cache):
+            return None
+        return self.cache.get(request, provider_fingerprint=self.provider_fingerprint_for(request.chain))
+
     def analyze(self, request: AnalyzeRequest, budget: AnalysisBudget | None = None) -> SankeyPayload:
         stages = _StageTimer(request.target)
         client = self.client_for(request.chain)

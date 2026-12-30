@@ -493,6 +493,13 @@ async def _analyze_with_deadline(analyzer: FlowAnalyzer, request: AnalyzeRequest
     keep the demo past its budget, because the process is gone.
     """
 
+    # A cached answer is read here, not in the child: the child exists to be
+    # killable while a walk is running, and a hit runs nothing. Spawning it to
+    # read one SQLite row cost the demo about fifteen seconds per visitor.
+    cached = analyzer.cached(request)
+    if cached is not None:
+        return cached
+
     # The child stops its own walk before the parent stops waiting for it. A walk
     # that ends at the same instant the wait does returns its partial trace to
     # nobody: cream, five blocks, was killed at 90.4s having read a whole case.
