@@ -781,3 +781,42 @@ html[data-theme="editorial"] .owner-panel {
   color: var(--accent);
   font-size: 13px;
 }
+
+.save-case-offer {
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: var(--panel, rgba(255, 255, 255, 0.03));
+}
+
+.save-case-offer p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.save-case-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.login-signed-in {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.login-secondary {
+  margin-top: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}

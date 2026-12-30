@@ -135,3 +135,33 @@ def test_the_exchange_waits_for_the_config_it_needs(monkeypatch) -> None:
     assert "await loadConfig()" in exchange
     assert exchange.index("await loadConfig()") < exchange.index("grant_type=pkce")
     assert "boot()" in script
+
+
+def test_every_page_offers_the_sign_in_and_shows_who_is_signed_in(monkeypatch) -> None:
+    """A login nobody can find is a login nobody uses. Every page carries the
+    link, and one script fills in the signed-in account for it."""
+
+    monkeypatch.setattr(auth_module.requests, "get", lambda *a, **k: FakeResponse(200, {"external": {}}))
+    auth_module._settings_cache.update({"at": 0.0, "providers": []})
+    app = _app()
+    with TestClient(app, base_url="https://testserver") as http:
+        for page in ("/", "/methods", "/check", "/login"):
+            body = http.get(page).text
+            assert 'id="account-link"' in body, page
+            assert "/static/account.js" in body, page
+
+
+def test_a_trace_with_no_session_offers_to_keep_the_case() -> None:
+    """The offer is what makes the header link worth clicking, and it must never
+    read as a gate: the trace has already run and is all there."""
+
+    root = Path(__file__).resolve().parents[1]
+    page = (root / "app" / "static" / "index.html").read_text()
+    assert 'id="save-case-offer"' in page
+    assert "stays on your account until you delete it" in page
+
+    script = (root / "app" / "static" / "app.js").read_text()
+    assert "offerToSaveCase();" in script
+    # after the result is rendered, and hidden again when a run fails
+    assert script.index("renderPayload(data);") < script.index("offerToSaveCase();")
+    assert "hideSaveCaseOffer();" in script

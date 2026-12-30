@@ -17,6 +17,7 @@
       <div class="topbar-right">
         <a class="topbar-link" href="/methods">Methods</a>
         <a class="topbar-link" href="https://skelf.vercel.app/pricing">Pricing</a>
+        <a class="topbar-link" id="account-link" href="/login">Sign in</a>
       </div>
     </header>
 
@@ -32,6 +33,11 @@
              joins GitHub the moment its client exists, with no change to this file. -->
         <div class="login-providers" id="login-providers" hidden></div>
 
+        <div class="login-signed-in" id="login-signed-in" hidden>
+          <p>Signed in as <strong id="login-email"></strong>.</p>
+          <button type="button" class="login-secondary" id="signout">Sign out</button>
+        </div>
+
         <p class="login-note" id="login-pending" hidden>
           Sign-in is being set up on this deployment. You can still run a free trace; it just is not
           kept on an account yet.
@@ -46,5 +52,6 @@
     </main>
 
     <script type="module" src="/static/login.js"></script>
+      <script type="module" src="/static/account.js"></script>
   </body>
 </html>

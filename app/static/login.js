@@ -127,9 +127,30 @@ async function finishPkce(code) {
   window.location.assign("/");
 }
 
+async function showSignedIn() {
+  const panel = document.getElementById("login-signed-in");
+  if (!panel) return false;
+  const response = await fetch("/api/auth/me");
+  const session = response.ok ? await response.json() : { signed_in: false };
+  if (!session.signed_in) return false;
+  const email = document.getElementById("login-email");
+  if (email) email.textContent = session.email || "your account";
+  panel.hidden = false;
+  return true;
+}
+
 async function boot() {
   const providers = await loadConfig().catch(() => []);
   renderProviders(providers);
+  const signedIn = await showSignedIn().catch(() => false);
+  const signout = document.getElementById("signout");
+  if (signout) {
+    signout.addEventListener("click", async () => {
+      await fetch("/api/auth/signout", { method: "POST" }).catch(() => {});
+      window.location.assign("/");
+    });
+  }
+  if (signedIn) return;
   const code = new URLSearchParams(window.location.search).get("code");
   if (code) {
     await finishPkce(code).catch(() => showError("That sign-in did not complete. Try again."));

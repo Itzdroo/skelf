@@ -27,6 +27,7 @@
         <!-- Pricing lives on the marketing site: the app has no pricing page, and
              a client who looks for one here used to hit a 404. -->
         <a class="topbar-link" href="https://skelf.vercel.app/pricing">Pricing</a>
+        <a class="topbar-link" id="account-link" href="/login">Sign in</a>
         <div class="status-pill" id="status-pill" hidden></div>
         <button
           type="button"
@@ -155,6 +156,16 @@
                render in the graph panel on the right, which on a phone is below
                the fold, so the first thing they met was a bare ERROR chip. -->
           <p class="form-message" id="form-message" role="status" hidden></p>
+
+          <!-- Only shown after a trace runs with no session: the reason to sign in
+               is the case you just paid ten seconds for, not a link in the corner. -->
+          <div class="save-case-offer" id="save-case-offer" role="note" hidden>
+            <p>
+              This trace is not saved. Sign in and it stays on your account until you delete it, and
+              only you can read it.
+            </p>
+            <a class="save-case-link" href="/login">Sign in to save this case</a>
+          </div>
         </form>
 
         <div class="stats-grid" id="stats-grid">
@@ -242,5 +253,6 @@
   <footer class="app-footer">
     <p>Pricing and plans are on <a href="https://skelf.vercel.app/pricing">the pricing page</a>.</p>
   </footer>
+      <script type="module" src="/static/account.js"></script>
   </body>
 </html>

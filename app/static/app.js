@@ -380,6 +380,7 @@ async function fetchAnalysis() {
     // showed a case. The message belongs to the run that produced it.
     setFormMessage("");
     renderPayload(data);
+    offerToSaveCase();
   } catch (error) {
     if (error.name === "AbortError") {
       setStatus("Canceled");
@@ -388,6 +389,7 @@ async function fetchAnalysis() {
       return;
     }
     setStatus("");
+    hideSaveCaseOffer();
     setFormMessage(error.message || "The analysis failed. Try again.");
     exportReportButton.disabled = true;
     chart.className = "chart empty-state";
@@ -398,6 +400,21 @@ async function fetchAnalysis() {
     setLoading(false);
     cancelButton.disabled = true;
   }
+}
+
+// The case exists only in this tab. Say so, and say what signing in would change.
+// The offer is advice, never a gate: the trace has already run and is all there.
+async function offerToSaveCase() {
+  const offer = document.getElementById("save-case-offer");
+  if (!offer) return;
+  const account = window.skelfAccount;
+  const signedIn = account ? await account.signedIn() : false;
+  offer.hidden = signedIn;
+}
+
+function hideSaveCaseOffer() {
+  const offer = document.getElementById("save-case-offer");
+  if (offer) offer.hidden = true;
 }
 
 function renderPayload(payload) {
