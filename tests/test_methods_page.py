@@ -113,17 +113,14 @@ def test_the_check_page_scopes_the_contract_root_refusal_to_tron() -> None:
 
 
 def test_the_page_does_not_call_the_paid_tiers_unshipped_once_they_are_offered() -> None:
-    """The landing page offers four tiers; this page may not say they do not exist.
+    """The tiers are sold on the pricing page; this page may not say they do not exist.
 
-    The two pages are read by the same person within a minute of each other, and a
-    line saying the tiers are not shipped contradicts the page a client is being
-    told to reply to. What is genuinely not built stays named.
+    The app's home page carries no tier names any more - that is Dhruv's rule - so
+    the offer it has to agree with is the one on the marketing site. What is
+    genuinely not built stays named here.
     """
 
     methods = page_text()
-    landing = (PAGE.parent / "index.html").read_text()
-
-    assert "Practice" in landing and "Retainer" in landing, "the offer is on the landing page"
     not_shipped = methods.split("Not shipped, and not claimed", 1)[1]
     assert "Paid tiers" not in not_shipped
     assert "paid tiers" not in not_shipped
@@ -140,50 +137,30 @@ def test_the_page_does_not_call_the_paid_tiers_unshipped_once_they_are_offered()
         assert phrase in lowered, phrase
 
 
-def test_the_tiers_count_cases_where_the_free_tier_counts_traces() -> None:
-    """Free counts traces, every paid tier counts cases.
+def test_the_app_home_page_carries_no_prices_and_no_tier_names() -> None:
+    """Dhruv's instruction: anything about money or tiers stays on the pricing tab.
 
-    The units are different on purpose: a free trace is a single lookup, a paid
-    case is a full report. Counting both in traces made the cheapest paid tier look
-    worse than free, which is what this copy replaced.
+    The block was on the app's home page for a while, so this pins its absence
+    rather than its wording: one link to the pricing page, and no rupee figure or
+    tier name anywhere in the page.
     """
 
     landing = (PAGE.parent / "index.html").read_text()
 
-    for phrase in (
-        "One trace a day",
-        "<h3>Report</h3>",
-        "One case",
-        "Fifteen cases",
-        "Forty cases a month",
-        "A hundred cases a month",
-    ):
-        assert phrase in landing, phrase
-
-    # No paid tier is described in traces, and the old unit counts are gone.
-    assert "Four traces a month" not in landing
-    assert "Eight traces a month" not in landing
-    assert "Three traces a day" not in landing
-    assert "Ten cases a month" not in landing
-    assert "Thirty cases a month" not in landing
-    # The founding rate was never quoted to anyone and no longer maps onto a tier.
-    assert "founding rate" not in landing.lower()
-    assert "12,500" not in landing
-    # The Report tier is the one that says what it does not include.
-    assert "No case history and no watchlist" in landing
+    assert "https://skelf.vercel.app/pricing" in landing
+    assert "\u20b9" not in landing and "&#8377;" not in landing
     for price in ("2,500", "25,000", "50,000", "1,25,000"):
-        assert price in landing, price
+        assert price not in landing, price
+    for tier in ("<h3>Free</h3>", "<h3>Report</h3>", "Retainer", "What it costs"):
+        assert tier not in landing, tier
 
 
-def test_the_pricing_block_does_not_add_a_tax_or_promise_a_checkout() -> None:
-    """No GST: the product is not registered for it and cannot add it.
-
-    And the block must not read as a checkout, because nothing behind a tier is
-    metered - the methods page says so, and the two pages are read together.
+def test_the_app_home_page_does_not_promise_a_checkout() -> None:
+    """No GST and no checkout on the app: the product is not registered for GST,
+    nothing behind a tier is metered, and the pricing page is the place that says
+    what a tier costs.
     """
 
     landing = (PAGE.parent / "index.html").read_text()
     assert "GST" not in landing
-    note = landing.split('class="pricing-note"', 1)[1].split("</p>", 1)[0]
-    assert "no checkout" in note
-    assert "metered or gated in the demo" in note
+    assert "checkout" not in landing.lower()
