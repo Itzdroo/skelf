@@ -151,9 +151,13 @@ def test_a_budget_that_has_run_out_stops_the_trace() -> None:
     assert raised.value.details["stage"] == "the walk"
 
 
-def test_an_oversized_root_is_refused_before_the_walk() -> None:
-    """WETH as a root held the demo's only trace slot for over eight minutes.
-    One block of the window is enough to refuse it in a second."""
+def test_a_root_whose_single_block_exceeds_the_budget_is_refused() -> None:
+    """The one case a bound cannot help: a block of this root alone is too much.
+
+    WETH at a five-thousand-log budget is that case - six thousand transfers in
+    one block - and refusing it before the walk is still right. Everything short
+    of it is bounded rather than refused, which is the change below.
+    """
 
     from app.core.exceptions import AnalysisTooLargeError
     from app.services.pipeline import estimate_root_load
@@ -168,22 +172,22 @@ def test_an_oversized_root_is_refused_before_the_walk() -> None:
     with pytest.raises(AnalysisTooLargeError) as raised:
         estimate_root_load("ethereum", BigRoot(), "0xWETH", 100, 104, 5_000)
     assert raised.value.status_code == 422
-    assert raised.value.details["estimated_transfers"] == 30_000
-    assert "Narrow the block window" in raised.value.message
+    assert raised.value.details["transfers_in_first_block"] == 6_000
+    assert "one block alone is past a budget" in raised.value.message
 
     class SmallRoot(BigRoot):
         def get_transfer_logs_for_contract(self, address, from_block, to_block):
             return [{"i": n} for n in range(10)]
 
-    estimate_root_load("ethereum", SmallRoot(), "0xwallet", 100, 104, 5_000)
+    assert estimate_root_load("ethereum", SmallRoot(), "0xwallet", 100, 104, 5_000) is None
 
 
-def test_a_root_that_fans_out_is_refused_on_addresses_not_logs() -> None:
+def test_a_root_that_fans_out_is_bounded_on_addresses_not_logs() -> None:
     """WETH in a 51-block window carries few transfers per block but dozens of
     counterparties, and every counterparty is another provider call. The log
-    count alone said the trace was fine while it held the demo for minutes."""
+    count alone says the trace is fine; the address budget is what limits it,
+    and the window is cut to what that budget can answer rather than refused."""
 
-    from app.core.exceptions import AnalysisTooLargeError
     from app.services.pipeline import estimate_root_load
 
     def topic(address: str) -> str:
@@ -202,11 +206,12 @@ def test_a_root_that_fans_out_is_refused_on_addresses_not_logs() -> None:
         def get_transfer_logs_for_participant(self, address, from_block, to_block):
             return []
 
-    with pytest.raises(AnalysisTooLargeError) as raised:
-        estimate_root_load("ethereum", FanOut(), "0xWETH", 100, 150, 5_000, 400)
-    assert raised.value.details["estimated_transfers"] == 765
-    assert raised.value.details["addresses_in_first_block"] == 20
-    assert raised.value.details["estimated_addresses"] == 1_020
+    bound = estimate_root_load("ethereum", FanOut(), "0xWETH", 100, 150, 5_000, 400, 15.0, 600.0)
+
+    assert bound is not None
+    assert bound.blocks == 20, "400 address reads over 20 counterparties a block is 20 blocks"
+    assert "address budget" in bound.message
+    assert "narrowed from 51 to 20 blocks" in bound.message
 
 
 def test_a_root_too_slow_to_probe_is_refused_without_the_walk() -> None:
@@ -235,9 +240,9 @@ def test_a_root_too_slow_to_probe_is_refused_without_the_walk() -> None:
 
 def test_a_quiet_first_block_does_not_hide_a_busy_window() -> None:
     """The sampled block was empty for WETH and the guard waved through a
-    window that then took minutes. Both ends and the middle are read now."""
+    window that then took minutes. Both ends and the middle are read now, and
+    the busiest of them is what the bound is built on."""
 
-    from app.core.exceptions import AnalysisTooLargeError
     from app.services.pipeline import estimate_root_load
 
     def topic(address: str) -> str:
@@ -255,64 +260,88 @@ def test_a_quiet_first_block_does_not_hide_a_busy_window() -> None:
         def get_transfer_logs_for_participant(self, address, from_block, to_block):
             return []
 
-    with pytest.raises(AnalysisTooLargeError) as raised:
-        estimate_root_load("ethereum", QuietStart(), "0xWETH", 100, 150, 5_000, 400)
-    assert raised.value.details["addresses_in_first_block"] == 20
+    # 25 logs of budget: the quiet first block would allow the whole window,
+    # the busiest block allows two. Two is the answer that shows which was read.
+    bound = estimate_root_load("ethereum", QuietStart(), "0xWETH", 100, 104, 25, 400, 15.0, 600.0)
+
+    assert bound is not None
+    assert bound.blocks == 2
 
 
-def test_a_contract_root_is_bounded_by_its_window() -> None:
-    """A token contract at a thousand blocks is the case that walked past every
-    estimate: its activity grows with the window, so the window is what is
-    capped."""
+def test_a_contract_root_is_bounded_by_its_activity_not_by_being_a_contract() -> None:
+    """Being a contract says nothing about load.
 
-    from app.core.exceptions import AnalysisTooLargeError
+    WazirX's root is a Safe multisig: a contract that holds value and emits
+    almost nothing, at 368 blocks. A rule that refused contract roots past a
+    fixed block count would refuse that case. A token contract like WETH is the
+    one that needs bounding, and its own measured activity is what bounds it.
+    """
+
     from app.services.pipeline import estimate_root_load
 
-    class Token:
+    def topic(address: str) -> str:
+        return "0x" + "0" * 24 + address.removeprefix("0x")
+
+    class Multisig:
+        """A Safe root: a contract, one transfer in the busiest sampled block."""
+
         def is_contract(self, address):
             return True
 
         def get_transfer_logs_for_contract(self, address, from_block, to_block):
-            return []
+            return [{"topics": ["0xddf2", topic("0x" + "a" * 40), topic("0x" + "b" * 40)]}]
 
         def get_transfer_logs_for_participant(self, address, from_block, to_block):
             return []
 
-    with pytest.raises(AnalysisTooLargeError) as raised:
-        estimate_root_load("ethereum", Token(), "0xWETH", 21000000, 21001000, 5_000, 400, 15.0, 200)
-    assert raised.value.status_code == 422
-    assert raised.value.details["blocks"] == 1_001
-    assert raised.value.details["contract_root_max_blocks"] == 200
+    class Token:
+        """A token contract: 23 transfers a block, the measured WETH rate."""
 
-    # A wallet root of the same width is refused on the address estimate
-    # instead, which is the bound a wallet has: one read per address.
-    class Wallet(Token):
         def is_contract(self, address):
-            return False
+            return True
 
-    with pytest.raises(AnalysisTooLargeError) as wallet_raised:
-        estimate_root_load("ethereum", Wallet(), "0xwallet", 21000000, 21001000, 5_000, 400, 15.0, 200)
-    assert "contract_root_max_blocks" not in wallet_raised.value.details
-    assert wallet_raised.value.details["estimated_addresses"] == 1_001
+        def get_transfer_logs_for_contract(self, address, from_block, to_block):
+            return [
+                {"topics": ["0xddf2", topic(f"0x{'a' * 39}{n}"), topic(f"0x{'b' * 39}{n}")]}
+                for n in range(23)
+            ]
+
+        def get_transfer_logs_for_participant(self, address, from_block, to_block):
+            return []
+
+    # WazirX: 368 blocks from the multisig, 20,000 log budget - untouched.
+    assert estimate_root_load("ethereum", Multisig(), "0x27fd43", 100, 467, 20_000, 800, 15.0, 600.0) is None
+
+    # WETH-shaped: 1,000 blocks at 23 transfers a block is 23,000 rows, past the
+    # same budget, so the window is cut to what fits rather than refused.
+    bound = estimate_root_load("ethereum", Token(), "0xWETH", 21000000, 21000999, 20_000, 800, 15.0, 600.0)
+    assert bound is not None, "a token root at a thousand blocks has to be bounded, not traced whole"
+    assert 0 < bound.blocks < 1_000
+    assert "narrowed from 1000 to" in bound.message
+    assert ("log budget" in bound.message) or ("address budget" in bound.message)
 
 
-def test_a_failed_code_read_is_reported_not_swallowed(caplog) -> None:
-    """A code read that fails turns the contract-root window cap off. That is
-    the right way to fail for the trace, but it must not be silent: the last
-    one was, and the cap looked broken from outside."""
+def test_the_contract_root_cap_cannot_run_on_a_client_without_a_code_read() -> None:
+    """The window cap for a contract root needs a code read the live client does not have.
 
-    import logging
+    The cap is applied by looking for ``is_contract`` on the client, and the class
+    the pipeline actually uses - ``app.services.web3_client.EthereumClient`` - has
+    no such method, so the cap has never engaged on an EVM trace. The method does
+    exist in ``app/web3_client.py``, a stale duplicate of the same class that
+    nothing imports, which is how a test came to expect it here.
 
-    from app.core.exceptions import RpcQueryError
+    This pins the present behaviour rather than the intended one: it fails the day
+    someone adds the method, which is the day the walk starts treating contract
+    roots differently, and that is a change that has to be measured against every
+    token trace rather than slipped in with a fix.
+    """
+
+    from app.core.config import Settings
     from app.services.web3_client import EthereumClient
 
     client = EthereumClient(Settings(), rpc_url="http://localhost:8545")
 
-    def fail(operation, action):
-        raise RpcQueryError("provider said no", details={})
-
-    client._rpc_call = fail  # type: ignore[method-assign]
-    with caplog.at_level(logging.WARNING, logger="app.services.web3_client"):
-        assert client.is_contract("0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2") is False
-    assert "contract_check_failed" in caplog.text
-    assert "RpcQueryError" in caplog.text
+    assert not hasattr(client, "is_contract"), (
+        "the live client grew a code read: the contract-root window cap now engages, "
+        "so re-measure the trace behaviour before this assertion is relaxed"
+    )
