@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skelf — trace stolen crypto, and get a report you can hand to someone</title>
+<meta name="description" content="Give Skelf a wallet address and a block range. It follows the transfers out, ranks the wallets worth reading first, and writes a case file an investigator can hand to a client, a court or an exchange. Ethereum and TRON.">
+<meta name="theme-color" content="#080808">
+<meta property="og:title" content="Skelf — trace stolen crypto">
+<meta property="og:description" content="One wallet and a block range in. A case file with the exit hop, ranked wallets and draft freeze letters out.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/case-file-760.webp" as="image" type="image/webp" media="(max-width: 980px)">
+<link rel="preload" href="/assets/case-file.webp" as="image" type="image/webp" media="(min-width: 981px)">
+<link rel="stylesheet" href="/styles.css">
+<script>
+/* Progressive enhancement only: nothing on this page depends on it.
+   The class lets CSS hold elements for their entrance; if the main script
+   never arrives, the timer below releases everything anyway. */
+(function () {
+  var d = document.documentElement;
+  d.className += " js";
+  setTimeout(function () { if (!window.__skelfReady) d.className += " no-anim"; }, 2000);
+})();
+</script>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="bar">
+  <div class="wrap bar-in">
+    <a class="mark" href="/" aria-label="Skelf home">
+      <svg class="splinter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 20.4 L14 3 L20 7 L10.2 21.4 Z"/></svg>
+      <span>skelf</span>
+    </a>
+    <nav class="bar-nav" aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#what">What you get</a>
+      <a href="/pricing">Pricing</a>
+      <a href="#limits">What it doesn't do</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <a class="btn btn-sm" href="https://skelf.onrender.com">Trace a wallet</a>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- 1. what we do -->
+  <section class="wrap hero">
+    <div class="hero-copy">
+      <p class="label" data-reveal>Skelf · Crypto flow analysis</p>
+      <h1 data-reveal style="--d:.06s">Where did the money go, and which wallet do I read first?</h1>
+      <p class="lede" data-reveal style="--d:.12s">
+        Give Skelf one wallet address and one block range. It pulls every transfer out of it,
+        draws where the money went, ranks the wallets downstream of the first hop, and writes a
+        case file you can hand to a client, a court or an exchange.
+      </p>
+      <p class="lede-sub" data-reveal style="--d:.18s">Ethereum and TRON. No account, no seat licence, no sales call.</p>
+      <div class="cta-row" data-reveal style="--d:.24s">
+        <a class="btn" href="https://skelf.onrender.com">Trace a wallet <span aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost" href="https://skelf.onrender.com/static/skelf-sample-case-file.pdf">Read a real case file (PDF)</a>
+      </div>
+      <p class="fineprint" data-reveal style="--d:.3s">Free to run. The demo sleeps when nobody is using it, so the first load can take a minute.</p>
+    </div>
+
+    <figure class="trace" data-reveal style="--d:.15s">
+      <svg id="trace-svg" viewBox="0 0 560 400" role="img"
+           aria-label="A real Skelf trace: one wallet, one exit hop, five wallets ranked downstream, one of them flagged for bridge activity.">
+        <g class="edges">
+          <path class="edge e1" d="M78 215 C130 215 150 215 196 215"/>
+          <path class="edge e2" d="M268 205 C330 130 350 70 420 62"/>
+          <path class="edge e3" d="M268 210 C330 175 350 145 420 140"/>
+          <path class="edge e4" d="M268 215 C330 215 350 215 420 215"/>
+          <path class="edge e5" d="M268 220 C330 260 350 288 420 292"/>
+          <path class="edge e6" d="M268 225 C330 300 350 352 420 368"/>
+        </g>
+        <g class="nodes">
+          <g class="node root">
+            <circle cx="60" cy="215" r="21"/>
+            <text x="60" y="258" class="t-name">traced</text>
+            <text x="60" y="276" class="t-sub">0x30dad…f7ea</text>
+          </g>
+          <g class="node exit">
+            <circle cx="232" cy="215" r="21"/>
+            <text x="232" y="258" class="t-name exit-name">exit hop</text>
+            <text x="232" y="276" class="t-sub">1 BSIDE</text>
+          </g>
+          <g class="node down d1">
+            <circle cx="440" cy="62" r="13"/>
+            <text x="462" y="58" class="t-score">0.9999</text>
+            <text x="462" y="74" class="t-sub">3,923 tx</text>
+          </g>
+          <g class="node down d2">
+            <circle cx="440" cy="140" r="13"/>
+            <text x="462" y="136" class="t-score">0.9999</text>
+            <text x="462" y="152" class="t-sub">1,990 tx</text>
+            <text x="462" y="170" class="t-flag">bridge activity</text>
+          </g>
+          <g class="node down d3">
+            <circle cx="440" cy="215" r="13"/>
+            <text x="462" y="211" class="t-score">0.9998</text>
+            <text x="462" y="227" class="t-sub">2,228 tx</text>
+          </g>
+          <g class="node down d4">
+            <circle cx="440" cy="292" r="13"/>
+            <text x="462" y="288" class="t-score">0.9997</text>
+            <text x="462" y="304" class="t-sub">772 tx</text>
+          </g>
+          <g class="node down d5">
+            <circle cx="440" cy="368" r="13"/>
+            <text x="462" y="364" class="t-score">0.9633</text>
+            <text x="462" y="380" class="t-sub">183 tx</text>
+          </g>
+        </g>
+        <g class="pulses" aria-hidden="true">
+          <circle class="pulse p1" cx="78" cy="215" r="3.6"><animateMotion dur="1.6s" begin="0.5s" fill="freeze" path="M78 215 C130 215 150 215 196 215"/></circle>
+          <circle class="pulse p2" cx="268" cy="205" r="3.2" begin="1.9s"><animateMotion dur="1.2s" begin="1.9s" fill="freeze" path="M268 205 C330 130 350 70 420 62"/></circle>
+          <circle class="pulse p3" cx="268" cy="210" r="3.2" begin="2.05s"><animateMotion dur="1.2s" begin="2.05s" fill="freeze" path="M268 210 C330 175 350 145 420 140"/></circle>
+          <circle class="pulse p4" cx="268" cy="215" r="3.2" begin="2.2s"><animateMotion dur="1.2s" begin="2.2s" fill="freeze" path="M268 215 C330 215 350 215 420 215"/></circle>
+          <circle class="pulse p5" cx="268" cy="220" r="3.2" begin="2.35s"><animateMotion dur="1.2s" begin="2.35s" fill="freeze" path="M268 220 C330 260 350 288 420 292"/></circle>
+          <circle class="pulse p6" cx="268" cy="225" r="3.2" begin="2.5s"><animateMotion dur="1.2s" begin="2.5s" fill="freeze" path="M268 225 C330 300 350 352 420 368"/></circle>
+        </g>
+      </svg>
+      <figcaption>
+        A real trace, not a mock-up: <span class="mono">0x30dad…f7ea</span>, blocks
+        <span class="mono">16905890–16905894</span>. One exit hop, five wallets ranked
+        downstream of it, one flagged for bridge activity.
+      </figcaption>
+    </figure>
+  </section>
+
+  <!-- 2. how it works -->
+  <section class="wrap section section-line" id="how">
+    <p class="label" data-reveal>How it works</p>
+    <h2 data-reveal>Four steps, about as long as reading a complaint</h2>
+
+    <ol class="steps">
+      <li class="step" data-reveal>
+        <p class="num">01</p>
+        <h3>Paste the address and the block range</h3>
+        <p>From the complaint: the wallet the money left, and the window you care about. Ethereum or TRON, one chain at a time.</p>
+      </li>
+      <li class="step" data-reveal style="--d:.08s">
+        <p class="num">02</p>
+        <h3>Skelf reads every transfer in that window</h3>
+        <p>Token and NFT transfers from a public node, decoded. If the window moved no token at all, it reads the native coin movements instead and labels them as such rather than passing them off as token transfers.</p>
+      </li>
+      <li class="step" data-reveal style="--d:.16s">
+        <p class="num">03</p>
+        <h3>It finds the exit hop, then ranks what is after it</h3>
+        <p>The exit hop is the first transfer out that does not land on an exchange, a contract or a burn address. Everything past it is where the money is going. A logistic model scores those wallets and prints the features that moved each score.</p>
+      </li>
+      <li class="step" data-reveal style="--d:.24s">
+        <p class="num">04</p>
+        <h3>You get a case file</h3>
+        <p>Plain-language summary, transfer timeline, flagged wallets, and a draft freeze and KYC-preservation request for each exchange touchpoint. PDF for the file, JSON for your own tools.</p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- 3. what you get -->
+  <section class="wrap section section-line" id="what">
+    <div class="split">
+      <div class="split-copy">
+        <p class="label" data-reveal>What you get</p>
+        <h2 data-reveal>A report you can hand to someone who does not have the tool</h2>
+        <p class="section-lede" data-reveal>
+          The test of a forensic report is not whether it looks impressive. It is whether a
+          lawyer, a magistrate or an exchange's compliance desk can read it without you in the
+          room explaining it.
+        </p>
+        <ul class="checks">
+          <li data-reveal>The exit hop, named, with the block it happened in.</li>
+          <li data-reveal>Ranked wallets, each with the reason it ranked where it did.</li>
+          <li data-reveal>Rule checks that fired and the ones that did not, with what each one saw.</li>
+          <li data-reveal>A "what this trace does not prove" section, on every report.</li>
+          <li data-reveal>If the window has no exchange touchpoint, it says that instead of inventing a freeze letter.</li>
+        </ul>
+      </div>
+      <figure class="artifact" data-reveal style="--d:.1s">
+        <div class="artifact-frame">
+          <picture>
+            <source type="image/webp"
+                    srcset="/assets/case-file-760.webp 760w, /assets/case-file.webp 1000w"
+                    sizes="(max-width: 980px) 92vw, 44vw">
+            <img src="/assets/case-file.jpg" width="1000" height="1415" loading="lazy" decoding="async"
+                 srcset="/assets/case-file-760.jpg 760w, /assets/case-file.jpg 1000w"
+                 sizes="(max-width: 980px) 92vw, 44vw"
+                 alt="Page one of a Skelf case file: the exit hop wallet, five ranked wallets with scores and the features behind each score, and a dispersal list in value order.">
+          </picture>
+        </div>
+        <figcaption>Page one of the case file Skelf wrote for the trace above. Our own test case, not a client's.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 4. what it does not do -->
+  <section class="wrap section section-line" id="limits">
+    <p class="label" data-reveal>What it does not do</p>
+    <h2 data-reveal>The part most tools put in a footnote</h2>
+    <p class="section-lede" data-reveal>
+      This is the list a buyer should read before paying anyone, us included. It is short
+      because we would rather you knew it now than found it out mid-case.
+    </p>
+
+    <dl class="limits">
+      <div class="limit" data-reveal>
+        <dt>It will not tell you who owns a wallet</dt>
+        <dd>No name, no KYC, no entity attribution. That is what the enterprise platforms sell and what we do not have. Skelf tells you where the money went and which wallet to open first; the owner is still your work.</dd>
+      </div>
+      <div class="limit" data-reveal>
+        <dt>TRON cases are traced and checked, not ranked</dt>
+        <dd>The risk model was fitted on Ethereum behaviour and does not transfer, so on TRON you get the flow, the rule checks and the report without a ranking. The report says so on the page.</dd>
+      </div>
+      <div class="limit" data-reveal>
+        <dt>One chain at a time</dt>
+        <dd>A hop that crosses a bridge or changes chain is where a trace stops. We read Ethereum and TRON; we do not follow money between them.</dd>
+      </div>
+      <div class="limit" data-reveal>
+        <dt>The free demo runs one trace at a time</dt>
+        <dd>A slow case holds the slot, and the demo sleeps after a quiet spell. For a real investigation at volume you want your own instance, which is the thing we charge for later.</dd>
+      </div>
+      <div class="limit" data-reveal>
+        <dt>It is not legal advice, and it files nothing</dt>
+        <dd>Skelf drafts the freeze request and the plain-language summary. A person decides what to send and signs it.</dd>
+      </div>
+      <div class="limit" data-reveal>
+        <dt>There are no case studies on this page</dt>
+        <dd>Because there are no clients yet. Every image and number here comes from our own test case, run end to end. When a real case lands, with the client's permission, it will be the first thing on this page.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <!-- 5. why we built it -->
+  <section class="wrap section section-line" id="why">
+    <div class="split split-tight">
+      <div>
+        <p class="label" data-reveal>Why we built it</p>
+        <h2 data-reveal>The ledger is open. The person holding the complaint is not.</h2>
+      </div>
+      <div class="why-copy">
+        <p data-reveal>
+          A district cyber cell takes a complaint that says a man's USDT is gone. The transfers
+          are on a public chain, readable by anyone, and nobody in that room has a tool that
+          reads them. That gap is the product: the evidence is free and the people who need it
+          cannot open it.
+        </p>
+        <p data-reveal>
+          We are two students in Bengaluru. We are not going to out-build Chainalysis, and this
+          page will not pretend otherwise. What we can do is make the single small case tractable
+          for someone who will never buy an enterprise seat: one address, one window, one report
+          they can act on.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. why use us -->
+  <section class="wrap section section-line" id="why-us">
+    <p class="label" data-reveal>Why use it</p>
+    <h2 data-reveal>Four reasons that survive contact with a real case</h2>
+    <div class="items items-2">
+      <article class="item" data-reveal>
+        <p class="num">01</p>
+        <h3>Free, and no account</h3>
+        <p>Open the page, paste an address, get a trace. No seat licence, no sales call, no trial that expires while you are still reading the report.</p>
+      </article>
+      <article class="item" data-reveal style="--d:.08s">
+        <p class="num">02</p>
+        <h3>The reasoning is printed</h3>
+        <p>Every flag and every score carries the rule or the feature that produced it. If you have to defend a finding in front of a magistrate, you can point at the reason.</p>
+      </article>
+      <article class="item" data-reveal style="--d:.16s">
+        <p class="num">03</p>
+        <h3>It ends in something you hand over</h3>
+        <p>A case file with a summary, a timeline and a draft freeze letter, not a dashboard you have to translate into words for somebody else.</p>
+      </article>
+      <article class="item" data-reveal style="--d:.24s">
+        <p class="num">04</p>
+        <h3>You can read the source</h3>
+        <p>The code is available under BSL 1.1. Check how a score is built before you trust it, or run the whole thing yourself.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- 7. who it is for -->
+  <section class="wrap section section-line" id="who">
+    <div class="who-grid">
+      <div>
+        <p class="label" data-reveal>Who it is for</p>
+        <h2 data-reveal>Small cases that nobody has tooling for</h2>
+        <ul class="plain-list">
+          <li data-reveal>A cyber-crime cell taking a crypto complaint with no forensic software.</li>
+          <li data-reveal>A private investigator or detective agency working a fraud.</li>
+          <li data-reveal>A lawyer or insolvency practitioner tracing funds for a client.</li>
+          <li data-reveal>A compliance desk at a small exchange looking at one wallet.</li>
+        </ul>
+      </div>
+      <div class="notfor" data-reveal>
+        <p class="label">Who it is not for</p>
+        <p>
+          Exchanges and banks that need named-entity attribution, cross-chain clustering and a
+          support contract. Chainalysis, TRM, Elliptic and Breadcrumbs do that properly, at
+          enterprise prices. If that is the need, buy one of those. Skelf is for the single
+          complaint, the small case, the investigator with one address and no budget for a seat.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. the one action -->
+  <section class="band">
+    <div class="wrap band-in">
+      <div data-reveal>
+        <p class="label">The offer</p>
+        <h2 class="band-h">Send a wallet. Get a report.</h2>
+        <p class="band-p">
+          Open the tool, paste the address from the complaint, set the block range. Nothing to
+          install, nothing to sign up for.
+        </p>
+        <p class="case-line">
+          Our Ethereum test case: <span class="mono">0x30dadfcbcf672a3be8fb67aacf001d56929ff7ea</span>
+          <span class="case-blocks">blocks <span class="mono">16905890</span>–<span class="mono">16905894</span></span>
+        </p>
+      </div>
+      <div class="band-action" data-reveal style="--d:.1s">
+        <a class="btn btn-lg" href="https://skelf.onrender.com">Open the trace tool <span aria-hidden="true">→</span></a>
+        <p class="fineprint">Free to trace, always. Volume, history and a person who answers are the paid tiers: <a href="/pricing">what it costs</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. updates -->
+  <section class="wrap section" id="updates">
+    <div class="updates" data-reveal>
+      <div>
+        <p class="label">Updates</p>
+        <h2 class="h3">One email when there is something worth reading</h2>
+        <p class="muted">A real case file, a new chain, a number that changed. No drip campaign.</p>
+      </div>
+      <form class="signup" id="signup-form" novalidate>
+        <label class="sr-only" for="signup-email">Email address</label>
+        <div class="field-row">
+          <input id="signup-email" name="email" type="email" autocomplete="email" placeholder="you@firm.com" required>
+          <button class="btn" type="submit">Keep me posted</button>
+        </div>
+        <p class="consent">
+          <label>
+            <input type="checkbox" id="signup-consent" checked>
+            Send me occasional Skelf updates. Unsubscribe any time, one click.
+          </label>
+        </p>
+        <p class="form-status" id="signup-status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- 10. about + contact -->
+  <section class="wrap section section-line" id="contact">
+    <div class="about-grid">
+      <div>
+        <p class="label" data-reveal>Who you are talking to</p>
+        <h2 class="h3" data-reveal>Dhruv Rajagopalan, Founder</h2>
+        <p class="about-p" data-reveal>
+          Third-year computer science student at PES University, Bengaluru, and one of the two
+          people building Skelf. If you send a case, it is me who reads it and me who runs it.
+        </p>
+        <p class="about-p muted" data-reveal>
+          Skelf is built with Lakshya Budhauliya, co-founder. We are a student team, not a company
+          with a sales floor, which is why there is a real address below rather than a contact
+          form that goes nowhere.
+        </p>
+        <ul class="contact-list" data-reveal>
+          <li><span class="label-in">Email</span><a href="mailto:dhruv.rajagopalan1306@gmail.com">dhruv.rajagopalan1306@gmail.com</a></li>
+          <li><span class="label-in">LinkedIn</span><a href="https://www.linkedin.com/in/dhruv-rajagopalan-b23857254" rel="me noopener">/in/dhruv-rajagopalan</a></li>
+          <li><span class="label-in">Instagram</span><a href="https://www.instagram.com/getskelf" rel="me noopener">@getskelf</a></li>
+          <li><span class="label-in">Where</span><span>Bengaluru, India</span></li>
+        </ul>
+      </div>
+
+      <form class="enquiry" id="enquiry-form" novalidate data-reveal style="--d:.1s">
+        <p class="label">Or write here</p>
+        <div class="field">
+          <label for="enq-name">Your name</label>
+          <input id="enq-name" name="name" type="text" autocomplete="name" maxlength="80" required>
+        </div>
+        <div class="field">
+          <label for="enq-email">Email</label>
+          <input id="enq-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+        </div>
+        <div class="field">
+          <label for="enq-message">One line about what you need</label>
+          <textarea id="enq-message" name="message" rows="4" maxlength="1200" required
+                    placeholder="A client's USDT was taken on TRON last week. Can you trace it?"></textarea>
+        </div>
+        <div class="hp" aria-hidden="true">
+          <label for="enq-company">Company</label>
+          <input id="enq-company" name="company" type="text" tabindex="-1" autocomplete="off">
+        </div>
+        <button class="btn" type="submit">Send it</button>
+        <p class="form-status" id="enquiry-status" role="status" aria-live="polite"></p>
+        <p class="fineprint">
+          This goes into the same database as the updates list, so it does not depend on a mail
+          client being set up. It is read by Dhruv, and nobody else.
+        </p>
+      </form>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-brand">
+      <svg class="splinter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 20.4 L14 3 L20 7 L10.2 21.4 Z"/></svg>
+      <span>skelf</span>
+      <span class="muted">Crypto flow analysis · Bengaluru</span>
+    </div>
+    <nav class="foot-links" aria-label="Elsewhere">
+      <a href="/pricing">Pricing</a>
+      <a href="https://skelf.onrender.com/methods">How it decides</a>
+      <a href="https://skelf.onrender.com/check">Check a token</a>
+      <a href="https://skelf.onrender.com/static/skelf-sample-case-file.pdf">Sample case file</a>
+      <a href="https://github.com/Itzdroo/skelf">Source (BSL 1.1)</a>
+    </nav>
+    <p class="foot-note">
+      Not affiliated with any exchange, wallet provider or law-enforcement agency. Skelf is a
+      tracing tool, not legal advice.
+    </p>
+  </div>
+</footer>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

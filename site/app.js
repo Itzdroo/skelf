@@ -1,0 +1,179 @@
+/* Skelf marketing site - progressive enhancement.
+ *
+ * Three jobs, none of which the page depends on:
+ *   1. reveal sections once, as they come into view
+ *   2. run the trace drawing the first time the graph is seen
+ *   3. post the two forms
+ *
+ * No scroll listeners, no framework, no layout reads on scroll.
+ */
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  window.__skelfReady = true;
+
+  /* ---------------------------------------------------------------- reveal */
+
+  var reveals = Array.prototype.slice.call(document.querySelectorAll("[data-reveal]"));
+
+  function showAll() {
+    reveals.forEach(function (el) { el.classList.add("is-in"); });
+  }
+
+  if (reduced || !("IntersectionObserver" in window)) {
+    root.classList.add("no-anim");
+    showAll();
+  } else {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-in");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
+    reveals.forEach(function (el) { io.observe(el); });
+    /* Anything already above the fold reveals on the next frame, so the first
+       sentence is never waiting on a scroll. */
+    requestAnimationFrame(function () {
+      reveals.forEach(function (el) {
+        if (el.getBoundingClientRect().top < window.innerHeight * 0.9) {
+          el.classList.add("is-in");
+          io.unobserve(el);
+        }
+      });
+    });
+  }
+
+  /* ----------------------------------------------------------------- trace */
+
+  var svg = document.getElementById("trace-svg");
+  if (svg) {
+    var edges = Array.prototype.slice.call(svg.querySelectorAll(".edge"));
+    edges.forEach(function (path) {
+      if (path.getTotalLength) {
+        path.style.setProperty("--len", Math.ceil(path.getTotalLength()));
+      }
+    });
+
+    if (!reduced && svg.pauseAnimations) {
+      svg.pauseAnimations();
+      svg.setCurrentTime(0);
+    }
+
+    function runTrace() {
+      if (reduced) { svg.classList.add("run"); return; }
+      svg.classList.add("run");
+      if (svg.setCurrentTime) {
+        svg.setCurrentTime(0);
+        svg.unpauseAnimations();
+      }
+    }
+
+    if (reduced || !("IntersectionObserver" in window)) {
+      runTrace();
+    } else {
+      var tio = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) { runTrace(); tio.disconnect(); }
+        });
+      }, { threshold: 0.35 });
+      tio.observe(svg);
+    }
+  }
+
+  /* ----------------------------------------------------------------- forms */
+
+  function post(url, body, timeoutMs) {
+    var controller = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (controller) controller.abort(); }, timeoutMs || 45000);
+    return fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller ? controller.signal : undefined
+    }).then(function (response) {
+      clearTimeout(timer);
+      return response.json().catch(function () { return {}; }).then(function (data) {
+        return { ok: response.ok, status: response.status, data: data };
+      });
+    }, function (error) {
+      clearTimeout(timer);
+      throw error;
+    });
+  }
+
+  function messageFrom(result) {
+    var detail = result.data && result.data.detail;
+    if (detail && detail.message) return detail.message;
+    if (typeof detail === "string") return detail;
+    if (result.status === 429) return "Too many messages just now. Try again in a few minutes.";
+    if (result.status === 422) return "Check the email address and try again.";
+    return "That did not go through. Email dhruv.rajagopalan1306@gmail.com and it will reach the same place.";
+  }
+
+  function wire(formId, statusId, url, payload, working, done) {
+    var form = document.getElementById(formId);
+    var status = document.getElementById(statusId);
+    if (!form || !status) return;
+    var button = form.querySelector("button[type=submit]");
+    var label = button ? button.textContent : "";
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      status.className = "form-status";
+      var body = payload(form);
+      if (!body) return;
+      if (button) { button.disabled = true; button.textContent = working; }
+      status.textContent = "Sending…";
+      var wake = setTimeout(function () {
+        status.textContent = "Waking the server, this can take up to a minute…";
+      }, 4000);
+
+      post(url, body).then(function (result) {
+        clearTimeout(wake);
+        if (result.ok) {
+          status.className = "form-status ok";
+          status.textContent = done;
+          form.reset();
+        } else {
+          status.textContent = messageFrom(result);
+        }
+      }).catch(function () {
+        clearTimeout(wake);
+        status.textContent = "That did not go through. Email dhruv.rajagopalan1306@gmail.com and it will reach the same place.";
+      }).then(function () {
+        if (button) { button.disabled = false; button.textContent = label; }
+      });
+    });
+  }
+
+  wire("signup-form", "signup-status", "/api/signup", function (form) {
+    var email = form.email.value.trim();
+    var consent = document.getElementById("signup-consent");
+    if (!email || email.indexOf("@") < 1) {
+      document.getElementById("signup-status").textContent = "Enter an email address.";
+      return null;
+    }
+    return { email: email, consent: !consent || consent.checked };
+  }, "Saving…", "Saved. You will hear from us when there is something to read.");
+
+  wire("enquiry-form", "enquiry-status", "/api/enquiry", function (form) {
+    var status = document.getElementById("enquiry-status");
+    var name = form.name.value.trim();
+    var email = form.email.value.trim();
+    var message = form.message.value.trim();
+    var company = form.company ? form.company.value : "";
+    if (!name || !email || !message) {
+      status.textContent = "A name, an email and a line about the case, please.";
+      return null;
+    }
+    if (message.length > 1200) {
+      status.textContent = "Keep it under 1,200 characters.";
+      return null;
+    }
+    return { name: name, email: email, message: message, company: company };
+  }, "Sending…", "Sent. Dhruv reads these himself, usually the same day.");
+})();
