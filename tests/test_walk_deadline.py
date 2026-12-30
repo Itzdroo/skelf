@@ -1,0 +1,119 @@
+"""A walk that runs out of time stops itself, keeps what it read, and says so.
+
+The budget used to be checked only at stage boundaries and only by raising, so a
+trace that ran long died and the reader got nothing at all. Two live cases made
+that unacceptable: a five-block window that could not finish, and the same case
+taking 16 seconds one minute and 85 the next.
+"""
+
+from __future__ import annotations
+
+from app.core.config import Settings
+from app.services.ingestion import IngestionEngine
+from tests.test_native_transfers import (
+    GNO,
+    TRANSFER_TOPIC,
+    StubClient,
+    WAZIRX_ROOT,
+)
+
+CASE_ROOT = WAZIRX_ROOT
+COUNTERPARTIES = [
+    "0x1111111111111111111111111111111111111111",
+    "0x2222222222222222222222222222222222222222",
+    "0x3333333333333333333333333333333333333333",
+]
+
+
+def _log(to_address: str, log_index: int) -> dict:
+    return {
+        "blockNumber": 20331573,
+        "address": GNO,
+        "topics": [
+            TRANSFER_TOPIC,
+            "0x" + "0" * 24 + CASE_ROOT.removeprefix("0x"),
+            "0x" + "0" * 24 + to_address.removeprefix("0x"),
+        ],
+        "data": hex(10**18),
+        "transactionHash": "0x" + f"{log_index:064x}",
+        "logIndex": log_index,
+    }
+
+
+class ExpiringClock:
+    """A budget that is spent after a set number of provider reads."""
+
+    def __init__(self, after: int) -> None:
+        self.seconds = 120.0
+        self.after = after
+        self.calls = 0
+        self.stopped_reason = ""
+        self.stopped_note = ""
+
+    @property
+    def expired(self) -> bool:
+        return self.calls >= self.after
+
+    def check(self, stage: str) -> None:
+        return None
+
+
+class CountingClient(StubClient):
+    def __init__(self, clock: ExpiringClock, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.clock = clock
+
+    def get_transfer_logs_for_participant(self, address: str, from_block: int, to_block: int) -> list[dict]:
+        self.clock.calls += 1
+        return super().get_transfer_logs_for_participant(address, from_block, to_block)
+
+
+def test_a_walk_that_runs_out_of_time_keeps_what_it_read_and_names_the_budget() -> None:
+    clock = ExpiringClock(after=3)
+    logs = {CASE_ROOT: [_log(address, index + 1) for index, address in enumerate(COUNTERPARTIES)]}
+    client = CountingClient(clock, logs=logs, settings=Settings(max_block_range=5))
+    client.max_trace_addresses = 100
+
+    result = IngestionEngine()._trace_address(
+        client=client,
+        root_address=CASE_ROOT,
+        from_block=20331571,
+        to_block=20331575,
+        max_depth=2,
+        max_logs=5_000,
+        clock=clock,
+    )
+
+    assert result.stopped_reason == "time"
+    assert "120-second budget" in result.stopped_note
+    assert "everything above this line was read" in result.stopped_note
+    # The note counts addresses actually read, not addresses queued: the root and
+    # two counterparties were read before the clock ran out.
+    assert "after reading 2 address(es)" in result.stopped_note
+    # It stopped after two reads and kept both of them: a partial trace that says
+    # so, rather than an empty one.
+    assert len(result.queried_addresses) == 3  # the root and the two it read
+    assert result.raw_logs
+    assert result.depth_reached == 1
+    assert result.stopped_note in result.warnings
+
+
+def test_a_walk_inside_its_budget_reports_no_stop() -> None:
+    clock = ExpiringClock(after=100)
+    logs = {CASE_ROOT: [_log(address, index + 1) for index, address in enumerate(COUNTERPARTIES)]}
+    client = CountingClient(clock, logs=logs, settings=Settings(max_block_range=5))
+    client.max_trace_addresses = 100
+
+    result = IngestionEngine()._trace_address(
+        client=client,
+        root_address=CASE_ROOT,
+        from_block=20331571,
+        to_block=20331575,
+        max_depth=1,
+        max_logs=5_000,
+        clock=clock,
+    )
+
+    assert result.stopped_reason == ""
+    assert result.stopped_note == ""
+    assert len(result.queried_addresses) == 4

@@ -522,17 +522,26 @@ class IngestionEngine:
                 # boundary let a single level of a busy root run for minutes
                 # past its budget before anyone noticed.
                 fetched = []
+                stopped_here = False
                 for address, _depth in to_read:
                     if clock is not None and getattr(clock, "expired", False):
-                        _stop(
-                            clock,
-                            f"the trace stopped at its {int(getattr(clock, 'seconds', 0))}-second budget mid-walk, "
-                            f"after reading {len(seen_addresses)} address(es) at depth {depth_reached}; "
-                            "everything above this line was read",
-                        )
+                        stopped_here = True
                         break
                     fetched.append(client.get_transfer_logs_for_participant(address, from_block, to_block))
-                to_read = to_read[: len(fetched)]
+                if stopped_here:
+                    # The addresses after this point were queued, not read, so
+                    # they come back out of the coverage count before it is
+                    # reported: a wallet nobody asked the chain about is not a
+                    # wallet this trace covered.
+                    for address, _depth in to_read[len(fetched):]:
+                        seen_addresses.discard(_address_key(client, address))
+                    to_read = to_read[: len(fetched)]
+                    _stop(
+                        clock,
+                        f"the trace stopped at its {int(getattr(clock, 'seconds', 0))}-second budget mid-walk, "
+                        f"after reading {len(fetched)} address(es) at depth {depth_reached}; "
+                        "everything above this line was read",
+                    )
 
             if clock is not None and getattr(clock, "expired", False):
                 _stop(
@@ -588,12 +597,18 @@ class IngestionEngine:
                 f"log cap of {max_logs} reached: kept the largest {max_logs} transfers and dropped {dropped} of {len(logs)}"
             )
             logs = sorted(kept, key=lambda item: (int(item["blockNumber"]), int(item["logIndex"])))
+        stopped_reason = str(getattr(clock, "stopped_reason", "") or "")
+        stopped_note = str(getattr(clock, "stopped_note", "") or "")
+        if stopped_note and stopped_note not in warnings:
+            warnings.append(stopped_note)
         return IngestionResult(
             raw_logs=logs,
             warnings=warnings,
             queried_addresses=set(seen_addresses),
             discovered_addresses=set(discovered),
             depth_reached=depth_reached,
+            stopped_reason=stopped_reason,
+            stopped_note=stopped_note,
         )
 
 
