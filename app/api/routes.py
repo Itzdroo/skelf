@@ -360,10 +360,14 @@ async def _analyze_with_deadline(analyzer: FlowAnalyzer, request: AnalyzeRequest
     keep the demo past its budget, because the process is gone.
     """
 
+    # The child stops its own walk before the parent stops waiting for it. A walk
+    # that ends at the same instant the wait does returns its partial trace to
+    # nobody: cream, five blocks, was killed at 90.4s having read a whole case.
+    walk_seconds = max(5.0, round(budget_seconds * 0.75, 1))
     if os.environ.get("SKELF_ANALYSIS_INPROCESS"):
         # Test and single-user paths only: this is the shape that could not be
         # stopped, so it is never what the public demo runs.
-        return analyzer.analyze(request, AnalysisBudget(budget_seconds))
+        return analyzer.analyze(request, AnalysisBudget(walk_seconds))
 
     context = multiprocessing.get_context("spawn")
     parent_conn, child_conn = context.Pipe(duplex=False)
@@ -373,7 +377,7 @@ async def _analyze_with_deadline(analyzer: FlowAnalyzer, request: AnalyzeRequest
     request_payload = _child_request_payload(request)
     proc = context.Process(
         target=_analyze_in_child,
-        args=(request_payload, budget_seconds, child_conn),
+        args=(request_payload, walk_seconds, child_conn),
         daemon=True,
     )
     try:
@@ -381,7 +385,7 @@ async def _analyze_with_deadline(analyzer: FlowAnalyzer, request: AnalyzeRequest
     except Exception:  # noqa: BLE001 - a platform that cannot start a process still gets an answer
         child_conn.close()
         parent_conn.close()
-        return analyzer.analyze(request, AnalysisBudget(budget_seconds))
+        return analyzer.analyze(request, AnalysisBudget(walk_seconds))
     child_conn.close()
     try:
         ready = await run_in_threadpool(parent_conn.poll, budget_seconds)
@@ -438,7 +442,7 @@ async def _run_analysis(
             }
         )
     try:
-        payload = await _analyze_with_deadline(analyzer, request, walk_seconds)
+        payload = await _analyze_with_deadline(analyzer, request, budget_seconds)
     except AnalyzerError as exc:
         raise HTTPException(status_code=exc.status_code, detail={"message": exc.message, "details": exc.details}) from exc
     finally:
