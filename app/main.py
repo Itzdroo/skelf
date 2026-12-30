@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.auth import router as auth_router
 from app.api.routes import router
 from app.core.config import STATIC_DIR, Settings
 from app.core.logging_config import configure_structured_logging, request_id_context
@@ -133,6 +134,7 @@ def create_app() -> FastAPI:
         salt=settings.analytics_salt,
     )
     app.include_router(router)
+    app.include_router(auth_router)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @app.middleware("http")
@@ -196,6 +198,12 @@ def create_app() -> FastAPI:
         # Deliberately not counted as a visit: the metric that matters for this
         # page is checks run, which the API records.
         return FileResponse(STATIC_DIR / "check.html")
+
+    @app.get("/login", include_in_schema=False)
+    def login_page() -> FileResponse:
+        # The landing page for a signed-out visitor. It is a file for the same
+        # reason the others are: it is prose and a button, not an app view.
+        return FileResponse(STATIC_DIR / "login.html")
 
     @app.get("/methods", include_in_schema=False)
     def methods_page() -> FileResponse:

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-theme="editorial">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in to Skelf</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/styles.css" />
+    <link rel="stylesheet" href="/static/panels.css" />
+    <link rel="stylesheet" href="/static/themes.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <h1>Skelf</h1>
+      </div>
+      <div class="topbar-right">
+        <a class="topbar-link" href="/methods">Methods</a>
+        <a class="topbar-link" href="https://skelf.vercel.app/pricing">Pricing</a>
+      </div>
+    </header>
+
+    <main class="login-shell">
+      <section class="login-card" aria-label="Sign in">
+        <h2>Sign in</h2>
+        <p class="login-lede">
+          Skelf traces stolen funds. Sign in to run a trace and keep the case on your account.
+        </p>
+
+        <!-- Only a provider that is switched on gets a button here: a button that
+             errors is worse than one provider. Google joins it when its client exists. -->
+        <button type="button" id="github-signin" class="login-provider">
+          Continue with GitHub
+        </button>
+
+        <p class="login-note">
+          We receive the email address on that account and the times you sign in. We never see the
+          password for that account. If you do not sign in, your trace is not saved.
+        </p>
+        <p class="login-error" id="login-error" role="status" hidden></p>
+      </section>
+    </main>
+
+    <script type="module" src="/static/login.js"></script>
+  </body>
+</html>

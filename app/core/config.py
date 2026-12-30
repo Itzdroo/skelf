@@ -42,6 +42,10 @@ class Settings(BaseModel):
     # No provider call is free: the estimate never assumes a round trip faster
     # than this, however quick the three-block probe happened to be.
     analysis_call_seconds: float = Field(default=0.15, ge=0.01, le=5.0)
+    # Sign-in. The URL and anon key are public by design: they go in the page, and
+    # Row Level Security is what stops one account reading another's rows.
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
     max_block_range: int = Field(default=5, ge=1, le=100_000)
     tron_api_url: str = Field(default="https://api.trongrid.io")
     tron_api_key: str | None = None
@@ -159,6 +163,8 @@ class Settings(BaseModel):
             analysis_address_budget=int(os.getenv("ANALYSIS_ADDRESS_BUDGET", "400")),
             analysis_estimate_seconds=int(os.getenv("ANALYSIS_ESTIMATE_SECONDS", "90")),
             analysis_call_seconds=float(os.getenv("ANALYSIS_CALL_SECONDS", "0.15")),
+            supabase_url=os.getenv("SUPABASE_URL", ""),
+            supabase_anon_key=os.getenv("SUPABASE_ANON_KEY", ""),
             tron_api_url=os.getenv("TRON_API_URL", "https://api.trongrid.io"),
             tron_api_key=os.getenv("TRON_API_KEY") or None,
             tron_max_block_range=int(os.getenv("TRON_MAX_BLOCK_RANGE", "50000")),

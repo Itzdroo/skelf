@@ -722,3 +722,56 @@ html[data-theme="editorial"] .owner-panel {
 .node-label {
   font-size: 10px;
 }
+
+/* The sign-in page. One card, one button: the whole job is to get someone in
+   without making them read anything. */
+.login-shell {
+  display: grid;
+  place-items: center;
+  min-height: 70vh;
+  padding: 24px;
+}
+
+.login-card {
+  width: min(420px, 100%);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  padding: 28px;
+  background: var(--surface, transparent);
+}
+
+.login-card h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+
+.login-lede {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.login-provider {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--accent);
+  color: #0a0a0a;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.login-note {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.login-error {
+  margin: 12px 0 0;
+  color: var(--accent);
+  font-size: 13px;
+}

@@ -1,0 +1,115 @@
+"""Sign-in, and the cookie that carries it.
+
+The login is Supabase's third-party sign-in (GitHub now, Google when its client
+exists). Supabase hands the browser tokens; this module turns them into one
+HttpOnly cookie so the session is not readable by a script on the page, which is
+also what the privacy page promises: the only cookie we set is the one keeping
+you signed in.
+
+The cookie holds the refresh token, not the access token: an access token expires
+in an hour and a page reload would sign the reader out. The refresh token is
+exchanged for a fresh access token on each request that needs one, so a revoked
+session stops working at the next refresh.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+import requests
+from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+COOKIE_NAME = "skelf_session"
+COOKIE_MAX_AGE = 60 * 60 * 24 * 30  # thirty days; Supabase's own refresh expiry governs
+
+
+class SessionRequest(BaseModel):
+    refresh_token: str = Field(min_length=10)
+
+
+def _supabase(settings: Any) -> tuple[str, str]:
+    url = (getattr(settings, "supabase_url", "") or "").rstrip("/")
+    key = getattr(settings, "supabase_anon_key", "") or ""
+    if not url or not key:
+        raise HTTPException(
+            status_code=503,
+            detail={"message": "Sign-in is not configured on this deployment.", "details": {}},
+        )
+    return url, key
+
+
+def _user_for_refresh_token(url: str, key: str, refresh_token: str) -> dict[str, Any] | None:
+    """The account behind a refresh token, or None when it is no longer valid."""
+
+    try:
+        response = requests.post(
+            f"{url}/auth/v1/token?grant_type=refresh_token",
+            headers={"apikey": key, "Content-Type": "application/json"},
+            json={"refresh_token": refresh_token},
+            timeout=10,
+        )
+    except requests.RequestException:
+        logger.warning("supabase_refresh_unreachable")
+        return None
+    if response.status_code != 200:
+        return None
+    payload = response.json()
+    user = payload.get("user") or {}
+    return {
+        "email": user.get("email"),
+        "user_id": user.get("id"),
+        "provider": (user.get("app_metadata") or {}).get("provider"),
+        "access_token": payload.get("access_token"),
+        "refresh_token": payload.get("refresh_token") or refresh_token,
+    }
+
+
+@router.post("/session")
+def create_session(body: SessionRequest, request: Request, response: Response) -> dict[str, Any]:
+    """Turn the tokens Supabase handed the browser into one cookie."""
+
+    settings = request.app.state.settings
+    url, key = _supabase(settings)
+    user = _user_for_refresh_token(url, key, body.refresh_token)
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail={"message": "That sign-in did not complete. Try again.", "details": {}},
+        )
+    response.set_cookie(
+        COOKIE_NAME,
+        user["refresh_token"],
+        max_age=COOKIE_MAX_AGE,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        path="/",
+    )
+    return {"signed_in": True, "email": user["email"]}
+
+
+@router.post("/signout")
+def sign_out(response: Response) -> dict[str, bool]:
+    response.delete_cookie(COOKIE_NAME, path="/")
+    return {"signed_in": False}
+
+
+@router.get("/me")
+def me(request: Request) -> dict[str, Any]:
+    """Who is signed in, from the cookie alone. 401 when nobody is."""
+
+    settings = request.app.state.settings
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        raise HTTPException(status_code=401, detail={"message": "Not signed in", "details": {}})
+    url, key = _supabase(settings)
+    user = _user_for_refresh_token(url, key, token)
+    if user is None:
+        raise HTTPException(status_code=401, detail={"message": "Not signed in", "details": {}})
+    return {"signed_in": True, "email": user["email"], "provider": user["provider"]}
