@@ -11,8 +11,8 @@ either preserves the caveat or fails loudly.
 
 ``PROVISIONAL`` is here for the same reason. The model card calls the model
 provisional for two reasons it states: the false-positive measurement, re-taken on
-the shipped build on 30 December 2026, puts 5.6% of 126 unseen ordinary wallets in
-the high band; and the precision figure sits on a sample that was missing its
+the shipped build on 30 December 2026 on full histories, puts 7.3% of 177 unseen
+ordinary wallets in the high band; and the precision figure sits on a sample that was missing its
 hardest cases. A machine-readable version of that word that a rebuild silently
 drops is a claim with an expiry date nobody wrote down, so the trainer writes this
 flag too and the same test holds the two together.

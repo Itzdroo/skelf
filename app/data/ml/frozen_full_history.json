@@ -1,0 +1,415 @@
+{
+ "read_at": "2026-12-30",
+ "provider": "routescan",
+ "endpoint": "https://api.routescan.io/v2/network/mainnet/evm/1/etherscan/api",
+ "offset_cap": 1000,
+ "note": "The frozen set's censored rows re-read past the 100-transfer cap it was built with, so the false-positive rate can be measured on full histories instead of on the wallets that happened to fit. Features rebuilt with the app's own builder, scored with the shipped artifact. These rows are evaluation only: nothing here was trained on.",
+ "rows": [
+  {
+   "address": "0x03e67282a3191df8a16171e8fbf3a657ee323bea",
+   "label": 0,
+   "transfers": 700,
+   "score_full_history": 0.0919,
+   "score_truncated": 0.4054
+  },
+  {
+   "address": "0x097b4e04955388d3cefad2904a160f15adba536e",
+   "label": 0,
+   "transfers": 150,
+   "score_full_history": 0.0194,
+   "score_truncated": 0.0093
+  },
+  {
+   "address": "0x0b1c0088782b6318bdcc604e14e6f93bf303314f",
+   "label": 0,
+   "transfers": 948,
+   "score_full_history": 0.8767,
+   "score_truncated": 0.4549
+  },
+  {
+   "address": "0x0d11520bd08f29f510839ce257391363a7a7718e",
+   "label": 1,
+   "transfers": 390,
+   "score_full_history": 0.9976,
+   "score_truncated": 0.9841
+  },
+  {
+   "address": "0x1157a2076b9bb22a85cc2c162f20fab3898f4101",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.7577,
+   "score_truncated": 0.702
+  },
+  {
+   "address": "0x18709e89bd403f470088abdacebe86cc60dda12e",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.7552,
+   "score_truncated": 0.4321
+  },
+  {
+   "address": "0x18e296053cbdf986196903e889b7dca7a73882f6",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 1.0,
+   "score_truncated": 0.9999
+  },
+  {
+   "address": "0x1d5a591eebb5bcb20f440d121e4f62e8d1689997",
+   "label": 0,
+   "transfers": 146,
+   "score_full_history": 0.1992,
+   "score_truncated": 0.1824
+  },
+  {
+   "address": "0x1d791f12bb6808dc08ab365e2ec8913273c00193",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.0094,
+   "score_truncated": 0.0014
+  },
+  {
+   "address": "0x1fdfb101107b277530e508a4896724b97ae2fad9",
+   "label": 0,
+   "transfers": 114,
+   "score_full_history": 0.0257,
+   "score_truncated": 0.0232
+  },
+  {
+   "address": "0x28769e4984533a4d720591109053264b9bcb1f9c",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.0377,
+   "score_truncated": 0.0197
+  },
+  {
+   "address": "0x2b83aacb0dd973866b563cfb0ef0aef24b93200b",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.0034,
+   "score_truncated": 0.0656
+  },
+  {
+   "address": "0x2c6c77677ff7f553a007978bd5e1c61fcc546406",
+   "label": 0,
+   "transfers": 115,
+   "score_full_history": 0.0353,
+   "score_truncated": 0.0587
+  },
+  {
+   "address": "0x2d7250c1abce54f9b5e32965b7e6404e5b95ed78",
+   "label": 0,
+   "transfers": 298,
+   "score_full_history": 0.7944,
+   "score_truncated": 0.1552
+  },
+  {
+   "address": "0x2f441f2cebfb84465057f8797079f872f6cb72f8",
+   "label": 0,
+   "transfers": 654,
+   "score_full_history": 0.074,
+   "score_truncated": 0.1826
+  },
+  {
+   "address": "0x389135c984febdbb310adaf23a690dc28c8fa62b",
+   "label": 0,
+   "transfers": 671,
+   "score_full_history": 0.6364,
+   "score_truncated": 0.2428
+  },
+  {
+   "address": "0x3a3c006053a9b40286b9951a11be4c5808c11dc8",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.8886,
+   "score_truncated": 0.7868
+  },
+  {
+   "address": "0x3bb587c8c3f138a09167d807e984b7623a9bd4c2",
+   "label": 0,
+   "transfers": 413,
+   "score_full_history": 0.0124,
+   "score_truncated": 0.0271
+  },
+  {
+   "address": "0x3c9f8719553e5689285b989091f44f2de5f46f3c",
+   "label": 1,
+   "transfers": 481,
+   "score_full_history": 0.9926,
+   "score_truncated": 0.3906
+  },
+  {
+   "address": "0x40638e9fe6005d9c1f8b7a7b4dec086707fdc84d",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.1365,
+   "score_truncated": 0.0095
+  },
+  {
+   "address": "0x4266bbc1c8e0c8be1ed48ff3e9e976fe1a152a82",
+   "label": 0,
+   "transfers": 197,
+   "score_full_history": 0.0163,
+   "score_truncated": 0.0098
+  },
+  {
+   "address": "0x4462f45a56f62c7f8a1c29cb7cf8db95f4108553",
+   "label": 0,
+   "transfers": 298,
+   "score_full_history": 0.114,
+   "score_truncated": 0.4303
+  },
+  {
+   "address": "0x44cd107b8c963c130b08b6eac856fdc26410fcf6",
+   "label": 0,
+   "transfers": 293,
+   "score_full_history": 0.0592,
+   "score_truncated": 0.0013
+  },
+  {
+   "address": "0x458e433ae998f687d5ec323077521fc2721c5e20",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.9303,
+   "score_truncated": 0.8684
+  },
+  {
+   "address": "0x4bf622fc3e6086857c990c8fc125a4c05ca35f44",
+   "label": 0,
+   "transfers": 116,
+   "score_full_history": 0.7772,
+   "score_truncated": 0.9354
+  },
+  {
+   "address": "0x541e8d7d97fbdc745d62f4ffeb26aa8ed67371c1",
+   "label": 1,
+   "transfers": 344,
+   "score_full_history": 0.8576,
+   "score_truncated": 0.3883
+  },
+  {
+   "address": "0x559432e18b281731c054cd703d4b49872be4ed53",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 1.0,
+   "score_truncated": 0.9999
+  },
+  {
+   "address": "0x55fe002aeff02f77364de339a1292923a15844b8",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.9999,
+   "score_truncated": 0.9247
+  },
+  {
+   "address": "0x656f840a06c769f44b7d39a1df04897af052795e",
+   "label": 1,
+   "transfers": 72,
+   "score_full_history": 0.9895,
+   "score_truncated": 0.9899
+  },
+  {
+   "address": "0x690bcc24de28d69d703daf251a09aaf7ae00c0ed",
+   "label": 0,
+   "transfers": 182,
+   "score_full_history": 0.6344,
+   "score_truncated": 0.6243
+  },
+  {
+   "address": "0x690c3eebf6ee237f00fc96f9766282f096c191cc",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 1.0,
+   "score_truncated": 0.9197
+  },
+  {
+   "address": "0x767aadb3629e4a091e2875621f41ee21d3c81b03",
+   "label": 1,
+   "transfers": 148,
+   "score_full_history": 0.5612,
+   "score_truncated": 0.8756
+  },
+  {
+   "address": "0x76ddface11302e31730a6a36aa7eeea5b1b2959d",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.0046,
+   "score_truncated": 0.0021
+  },
+  {
+   "address": "0x77134cbc06cb00b66f4c7e623d5fdbf6777635ec",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.9837,
+   "score_truncated": 0.8988
+  },
+  {
+   "address": "0x77fb357f55bef5a70d30663955f8c9f35794df0e",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.0358,
+   "score_truncated": 0.1018
+  },
+  {
+   "address": "0x7f5cf512bb41ec32b97de143357f970eae9f4899",
+   "label": 0,
+   "transfers": 308,
+   "score_full_history": 0.4478,
+   "score_truncated": 0.1608
+  },
+  {
+   "address": "0x840760aed6bbd878c46c5850d3af0a61afcd09c8",
+   "label": 0,
+   "transfers": 166,
+   "score_full_history": 0.2836,
+   "score_truncated": 0.2355
+  },
+  {
+   "address": "0x841ed663f2636863d40be4ee76243377dff13a34",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.0117,
+   "score_truncated": 0.1165
+  },
+  {
+   "address": "0x858dd822e95af77251109b9b9fd16da2accd8e71",
+   "label": 0,
+   "transfers": 241,
+   "score_full_history": 0.286,
+   "score_truncated": 0.1862
+  },
+  {
+   "address": "0x85dcd76d4fbd3aa0c85c27b9441222c19a14134b",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.0,
+   "score_truncated": 0.0005
+  },
+  {
+   "address": "0x86e284421664840cb65c5b918da59c01ed8fa666",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.7647,
+   "score_truncated": 0.0252
+  },
+  {
+   "address": "0x8dca753a1f0918061ea27e69645a189d3ee1d53c",
+   "label": 0,
+   "transfers": 206,
+   "score_full_history": 0.6311,
+   "score_truncated": 0.2866
+  },
+  {
+   "address": "0x8fbe8655315d6b9ee32fe507db41825ae5b1e770",
+   "label": 1,
+   "transfers": 60,
+   "score_full_history": 0.9746,
+   "score_truncated": 0.9868
+  },
+  {
+   "address": "0x92ea7496eba5f001d620005f88f3e8e686e3d4ea",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.0,
+   "score_truncated": 0.0
+  },
+  {
+   "address": "0x9916f503f6a9b768ccb9fb5c14030431a086cc7f",
+   "label": 0,
+   "transfers": 241,
+   "score_full_history": 0.126,
+   "score_truncated": 0.2836
+  },
+  {
+   "address": "0xa023f08c70a23abc7edfc5b6b5e171d78dfc947e",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.8619,
+   "score_truncated": 0.9179
+  },
+  {
+   "address": "0xa74e8ae2f83d2564af25420ad4d6a7fe224b053f",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.1365,
+   "score_truncated": 0.0001
+  },
+  {
+   "address": "0xa9cfc982a66d0134fee2539cfd633559fb5cf9a0",
+   "label": 1,
+   "transfers": 125,
+   "score_full_history": 0.9985,
+   "score_truncated": 0.996
+  },
+  {
+   "address": "0xacef87409d04571037fdd1c2c2f7c1326d7ffb45",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.0586,
+   "score_truncated": 0.0033
+  },
+  {
+   "address": "0xae0316843710672ebc7452635010f96c8d08214d",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.0536,
+   "score_truncated": 0.3154
+  },
+  {
+   "address": "0xb3ae2a741f55a41d2d123538b4fb09a8394ecf1b",
+   "label": 0,
+   "transfers": 574,
+   "score_full_history": 0.196,
+   "score_truncated": 0.1259
+  },
+  {
+   "address": "0xb3f2847464e99badb514572c1c42c0397e270e77",
+   "label": 0,
+   "transfers": 363,
+   "score_full_history": 0.7589,
+   "score_truncated": 0.1058
+  },
+  {
+   "address": "0xcc282e2004428939ee5149a9e7872f0b4d5d5ec7",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.055,
+   "score_truncated": 0.4158
+  },
+  {
+   "address": "0xce62aa2fe0bfd82b7ec3457ffb746df396b818eb",
+   "label": 0,
+   "transfers": 577,
+   "score_full_history": 0.1885,
+   "score_truncated": 0.1143
+  },
+  {
+   "address": "0xcffad3200574698b78f32232aa9d63eabd290703",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.9994,
+   "score_truncated": 0.445
+  },
+  {
+   "address": "0xd367e507282cd1b461891bd86051f4cb6d10069b",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.7677,
+   "score_truncated": 0.0018
+  },
+  {
+   "address": "0xdd050c0950cb996230519f928680ea3d7537eca7",
+   "label": 0,
+   "transfers": 724,
+   "score_full_history": 0.8467,
+   "score_truncated": 0.7567
+  },
+  {
+   "address": "0xec07c1deaceb970de36ba18113d3bac714cc2ddd",
+   "label": 0,
+   "transfers": 1000,
+   "score_full_history": 0.146,
+   "score_truncated": 0.0188
+  }
+ ]
+}

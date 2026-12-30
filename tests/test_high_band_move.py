@@ -20,6 +20,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT = ROOT / "app" / "data" / "ml" / "risk_model.json"
 FROZEN = ROOT / "app" / "data" / "ml" / "frozen_set.json"
+FULL_HISTORY = ROOT / "app" / "data" / "ml" / "frozen_full_history.json"
 
 PREVIOUS_BAND = 0.947746
 SHIPPED_BAND = 0.955
@@ -32,14 +33,21 @@ def _scores() -> list[tuple[float, int]]:
     scale = np.array([feature["scale"] for feature in artifact["features"]])
     weights = np.array([feature["weight"] for feature in artifact["features"]])
     rows = json.loads(FROZEN.read_text())["rows"]
+    reread = {
+        row["address"].lower(): row["score_full_history"]
+        for row in json.loads(FULL_HISTORY.read_text())["rows"]
+    }
 
     scored = []
     for row in rows:
-        if row.get("censored"):
+        label = int(row["label"])
+        full = reread.get(row["address"].lower())
+        if full is not None:
+            scored.append((full, label))
             continue
         z = (np.array([row["features"][name] for name in names]) - mean) / scale
         score = 1 / (1 + math.exp(-(artifact["intercept"] + float(z @ weights))))
-        scored.append((score, int(row["label"])))
+        scored.append((score, label))
     return scored
 
 
@@ -59,8 +67,8 @@ def test_the_move_cost_no_detection_on_the_same_rows() -> None:
     scam_before, ordinary_before = _counts(scored, PREVIOUS_BAND)
     scam_after, ordinary_after = _counts(scored, SHIPPED_BAND)
 
-    assert (scam_before, ordinary_before) == (77, 8)
-    assert (scam_after, ordinary_after) == (77, 7)
+    assert (scam_before, ordinary_before) == (82, 14)
+    assert (scam_after, ordinary_after) == (82, 13)
     assert scam_after == scam_before, "the band move lost a scam wallet, so it is not the free step"
     assert ordinary_after == ordinary_before - 1
 
