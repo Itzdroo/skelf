@@ -35,6 +35,13 @@ class Settings(BaseModel):
     # refused in a second rather than after the instance is already stuck.
     analysis_log_budget: int = Field(default=5_000, ge=100, le=100_000)
     analysis_address_budget: int = Field(default=400, ge=10, le=10_000)
+    # The estimate that actually protects the trace slot is in seconds, because
+    # that is what the slot is made of. Defaults to three quarters of the timeout
+    # so a trace that passes the estimate still has room to finish.
+    analysis_estimate_seconds: int = Field(default=90, ge=5, le=1800)
+    # No provider call is free: the estimate never assumes a round trip faster
+    # than this, however quick the three-block probe happened to be.
+    analysis_call_seconds: float = Field(default=0.15, ge=0.01, le=5.0)
     max_block_range: int = Field(default=5, ge=1, le=100_000)
     tron_api_url: str = Field(default="https://api.trongrid.io")
     tron_api_key: str | None = None
@@ -150,6 +157,8 @@ class Settings(BaseModel):
             analysis_timeout_seconds=int(os.getenv("ANALYSIS_TIMEOUT_SECONDS", "120")),
             analysis_log_budget=int(os.getenv("ANALYSIS_LOG_BUDGET", "5000")),
             analysis_address_budget=int(os.getenv("ANALYSIS_ADDRESS_BUDGET", "400")),
+            analysis_estimate_seconds=int(os.getenv("ANALYSIS_ESTIMATE_SECONDS", "90")),
+            analysis_call_seconds=float(os.getenv("ANALYSIS_CALL_SECONDS", "0.15")),
             tron_api_url=os.getenv("TRON_API_URL", "https://api.trongrid.io"),
             tron_api_key=os.getenv("TRON_API_KEY") or None,
             tron_max_block_range=int(os.getenv("TRON_MAX_BLOCK_RANGE", "50000")),

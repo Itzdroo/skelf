@@ -138,6 +138,12 @@ def estimate_root_load(
     budget_addresses: int = 400,
     probe_seconds_budget: float = 15.0,
     contract_root_max_blocks: int = 200,
+    *,
+    depth: int = 1,
+    widen_pages: int = 0,
+    widen_wallets: int = 0,
+    seconds_budget: float = 90.0,
+    call_seconds_floor: float = 0.15,
 ) -> None:
     """Refuse a root whose own activity cannot fit the budget, before the walk.
 
@@ -222,25 +228,60 @@ def estimate_root_load(
         neighbor for log in root_logs for neighbor in _neighbors(log) if neighbor
     }
     estimate_addresses = max(1, len(counterparties)) * blocks
-    if estimate <= budget_logs and estimate_addresses <= budget_addresses:
+    # The address estimate above counts one hop. The walk goes further, and each
+    # address it reaches can also be asked for its own history - so the number of
+    # provider calls is addresses, times the hops that expand them, times the
+    # widening reads per address. That product, not the block count, is what the
+    # 120-second slot is spent on, and it is why a 21-block case at a 50-block cap
+    # ran out of slot while a 110-block case at a 100-block cap did not.
+    hops = max(1, min(int(depth), 4))
+    widening = 1 + (int(widen_pages) if int(widen_wallets) else 0)
+    estimated_calls = max(1, len(counterparties)) * blocks * hops * widening
+    # Three probe blocks were read, so the probe gives an observed latency per
+    # call. It also runs before any widening, and on a warm connection it can
+    # come back in milliseconds while the walk behind it pays a real round trip
+    # on every address - so the estimate never assumes faster than a floor.
+    per_call = max(probe_seconds / max(1, len(samples)), float(call_seconds_floor))
+    estimated_seconds = estimated_calls * per_call
+    if estimate <= budget_logs and estimate_addresses <= budget_addresses and estimated_seconds <= seconds_budget:
         return
+    # One refusal, carrying every estimate that went over, so a reader can act on
+    # the one they can change: a narrower window, a shallower trace, or the wallet
+    # that received the funds. Time leads when it is what binds, because that is
+    # the budget the slot is actually made of.
+    per_block_seconds = max(estimated_seconds / blocks, 0.001)
+    blocks_that_fit = max(1, int(seconds_budget / per_block_seconds))
+    details = {
+        "chain": chain,
+        "target": target,
+        "transfers_in_first_block": probe,
+        "addresses_in_first_block": len(counterparties),
+        "blocks": blocks,
+        "estimated_transfers": estimate,
+        "estimated_addresses": estimate_addresses,
+        "estimated_calls": estimated_calls,
+        "estimated_seconds": round(estimated_seconds, 1),
+        "seconds_budget": seconds_budget,
+        "blocks_that_fit": blocks_that_fit,
+        "depth": hops,
+        "budget_logs": budget_logs,
+        "budget_addresses": budget_addresses,
+    }
+    if estimated_seconds > seconds_budget:
+        raise AnalysisTooLargeError(
+            f"This case is too large for one trace in {seconds_budget:.0f} seconds: "
+            f"{len(counterparties)} address(es) in a single block across {blocks} blocks at depth {hops} "
+            f"is about {estimated_calls:,} provider calls at {per_call:.2f}s each. Narrow the block window "
+            f"to {blocks_that_fit} blocks or fewer, or lower the trace depth, and it will fit.",
+            details=details,
+        )
     raise AnalysisTooLargeError(
         f"This root is too large for one trace: one block of the window holds {probe} transfer(s) "
         f"across {len(counterparties)} address(es), so the {blocks}-block window is about {estimate:,} "
         f"transfer(s) and {estimate_addresses:,} address reads against a budget of {budget_logs:,} "
         f"and {budget_addresses:,}. Narrow the block window, lower the trace depth, or start from the "
         "wallet that received the funds.",
-        details={
-            "chain": chain,
-            "target": target,
-            "transfers_in_first_block": probe,
-            "addresses_in_first_block": len(counterparties),
-            "blocks": blocks,
-            "estimated_transfers": estimate,
-            "estimated_addresses": estimate_addresses,
-            "budget_logs": budget_logs,
-            "budget_addresses": budget_addresses,
-        },
+        details=details,
     )
 
 
@@ -433,6 +474,16 @@ class FlowAnalyzer:
                 int(getattr(self.settings, "analysis_address_budget", 400)),
                 float(getattr(self.settings, "analysis_probe_seconds", 15)),
                 int(getattr(self.settings, "contract_root_max_blocks", 200)),
+                depth=min(int(request.max_depth), 4),
+                widen_pages=int(getattr(self.settings, "ml_history_pages", 0) or 0),
+                widen_wallets=int(getattr(self.settings, "ml_history_wallets", 0) or 0),
+                call_seconds_floor=float(getattr(self.settings, "analysis_call_seconds", 0.15)),
+                seconds_budget=float(
+                    min(
+                        int(getattr(self.settings, "analysis_timeout_seconds", 120)) * 0.75,
+                        int(getattr(self.settings, "analysis_estimate_seconds", 90)),
+                    )
+                ),
             )
         if budget is not None:
             budget.check("before the walk")
