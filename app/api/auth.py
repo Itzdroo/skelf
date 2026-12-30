@@ -73,7 +73,10 @@ def _user_for_refresh_token(url: str, key: str, refresh_token: str) -> dict[str,
 
 # The providers this page knows how to start. Supabase's own settings say which
 # of them are switched on; a provider that is off never gets a button.
-PROVIDER_ALLOWLIST = ("github", "google")
+# The order here is the order the buttons appear in: Google first, because the
+# buyers this is sold to - cyber cell officers, lawyers, compliance desks - have a
+# Google account and mostly do not have a GitHub one.
+PROVIDER_ALLOWLIST = ("google", "github")
 SETTINGS_TTL_SECONDS = 60
 _settings_cache: dict[str, Any] = {"at": 0.0, "providers": []}
 
