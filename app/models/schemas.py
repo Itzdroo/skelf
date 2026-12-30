@@ -157,6 +157,14 @@ class GraphNode(BaseModel):
     detail: str | None = None
     total_in: float = 0.0
     total_out: float = 0.0
+    # What the drawn edges actually carry. The totals above cover the whole case,
+    # so a node whose outflows fell outside the visible graph used to show an
+    # outflow it did not draw: a number with no line under it reads as complete
+    # and is not.
+    shown_in: float = 0.0
+    shown_out: float = 0.0
+    totals_partial: bool = False
+    totals_note: str | None = None
     role: str | None = None
     tags: list[str] = Field(default_factory=list)
     risk_score: float = Field(default=0.0, ge=0.0, le=1.0)

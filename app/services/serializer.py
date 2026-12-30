@@ -7,6 +7,25 @@ import networkx as nx
 from app.models.schemas import AnomalyFinding, AnalysisMetadata, GraphLink, GraphNode, SankeyPayload, UseCaseReport
 
 
+# A node's totals are the case's totals; the drawn edges are what the visible
+# graph carries. When they differ, the difference is stated rather than left for
+# a reader to notice.
+TOTALS_PARTIAL_NOTE = (
+    "The case totals cover every transfer read for this wallet; the graph draws the transfers that reach the "
+    "wallets on it, so the lines under this node carry less than the totals say."
+)
+
+# Amounts are floats summed in a different order on each side, so a difference
+# under this is arithmetic noise rather than a missing edge.
+_TOTALS_EPSILON = 1e-6
+
+
+def _totals_partial(total_in: float, total_out: float, shown_in: float, shown_out: float) -> bool:
+    """Whether the drawn edges carry less than the totals claim."""
+
+    return (total_in - shown_in) > _TOTALS_EPSILON or (total_out - shown_out) > _TOTALS_EPSILON
+
+
 class D3PayloadSerializer:
     def serialize(
         self,
@@ -19,6 +38,15 @@ class D3PayloadSerializer:
         visible_graph = build_cctv_graph(graph, anomalies=anomalies, report=report)
         node_ids = list(visible_graph.nodes)
         index_by_id = {node_id: index for index, node_id in enumerate(node_ids)}
+        # Sum what the drawn edges carry, per wallet, so a node can be held to its
+        # own lines. A transaction node's edges are the transfer in and out of it.
+        shown_in: dict[str, float] = {}
+        shown_out: dict[str, float] = {}
+        for source, target, data in visible_graph.edges(data=True):
+            weight = float(data.get("weight", 0.0))
+            shown_out[source] = shown_out.get(source, 0.0) + weight
+            shown_in[target] = shown_in.get(target, 0.0) + weight
+
         nodes = [
             GraphNode(
                 id=node_id,
@@ -28,6 +56,24 @@ class D3PayloadSerializer:
                 detail=visible_graph.nodes[node_id].get("detail"),
                 total_in=float(visible_graph.nodes[node_id].get("total_in", 0.0)),
                 total_out=float(visible_graph.nodes[node_id].get("total_out", 0.0)),
+                shown_in=shown_in.get(node_id, 0.0),
+                shown_out=shown_out.get(node_id, 0.0),
+                totals_partial=_totals_partial(
+                    float(visible_graph.nodes[node_id].get("total_in", 0.0)),
+                    float(visible_graph.nodes[node_id].get("total_out", 0.0)),
+                    shown_in.get(node_id, 0.0),
+                    shown_out.get(node_id, 0.0),
+                ),
+                totals_note=(
+                    TOTALS_PARTIAL_NOTE
+                    if _totals_partial(
+                        float(visible_graph.nodes[node_id].get("total_in", 0.0)),
+                        float(visible_graph.nodes[node_id].get("total_out", 0.0)),
+                        shown_in.get(node_id, 0.0),
+                        shown_out.get(node_id, 0.0),
+                    )
+                    else None
+                ),
                 role=visible_graph.nodes[node_id].get("role"),
                 tags=list(visible_graph.nodes[node_id].get("tags", [])),
                 risk_score=float(visible_graph.nodes[node_id].get("risk_score", 0.0)),
@@ -35,6 +81,15 @@ class D3PayloadSerializer:
                 report_hint=visible_graph.nodes[node_id].get("report_hint"),
             )
             for node_id in node_ids
+        ]
+
+        # The detail line is what a reader sees on the node itself, so a partial
+        # total is marked there too rather than only in a field nobody reads.
+        nodes = [
+            node.model_copy(update={"detail": f"{node.detail} - the graph draws less than this"})
+            if node.kind == "wallet" and node.totals_partial and node.detail
+            else node
+            for node in nodes
         ]
 
         links: list[GraphLink] = []
