@@ -150,3 +150,15 @@ def test_a_small_transfer_still_gets_a_visible_line() -> None:
     assert ".range([1.2, 6])" in script, "the line width scale lost its visible floor"
     assert ".range([0.38, 0.85])" in script, "the line opacity scale lost its visible floor"
     assert "the thinnest line is still drawn" in script
+
+
+def test_the_node_link_view_puts_the_money_on_the_canvas() -> None:
+    """The default view drew roles and scores and no money, so the first question
+    a complainant asks was answered only on hover. The largest transfers carry
+    their amount as a label; the drawing keeps the rest on hover."""
+
+    script = APP_JS.read_text()
+    assert "function edgeAmountText(" in script
+    assert "function labelledEdges(" in script
+    assert 'attr("class", "graph-edge-amount")' in script
+    assert "graph-edge-amount" in (ROOT / "app" / "static" / "styles.css").read_text()

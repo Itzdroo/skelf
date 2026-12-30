@@ -820,3 +820,13 @@ html[data-theme="editorial"] .owner-panel {
   font-size: 13px;
   cursor: pointer;
 }
+
+.graph-edge-amount {
+  font-size: 10px;
+  font-weight: 600;
+  fill: var(--muted, #9aa4b2);
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.6);
+  stroke-width: 3px;
+  pointer-events: none;
+}
