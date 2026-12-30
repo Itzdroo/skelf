@@ -423,17 +423,22 @@ async def _run_analysis(
             headers={"Retry-After": "120"},
         )
     budget_seconds = float(getattr(settings, "analysis_timeout_seconds", 120) or 120)
+    # The walk gets less than the request does, on purpose. A walk that stops at
+    # the same instant the caller gives up returns its partial trace to nobody,
+    # which is the failure this whole guard exists to remove: at three quarters
+    # of the budget there is room left to build and send the answer.
+    walk_seconds = max(5.0, round(budget_seconds * 0.75, 1))
     if held:
         _trace_state.update(
             {
                 "started_at": time.monotonic(),
                 "target": request.target,
                 "chain": request.chain,
-                "budget_seconds": budget_seconds,
+                "budget_seconds": walk_seconds,
             }
         )
     try:
-        payload = await _analyze_with_deadline(analyzer, request, budget_seconds)
+        payload = await _analyze_with_deadline(analyzer, request, walk_seconds)
     except AnalyzerError as exc:
         raise HTTPException(status_code=exc.status_code, detail={"message": exc.message, "details": exc.details}) from exc
     finally:
