@@ -40,11 +40,20 @@ def load_cases(path: Path | None = None) -> dict[str, dict]:
     return {case["id"]: case for case in payload["cases"]}
 
 
-def read_totals(events) -> dict[str, float]:
-    """Value read per asset symbol, in the asset's own units."""
+def read_totals(events, *, root: str | None = None) -> dict[str, float]:
+    """Value read per asset symbol, in the asset's own units.
+
+    With ``root``, only what left that address counts. The published figure for a
+    case is what the case lost, and a trace also reads the funding that came in:
+    Euler's window carries 88,752 ETH out of the root and another 88,752 in from
+    the pools that funded the exploit, so summing every event reports 200% of a
+    loss. A gross flow is not a loss, and coverage has to compare like with like.
+    """
 
     totals: dict[str, float] = {}
     for event in events:
+        if root is not None and event.from_address.lower() != root.lower():
+            continue
         totals[event.token_symbol] = totals.get(event.token_symbol, 0.0) + float(event.amount)
     return totals
 
@@ -75,6 +84,13 @@ def run_case(case: dict, *, rpc_url: str, max_block_range: int, native_root: boo
     settings = Settings(
         cache_enabled=False,
         ethereum_rpc_url=rpc_url,
+        # Settings(...) does not read the environment - only the from_env path
+        # does - so the native explorer is passed explicitly or the provider falls
+        # back to Etherscan's own base and a key nobody set.
+        etherscan_history_base_url=os.environ.get(
+            "ETHERSCAN_HISTORY_BASE_URL", "https://api.etherscan.io/v2/api"
+        ),
+        etherscan_history_api_key=os.environ.get("ETHERSCAN_HISTORY_API_KEY") or None,
         max_block_range=max_block_range,
         native_read_root_when_tokens=native_root,
         persistence_path=Path("/tmp/value-coverage/cache.sqlite3"),
@@ -92,9 +108,8 @@ def run_case(case: dict, *, rpc_url: str, max_block_range: int, native_root: boo
     payload = flow.analyze(request)
     # The payload carries what the trace read, per asset, so the measurement is
     # the same whether it ran here or came back from the live demo.
-    totals = {row.token_symbol: row.amount for row in getattr(payload, "value_read", []) or []}
-    if not totals:
-        totals = read_totals(getattr(flow, "last_decoded_events", []) or [])
+    events = getattr(flow, "last_decoded_events", []) or []
+    totals = read_totals(events, root=case["root"]) if events else {}
     rows = coverage_rows(case, totals)
     warnings = list(payload.metadata.warnings or [])
     causes = {
@@ -104,6 +119,8 @@ def run_case(case: dict, *, rpc_url: str, max_block_range: int, native_root: boo
     }
     return {
         "id": case["id"],
+        "root_outflow_read": totals,
+        "all_events_read": read_totals(events),
         "rows": rows,
         "assets_read": sorted(totals),
         "causes": causes,

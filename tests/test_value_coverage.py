@@ -75,3 +75,18 @@ def test_the_payload_carries_what_the_trace_read_per_asset() -> None:
     assert by_symbol["ETH"].amount == 1.5
     # Largest by amount first, so the asset that matters is the one at the top.
     assert rows[0].token_symbol == "SHIB"
+
+
+def test_the_numerator_can_be_restricted_to_what_left_the_root() -> None:
+    # A gross flow is not a loss: Euler's window carries 88,752 ETH out and
+    # another 88,752 in from the pools that funded it, so summing everything
+    # reports 200% of a loss.
+    root = "0x" + "11" * 20
+    pool = "0x" + "99" * 20
+    outbound = transfer("ETH", 10.0)
+    inbound = transfer("ETH", 10.0)
+    outbound.from_address, outbound.to_address = root, pool
+    inbound.from_address, inbound.to_address = pool, root
+
+    assert read_totals([outbound, inbound]) == {"ETH": 20.0}
+    assert read_totals([outbound, inbound], root=root) == {"ETH": 10.0}
