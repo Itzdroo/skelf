@@ -95,8 +95,8 @@ paragraph.
 
 **Two different 0.92s, which agree by coincidence.** The 0.920 precision at 25 above is this holdout:
 84 wallets, 44 scam and 40 ordinary, from the training build. The frozen evaluation set in
-`app/data/ml/frozen_set.json` also reports precision at 25 of 0.92, on 284 wallets after its own
-censoring. They are separate measurements on separate samples. The frozen set's number is the one that
+`app/data/ml/frozen_set.json` also reported precision at 25 of 0.92, on 284 wallets after its own
+censoring; on full histories, which is what the section below measures, the same ranking gives 0.72. They are separate measurements on separate samples. The frozen set's number is the one that
 moves only when the model or the data source changes, and its excluded rows carry the same caveat
 described above.
 
@@ -249,6 +249,31 @@ The re-read reads the censored rows through Routescan while the uncensored rows 
 Blockscout features, so the measurement mixes two providers. On busy histories that costs little - the
 provider comparison above puts agreement above twenty transfers within 0.004 AUC - and every wallet in
 this group has hundreds.
+
+**The ranking, in the units the product is used in, 30 December 2026.** The band numbers answer whether a
+wallet crossed a line. The tool's job is an order, so the same 342 rows on full histories were ranked by
+the shipped artifact and read at the top, where an investigator actually reads:
+
+| Metric | Value | Bootstrap 5-95% over rows |
+| --- | --- | --- |
+| precision@1 / @3 / @5 / @10 | 0.0 / 0.0 / 0.2 / 0.4 | @5: 0.0 to 0.6 |
+| recall@1 / @3 / @5 / @10 | 0.0 / 0.0 / 0.6% / 2.4% | @10: 0.6% to 4.8% |
+| where a scam wallet lands | median rank 97 of 342 (28.4% down) | - |
+| scam wallets in the top 10 / 25 / 50 | 4 / 18 / 42 of 165 | - |
+
+Read plainly: the very top of the list is where the model is weakest, not strongest. The first ten rows
+hold four scam wallets against a base rate of 48% in this population, so precision@10 is *below* what
+picking at random would give; the ordinary wallets that look scam-like are exactly the ones that score
+highest. The advantage starts around rank ten and is clear by rank twenty-five, where precision is 0.72,
+and the ranking does concentrate - 42 of 165 scam wallets in the top 50 of 342. Read the first fifty, and
+treat the top five as unverified.
+
+Two cautions belong with those numbers. This population is 48% scam, far more scam-heavy than a real case,
+so precision at a fixed k here is optimistic for a case that traces mostly ordinary wallets. And
+precision@k depends on how long the list is, which is why the rank share is reported beside it.
+
+The earlier precision@25 of 0.92 was measured on the censored sample, 284 rows. On full histories it is
+0.72 on the same kind of ranking, and 0.72 is the figure that belongs to this card.
 
 **The high band moved on 30 December 2026, from 0.947746 to 0.955.** The old boundary was set from the
 training holdout's distribution. The two boundaries were compared on the same rows, with nothing else

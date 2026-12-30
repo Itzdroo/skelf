@@ -27,6 +27,7 @@ from app.services.ml.model import RiskModel  # noqa: E402
 
 DEPLOYED = ROOT / "app" / "data" / "ml" / "risk_model.json"
 FROZEN = ROOT / "app" / "data" / "ml" / "frozen_set.json"
+FULL_HISTORY = ROOT / "app" / "data" / "ml" / "frozen_full_history.json"
 
 
 def _auc(pairs: list[tuple[float, int]]) -> float:
@@ -70,7 +71,12 @@ def main() -> None:
     parser.add_argument(
         "--include-censored",
         action="store_true",
-        help="score the rows whose history was cut at the page cap too; their activity is undercounted",
+        help="score the rows whose history was cut at the page cap too, on their truncated features",
+    )
+    parser.add_argument(
+        "--full-history",
+        default=str(FULL_HISTORY),
+        help="re-read scores for the censored rows; using them measures the whole set on full histories",
     )
     args = parser.parse_args()
 
@@ -78,12 +84,32 @@ def main() -> None:
     payload = json.loads(Path(args.frozen).read_text())
     rows = payload["rows"]
     censored_rows = [row for row in rows if row.get("censored")]
-    if not args.include_censored:
-        # A truncated history looks less busy than it is, which is why the
-        # training build drops these rows. Scoring them here would mix a fetch
-        # artefact into the headline number.
-        rows = [row for row in rows if not row.get("censored")]
-    scored = [(model.score(row["features"])[0], int(row["label"])) for row in rows]
+
+    # A censored row's stored features were built on a history cut at the page
+    # cap, so they understate how busy the wallet is. Where the row has been
+    # re-read past the cap, that score replaces the truncated one and the whole
+    # set can be measured; where it has not, the row is left out rather than
+    # counted as quiet.
+    reread: dict[str, float] = {}
+    full_path = Path(args.full_history)
+    if full_path.exists() and not args.include_censored:
+        reread = {
+            row["address"].lower(): float(row["score_full_history"])
+            for row in json.loads(full_path.read_text())["rows"]
+            if row.get("score_full_history") is not None
+        }
+
+    scored: list[tuple[float, int]] = []
+    excluded = 0
+    for row in rows:
+        label = int(row["label"])
+        full = reread.get(row["address"].lower())
+        if full is not None:
+            scored.append((full, label))
+        elif row.get("censored") and not args.include_censored:
+            excluded += 1
+        else:
+            scored.append((model.score(row["features"])[0], label))
     ranked = sorted(scored, key=lambda pair: -pair[0])
 
     report: dict[str, object] = {
@@ -95,14 +121,52 @@ def main() -> None:
         "roc_auc": round(_auc(scored), 4),
         "average_precision": round(_average_precision(ranked), 4),
         "base_rate": round(sum(1 for _s, label in scored if label == 1) / len(scored), 4),
-        "censored_excluded": 0 if args.include_censored else len(censored_rows),
+        "censored_excluded": excluded,
         "censored_total": len(censored_rows),
+        "censored_on_full_history": len(reread),
     }
-    for k in (5, 10, 25, 50):
+    for k in (1, 3, 5, 10, 25, 50):
         top = ranked[:k]
         if len(top) < k:
             continue
-        report[f"precision_at_{k}"] = round(sum(1 for _s, label in top if label == 1) / k, 3)
+        hits = sum(1 for _s, label in top if label == 1)
+        report[f"precision_at_{k}"] = round(hits / k, 3)
+        report[f"recall_at_{k}"] = round(hits / report["scam"], 3)
+
+    # The product's job is an order, not a threshold: an investigator reads the
+    # first few rows and stops. These are the numbers in the units the tool is
+    # used in - where a scam wallet actually lands - rather than whether it
+    # crossed a band.
+    if ranked:
+        import random
+
+        rng = random.Random(20261230)
+        draws: dict[str, list[float]] = {f"{kind}_at_{k}": [] for kind in ("precision", "recall") for k in (5, 10)}
+        for _ in range(1000):
+            sample = [ranked[rng.randrange(len(ranked))] for _ in range(len(ranked))]
+            ordered = sorted(sample, key=lambda pair: -pair[0])
+            positives = sum(1 for _s, label in ordered if label == 1) or 1
+            for k in (5, 10):
+                hits = sum(1 for _s, label in ordered[:k] if label == 1)
+                draws[f"precision_at_{k}"].append(hits / k)
+                draws[f"recall_at_{k}"].append(hits / positives)
+        for name, values in draws.items():
+            values.sort()
+            report[f"{name}_interval"] = [
+                round(values[int(0.05 * len(values))], 3),
+                round(values[int(0.95 * len(values)) - 1], 3),
+            ]
+
+    ranks = [index for index, (_s, label) in enumerate(ranked, start=1) if label == 1]
+    if ranks:
+        report["scam_median_rank"] = ranks[len(ranks) // 2]
+        # A rank as a share of the list is the scale-free version: precision at a
+        # fixed k depends on how long the list is, so two populations of
+        # different sizes cannot be compared on it.
+        report["scam_median_rank_share"] = round(100 * report["scam_median_rank"] / len(ranked), 1)
+        report["scam_in_top_10"] = sum(1 for rank in ranks if rank <= 10)
+        report["scam_in_top_25"] = sum(1 for rank in ranks if rank <= 25)
+        report["scam_in_top_50"] = sum(1 for rank in ranks if rank <= 50)
     bands = {"high": model.high_band, "medium": model.medium_band}
     for name, cut in bands.items():
         flagged = [(score, label) for score, label in scored if score >= cut]
@@ -165,7 +229,22 @@ def main() -> None:
                   f"{report['ordinary_high_band_share']}% in the high band "
                   f"({report['ordinary_high_band_count']} of {report['ordinary_count']}), "
                   f"against {report.get('scam_high_band_share')}% of scam wallets")
-        if report.get("censored_ordinary_count"):
+        if report.get("precision_at_5") is not None:
+            print(f"  ranking: precision@1 {report['precision_at_1']}, @3 {report['precision_at_3']}, "
+                  f"@5 {report['precision_at_5']}, @10 {report['precision_at_10']}")
+            print(f"           recall@1 {report['recall_at_1']}, @3 {report['recall_at_3']}, "
+                  f"@5 {report['recall_at_5']}, @10 {report['recall_at_10']}")
+        if report.get("precision_at_5_interval"):
+            print(f"           bootstrap 5-95%: precision@5 {report['precision_at_5_interval']}, "
+                  f"recall@10 {report['recall_at_10_interval']}")
+        if report.get("scam_median_rank"):
+            print(f"  scam wallets: median rank {report['scam_median_rank']} of {report['rows']} "
+                  f"({report['scam_median_rank_share']}% down the list), "
+                  f"{report['scam_in_top_10']} in the top 10, {report['scam_in_top_25']} in the top 25, "
+                  f"{report['scam_in_top_50']} in the top 50")
+        if report.get("censored_on_full_history"):
+            print(f"  ({report['censored_on_full_history']} censored rows scored on their full history)")
+        if report.get("censored_ordinary_count") and report.get("censored_excluded"):
             print(f"  censored ordinary wallets, excluded above: "
                   f"{report['censored_ordinary_count']}, mean "
                   f"{report['censored_ordinary_mean_score']}, "
