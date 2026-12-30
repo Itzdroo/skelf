@@ -548,7 +548,7 @@ async def _run_analysis(
             }
         )
     try:
-        payload = await _analyze_with_deadline(analyzer, request, walk_seconds)
+        payload = await _analyze_with_deadline(analyzer, request, budget_seconds)
     except AnalyzerError as exc:
         raise HTTPException(status_code=exc.status_code, detail={"message": exc.message, "details": exc.details}) from exc
     finally:
