@@ -260,6 +260,16 @@ class IngestionEngine:
                 "No token transfers in this window, and the native ETH read could not be completed: the "
                 "provider refused it. An empty trace here may be a read that failed rather than a quiet window."
             )
+        elif result.raw_logs:
+            # The token read found transfers, so this window is not empty and the
+            # "nothing here" sentence was a lie printed under a full case: it told
+            # a buyer their trace had found nothing while the page above it showed
+            # 46 nodes and a ranked list. What is true is narrower - the native
+            # pass added nothing to a case that is made of tokens.
+            result.warnings.append(
+                f"The native ETH read found no movements of the chain's own coin in blocks "
+                f"{requested_from}-{native_to}; the token transfers above are the case."
+            )
         else:
             result.warnings.append(
                 f"No token transfers and no native ETH movements involving this address in blocks "
