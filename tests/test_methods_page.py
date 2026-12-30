@@ -134,26 +134,35 @@ def test_the_page_does_not_call_the_paid_tiers_unshipped_once_they_are_offered()
 
 
 def test_the_tiers_count_cases_where_the_free_tier_counts_traces() -> None:
-    """Free counts traces, the paid tiers count cases.
+    """Free counts traces, every paid tier counts cases.
 
     The units are different on purpose: a free trace is a single lookup, a paid
     case is a full report. Counting both in traces made the cheapest paid tier look
-    about twenty times worse than free, which is what this copy replaced.
+    worse than free, which is what this copy replaced.
     """
 
     landing = (PAGE.parent / "index.html").read_text()
 
     for phrase in (
         "One trace a day",
-        "One full case",
-        "Ten cases a month",
-        "Thirty cases a month",
+        "<h3>Report</h3>",
+        "One case",
+        "Fifteen cases",
+        "Forty cases a month",
+        "A hundred cases a month",
     ):
         assert phrase in landing, phrase
 
-    # The numbers the owner set, in the tier they belong to, and no other unit.
+    # No paid tier is described in traces, and the old unit counts are gone.
     assert "Four traces a month" not in landing
     assert "Eight traces a month" not in landing
     assert "Three traces a day" not in landing
-    for price in ("25,000", "50,000", "1,25,000"):
+    assert "Ten cases a month" not in landing
+    assert "Thirty cases a month" not in landing
+    # The founding rate was never quoted to anyone and no longer maps onto a tier.
+    assert "founding rate" not in landing.lower()
+    assert "12,500" not in landing
+    # The Report tier is the one that says what it does not include.
+    assert "No case history and no watchlist" in landing
+    for price in ("2,500", "25,000", "50,000", "1,25,000"):
         assert price in landing, price
