@@ -1,0 +1,76 @@
+"""Sign-in keeps its session in one HttpOnly cookie.
+
+The privacy page promises the only cookie we set is the one keeping you signed
+in, so the tests pin both halves: the cookie is HttpOnly and carries the refresh
+token rather than the access token, and a request with no cookie is nobody.
+"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api import auth as auth_module
+from app.main import create_app
+
+
+class FakeResponse:
+    def __init__(self, status_code: int, payload: dict) -> None:
+        self.status_code = status_code
+        self._payload = payload
+
+    def json(self) -> dict:
+        return self._payload
+
+
+def _app():
+    app = create_app()
+    app.state.settings = SimpleNamespace(supabase_url="https://example.supabase.co", supabase_anon_key="anon")
+    return app
+
+
+def test_a_valid_refresh_token_becomes_one_httponly_cookie(monkeypatch) -> None:
+    def refresh(url, headers=None, json=None, timeout=None):
+        # The first call exchanges what the browser handed us; the second exchanges
+        # the rotated token the cookie now holds.
+        assert json["refresh_token"] in {"refresh-abc", "refresh-rotated"}
+        return FakeResponse(200, {
+            "access_token": "access-1",
+            "refresh_token": "refresh-rotated",
+            "user": {"id": "u1", "email": "dhruv@example.com", "app_metadata": {"provider": "github"}},
+        })
+
+    monkeypatch.setattr(auth_module.requests, "post", refresh)
+    app = _app()
+    # https, because the session cookie is Secure: a browser will not send it back
+    # over http, and a test that pretends otherwise is testing the wrong thing.
+    with TestClient(app, base_url="https://testserver") as http:
+        response = http.post("/api/auth/session", json={"refresh_token": "refresh-abc"})
+        assert response.status_code == 200
+        assert response.json()["email"] == "dhruv@example.com"
+        cookie = response.headers["set-cookie"]
+        assert "skelf_session=refresh-rotated" in cookie
+        assert "HttpOnly" in cookie
+        assert "access-1" not in cookie
+
+        me = http.get("/api/auth/me")
+        assert me.status_code == 200
+        assert me.json()["email"] == "dhruv@example.com"
+
+
+def test_a_refused_refresh_token_signs_nobody_in(monkeypatch) -> None:
+    monkeypatch.setattr(auth_module.requests, "post", lambda *a, **k: FakeResponse(400, {}))
+    app = _app()
+    with TestClient(app) as http:
+        response = http.post("/api/auth/session", json={"refresh_token": "refresh-bad"})
+        assert response.status_code == 401
+        assert "set-cookie" not in response.headers
+
+
+def test_no_cookie_is_nobody(monkeypatch) -> None:
+    app = _app()
+    with TestClient(app) as http:
+        assert http.get("/api/auth/me").status_code == 401
+        assert http.post("/api/auth/signout").json() == {"signed_in": False}
