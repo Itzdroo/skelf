@@ -76,7 +76,10 @@ class TronGrid:
         return None
 
     def transfers(self, address: str) -> list[dict] | None:
-        key = hashlib.sha256(address.encode()).hexdigest()[:32]
+        # The page budget is part of the key: a cached capped read must not be
+        # returned for a request that asked for more pages, or raising the cap
+        # would silently reuse the rows it was meant to replace.
+        key = hashlib.sha256(f"{address}|pages={MAX_PAGES}".encode()).hexdigest()[:32]
         path = self.cache_dir / f"{key}.json"
         if path.exists():
             return json.loads(path.read_text())
@@ -142,8 +145,12 @@ def main() -> int:
     parser.add_argument("--cache", type=Path, default=Path("/tmp/tron-cache"))
     parser.add_argument("--per-class", type=int, default=200)
     parser.add_argument("--api-key", default=None)
+    parser.add_argument("--pages", type=int, default=None, help="pages per wallet; the cache key includes it")
     args = parser.parse_args()
 
+    global MAX_PAGES
+    if args.pages:
+        MAX_PAGES = args.pages
     client = TronGrid(args.cache, api_key=args.api_key)
     labelled = list(csv.DictReader(args.labels.open()))
     done = {json.loads(line)["address"] for line in args.out.read_text().splitlines() if line.strip()} if args.out.exists() else set()
