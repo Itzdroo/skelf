@@ -690,3 +690,17 @@ html[data-theme="editorial"] .owner-panel {
     min-height: 0;
   }
 }
+
+/* The sentence a buyer needs when the form is wrong or the demo is busy. It
+   sits under the button they pressed, not in the header: on a phone the header
+   chip is read before the explanation is, which reads as a broken page. */
+.form-message {
+  margin: 0.6rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border-left: 3px solid var(--danger, #c0392b);
+  background: color-mix(in srgb, var(--danger, #c0392b) 8%, transparent);
+  color: var(--text, #1a1a1a);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  border-radius: 0 4px 4px 0;
+}
