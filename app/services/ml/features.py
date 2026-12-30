@@ -93,15 +93,21 @@ def build_profiles(
         token = event.contract_address.lower()
         display.setdefault(sender, event.from_address)
         display.setdefault(recipient, event.to_address)
-        total_out[sender] += event.amount
-        total_in[recipient] += event.amount
+        # An amount whose token decimals had to be assumed is not a measurement:
+        # summing it would put a fabricated value into value_retention and
+        # out_in_ratio, which are the features a reader is shown as reasons.
+        assumed = bool(getattr(event, "decimals_assumed", False))
+        if not assumed:
+            total_out[sender] += event.amount
+            total_in[recipient] += event.amount
         event_count[sender] += 1
         blocks[sender].append(event.block_number)
         tx_hashes[sender].append(event.tx_hash)
         tokens[sender].add(token)
         outgoing[sender].append((event.block_number, event.log_index, recipient))
-        block_out[(sender, event.block_number)] += event.amount
-        block_in[(recipient, event.block_number)] += event.amount
+        if not assumed:
+            block_out[(sender, event.block_number)] += event.amount
+            block_in[(recipient, event.block_number)] += event.amount
         if recipient != sender:
             sent_to[sender][recipient] += 1
             received_from[recipient][sender] += 1
