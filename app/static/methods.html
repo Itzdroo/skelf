@@ -122,8 +122,9 @@
           past the traced wallet. A drain that moves ETH leaves no transfer log, and the Euler exploit is
           the case that proved it - thirteen transactions, no log, 88,752 ETH out, and an empty page
           before this existed. Those rows are marked <strong>native</strong> everywhere they appear and
-          are never counted as token transfers. A window that did move tokens is read exactly as before,
-          so a token case does not change shape because this path exists.
+          are never counted as token transfers. A window that did move tokens now reads the traced
+          wallet's own coin movements as well - one address, no walk past it - because a mixed case used
+          to hide its coin leg: on Swerve Finance a 37.75 ETH payout was invisible for exactly that reason.
         </p>
         <p>
           The <strong>exit hop</strong> is the first transfer out of the traced wallet that does not land

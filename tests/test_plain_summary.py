@@ -315,3 +315,19 @@ def test_an_exit_hop_that_did_move_on_keeps_the_unfollowed_sentence() -> None:
         exit_hop_held=False,
     )
     assert "could not follow it past" in text
+
+
+def test_a_contract_below_the_root_is_described_in_its_own_chain_terms() -> None:
+    """The TRON sentence was printed on Ethereum cases, where it named the wrong
+    chain and said an address was not read while the same report ranked it."""
+
+    from app.services.ingestion import _contract_skip_note
+
+    address = "0xa3e8af2bc54b2369367b567bf5f71ba92b9b62fa"
+    evm = _contract_skip_note(address, "evm")
+    assert "TRON" not in evm
+    assert "ranked on those" in evm
+    assert "not walked as a wallet" in evm
+
+    tron = _contract_skip_note(address, "tron")
+    assert "TRON trace follows wallets" in tron

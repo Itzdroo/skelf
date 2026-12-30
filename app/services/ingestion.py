@@ -109,6 +109,7 @@ class IngestionEngine:
             )
         result = self._trace_address(
             client=client,
+            chain=request.chain,
             root_address=request.target,
             from_block=from_block,
             to_block=to_block,
@@ -459,6 +460,7 @@ class IngestionEngine:
         max_depth: int,
         max_logs: int,
         clock: Any = None,
+        chain: str = "ethereum",
     ) -> IngestionResult:
         """Breadth-first walk out from the root, one depth level at a time.
 
@@ -506,10 +508,7 @@ class IngestionEngine:
                 # own transfers, so reading it would fill the graph with a token's
                 # activity and call it a wallet. The client says when it can tell.
                 if depth and contract_check is not None and contract_check(address):
-                    warnings.append(
-                        f"{address} is a contract, not a wallet: a TRON trace follows wallets, so its "
-                        "transfers were not read and nothing below it is traced."
-                    )
+                    warnings.append(_contract_skip_note(address, get_chain_config(chain).family))
                     continue
                 seen_addresses.add(key)
                 depth_reached = max(depth_reached, depth)
@@ -724,6 +723,28 @@ def _largest_by_transfer_value(logs: list[dict[str, Any]], limit: int) -> list[d
 def _client_warnings(client: object) -> list[str]:
     take = getattr(client, "take_warnings", None)
     return list(take()) if callable(take) else []
+
+
+def _contract_skip_note(address: str, family: str) -> str:
+    """What the walk did when it met a contract, in that chain's own terms.
+
+    The TRON sentence was printed on Ethereum cases, where it was wrong twice: it
+    named a chain the reader was not on, and it said the address's transfers were
+    not read while the same report ranked that address, scored it and gave it a
+    role - because on EVM the address arrives in the transfer logs, and it is the
+    address-scoped walk past it that is skipped, not the address itself.
+    """
+
+    if family == "tron":
+        return (
+            f"{address} is a contract, not a wallet: a TRON trace follows wallets, so its transfers were "
+            "not read and nothing below it is traced."
+        )
+    return (
+        f"{address} is a contract, so it was not walked as a wallet: its own transfer history was not read "
+        "and nothing below it is traced. It still appears where the transfers already read put it, and it is "
+        "ranked on those."
+    )
 
 
 def remember_log(seen_logs: dict[tuple[str, int], dict[str, Any]], tx_hash: str, log_index: int, log: dict[str, Any]) -> None:
