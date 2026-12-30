@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -68,6 +69,9 @@ def coverage_rows(case: dict, totals: dict[str, float]) -> list[dict]:
 
 
 def run_case(case: dict, *, rpc_url: str, max_block_range: int, native_root: bool) -> dict:
+    # The chain client resolves its endpoint from the environment, not from the
+    # settings object, so the harness sets it there.
+    os.environ.setdefault("ETHEREUM_RPC_URL", rpc_url)
     settings = Settings(
         cache_enabled=False,
         ethereum_rpc_url=rpc_url,
@@ -86,8 +90,11 @@ def run_case(case: dict, *, rpc_url: str, max_block_range: int, native_root: boo
         use_cache=False,
     )
     payload = flow.analyze(request)
-    events = getattr(flow, "last_decoded_events", []) or []
-    totals = read_totals(events)
+    # The payload carries what the trace read, per asset, so the measurement is
+    # the same whether it ran here or came back from the live demo.
+    totals = {row.token_symbol: row.amount for row in getattr(payload, "value_read", []) or []}
+    if not totals:
+        totals = read_totals(getattr(flow, "last_decoded_events", []) or [])
     rows = coverage_rows(case, totals)
     warnings = list(payload.metadata.warnings or [])
     causes = {

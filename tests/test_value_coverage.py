@@ -63,3 +63,15 @@ def test_every_case_has_either_a_window_or_a_reason_it_has_none() -> None:
             assert case.get("from_block") and case.get("to_block"), case_id
         else:
             assert case.get("note"), f"{case_id} has no root and no note saying why"
+
+
+def test_the_payload_carries_what_the_trace_read_per_asset() -> None:
+    from app.services.pipeline import value_read_rows
+
+    rows = value_read_rows([transfer("SHIB", 2.0), transfer("SHIB", 3.0), transfer("ETH", 1.5)])
+    by_symbol = {row.token_symbol: row for row in rows}
+    assert by_symbol["SHIB"].transfer_count == 2
+    assert by_symbol["SHIB"].amount == 5.0
+    assert by_symbol["ETH"].amount == 1.5
+    # Largest by amount first, so the asset that matters is the one at the top.
+    assert rows[0].token_symbol == "SHIB"
