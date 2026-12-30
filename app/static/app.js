@@ -339,6 +339,7 @@ async function fetchAnalysis() {
   params.set("use_cache", cacheInput.checked ? "true" : "false");
 
   setLoading(true);
+  setFormMessage("");
   setStatus("Loading");
   // A TRON trace reads transfers wallet by wallet and can run past two
   // minutes. Saying so after ten seconds is the difference between "working"
@@ -382,10 +383,11 @@ async function fetchAnalysis() {
       chart.textContent = "Analysis canceled";
       return;
     }
-    setStatus("Error", true);
+    setStatus("");
+    setFormMessage(error.message || "The analysis failed. Try again.");
     exportReportButton.disabled = true;
     chart.className = "chart empty-state";
-    chart.textContent = error.message || "Analysis failed";
+    chart.textContent = "The analysis did not run. The reason is under the Analyze button.";
   } finally {
     window.clearTimeout(slowStatus);
     activeRequest = null;
@@ -3158,11 +3160,21 @@ function hideGraphPopup() {
 }
 
 function setStatus(text, isError = false) {
-  // The header carries no idle badge: it appears only while something is happening.
-  const show = Boolean(text) && !["Idle", "Ready"].includes(text);
+  // The header carries no idle badge: it appears only while something is
+  // happening. An error is not "something happening" - it is a sentence the
+  // buyer has to read, so it goes under the button they pressed instead of a
+  // chip in the corner that on a phone appears before the explanation does.
+  const show = Boolean(text) && !["Idle", "Ready"].includes(text) && !isError;
   statusPill.hidden = !show;
   statusPill.textContent = text;
-  statusPill.classList.toggle("error", isError);
+  statusPill.classList.remove("error");
+}
+
+function setFormMessage(text) {
+  const node = document.getElementById("form-message");
+  if (!node) return;
+  node.textContent = text || "";
+  node.hidden = !text;
 }
 
 function setLoading(isLoading) {

@@ -147,6 +147,11 @@
 
           <button id="submit-button" type="submit">Analyze Flow</button>
           <button id="cancel-button" type="button" disabled>Cancel</button>
+          <!-- The message a buyer needs when the form is wrong or the demo is
+               busy goes here, under the button they just pressed. It used to
+               render in the graph panel on the right, which on a phone is below
+               the fold, so the first thing they met was a bare ERROR chip. -->
+          <p class="form-message" id="form-message" role="status" hidden></p>
         </form>
 
         <div class="stats-grid" id="stats-grid">
