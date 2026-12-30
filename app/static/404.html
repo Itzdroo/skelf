@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="editorial">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page not found - Skelf</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/styles.css" />
+    <link rel="stylesheet" href="/static/panels.css" />
+    <link rel="stylesheet" href="/static/themes.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <h1>Skelf</h1>
+      </div>
+      <div class="topbar-right">
+        <a class="topbar-link" href="/">Trace a wallet</a>
+        <a class="topbar-link" href="/methods">Methods</a>
+        <a class="topbar-link" href="/check">Check a token contract</a>
+        <a class="topbar-link" href="https://skelf.vercel.app/pricing">Pricing</a>
+        <a class="topbar-link" id="account-link" href="/login">Sign in</a>
+      </div>
+    </header>
+
+    <main class="login-shell">
+      <section class="login-card" aria-label="Page not found">
+        <h2>That page does not exist</h2>
+        <p class="login-lede">
+          There is nothing at this address. The tracer, the methods page and the token check all work:
+          start from one of them.
+        </p>
+        <p class="login-note">
+          If a link brought you here, it is out of date rather than your mistake.
+        </p>
+        <a class="save-case-link" href="/">Go to the tracer</a>
+      </section>
+    </main>
+
+    <script type="module" src="/static/account.js"></script>
+  </body>
+</html>

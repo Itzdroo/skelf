@@ -13,6 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.auth import router as auth_router
 from app.api.routes import router
@@ -210,6 +211,20 @@ def create_app() -> FastAPI:
         # The page that says how each part decides, and what it does not do. It
         # is served as a file because it is prose, not an application view.
         return FileResponse(STATIC_DIR / "methods.html")
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _not_found(request: Request, exc: StarletteHTTPException):
+        """A wrong address is a page, not a JSON body.
+
+        /pricing, /signin and every other address the app does not serve used to
+        answer with {"detail":"Not Found"} as the document, which reads as a
+        broken service to anyone who followed an old link. API paths keep their
+        JSON: a client parsing /api/... must not be handed HTML.
+        """
+
+        if exc.status_code == 404 and not request.url.path.startswith("/api/"):
+            return FileResponse(STATIC_DIR / "404.html", status_code=404)
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
