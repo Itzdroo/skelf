@@ -1746,8 +1746,12 @@ function renderNodeLink(graph, visible, animate) {
   state.positions = position;
 
   const maxValue = d3.max(edges, (edge) => edge.value) || 1;
-  const widthScale = d3.scaleSqrt().domain([0, maxValue]).range([0.7, 6]);
-  const opacityScale = d3.scaleSqrt().domain([0, maxValue]).range([0.13, 0.72]);
+  // Every drawn line has a floor. At 0.7px and 13% opacity a small transfer was
+  // invisible on the dark background, so a wallet whose only edge was small read
+  // as a node floating at the bottom with nothing attached to it - which looks
+  // like a broken graph, not like a small amount.
+  const widthScale = d3.scaleSqrt().domain([0, maxValue]).range([1.2, 6]);
+  const opacityScale = d3.scaleSqrt().domain([0, maxValue]).range([0.38, 0.85]);
 
   const link = viewport
     .append("g")
@@ -2250,7 +2254,7 @@ function renderLegendOverlay() {
     <div class="legend-item legend-line"><span></span> ${
       state.mode === "sankey"
         ? "band width = square root of value moved, exact amount on hover"
-        : "width and opacity = value moved"
+        : "width and opacity = value moved; the thinnest line is still drawn"
     }</div>
   `;
 

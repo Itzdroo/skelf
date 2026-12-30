@@ -139,3 +139,14 @@ def test_every_row_that_was_read_through_a_fallback_says_so(served_text: str) ->
     )
     for provider in {row["history_fallback_from"] for row in fallbacks}:
         assert squash(provider) in squashed, f"the file never names {provider}"
+
+
+def test_a_small_transfer_still_gets_a_visible_line() -> None:
+    """A wallet whose only edge was a small amount read as a node floating with
+    nothing attached, because the line under it was 0.7px at 13% opacity. The
+    drawing keeps a floor so a thin edge is thin, not invisible."""
+
+    script = APP_JS.read_text()
+    assert ".range([1.2, 6])" in script, "the line width scale lost its visible floor"
+    assert ".range([0.38, 0.85])" in script, "the line opacity scale lost its visible floor"
+    assert "the thinnest line is still drawn" in script
