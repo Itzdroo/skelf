@@ -607,7 +607,84 @@ def test_a_native_case_is_not_ranked_and_says_why(tmp_path, monkeypatch) -> None
     assert payload.ml_risk is not None
     assert payload.ml_risk.ranking == []
     assert payload.ml_risk.wallets_scored == 0
-    assert "No wallet is ranked on this case" in payload.ml_risk.note
+    assert "No wallet is scored on this case" in payload.ml_risk.note
     # The structural facts the reader does get are still there.
     assert payload.report.protocol_roles or payload.anomalies
     assert payload.wallet_features
+
+
+# -- the structural order -----------------------------------------------------
+
+
+def test_the_structural_order_puts_the_thief_above_the_pools(tmp_path, monkeypatch) -> None:
+    """Euler: the wallet that took the 88,752 ETH first, the funding pools last."""
+
+    _patch_explorer(monkeypatch, _fixture("native_euler.json"))
+    flow = _analyzer(tmp_path, monkeypatch)
+    _wire_native(flow, tmp_path)
+
+    payload = flow.analyze(_request())
+
+    assert payload.ml_risk is not None
+    order = payload.ml_risk.structural_order
+    assert order, "a native case has to come back with an order, not an empty panel"
+    assert order[0].address.lower() == EULER_ATTACKER_WALLET
+    assert order[0].role == "holds_value"
+    assert round(order[0].received, 4) == round(88752697459828535340019 / 1e18, 4)
+
+    addresses = [row.address.lower() for row in order]
+    thief = addresses.index(EULER_ATTACKER_WALLET)
+    for pool in (WETH, LIDO_POOL):
+        assert addresses.index(pool) > thief, "a funding pool must not sit above the wallet it paid"
+        assert order[addresses.index(pool)].role == "funded_the_case"
+    assert [row.rank for row in order] == list(range(1, len(order) + 1))
+    # The order is a rule, not a score: no row carries one.
+    assert all(not hasattr(row, "score") for row in order)
+    assert "structural order, not a model score" in payload.report.highlights[0]
+
+
+def test_an_order_is_never_a_model_score(tmp_path, monkeypatch) -> None:
+    _patch_explorer(monkeypatch, _fixture("native_euler.json"))
+    flow = _analyzer(tmp_path, monkeypatch)
+    _wire_native(flow, tmp_path)
+
+    payload = flow.analyze(_request())
+
+    assert payload.ml_risk is not None
+    assert payload.ml_risk.ranking == []
+    assert payload.ml_risk.wallets_scored == 0
+    assert "structural" in payload.ml_risk.note
+    assert "No wallet is scored" in payload.ml_risk.note
+
+
+def test_a_case_with_nothing_downstream_says_there_is_nothing_to_order(tmp_path, monkeypatch) -> None:
+    """Poly's shape: the exit hop is the attacker wallet and the funds stop there."""
+
+    root = "0x" + "a" * 40
+    attacker = "0x" + "b" * 40
+    usdc = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+    log = {
+        "blockNumber": 12996694,
+        "address": usdc,
+        "topics": [
+            TRANSFER_TOPIC,
+            "0x" + "0" * 24 + root.removeprefix("0x"),
+            "0x" + "0" * 24 + attacker.removeprefix("0x"),
+        ],
+        "data": hex(96_400_000 * 10**6),
+        "transactionHash": "0x" + "c" * 64,
+        "logIndex": 3,
+    }
+    flow = _analyzer(tmp_path, monkeypatch, logs={root: [log]}, max_block_range=100)
+    # A token case never spends a call on the native read, so the provider is a
+    # refusal: if it were asked, this test would fail rather than pass quietly.
+    _wire_native(flow, tmp_path)
+
+    payload = flow.analyze(_request(target=root, from_block=12996659, to_block=12996730, max_depth=2))
+
+    assert payload.ml_risk is not None
+    assert payload.ml_risk.exit_hop is not None
+    assert payload.ml_risk.exit_hop.address.lower() == attacker
+    assert payload.ml_risk.ranking == []
+    assert payload.ml_risk.structural_order == []
+    assert "no downstream movement to order" in payload.ml_risk.note

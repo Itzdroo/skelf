@@ -398,6 +398,30 @@ class MlRecipient(BaseModel):
     hops_from_exit_hop: int | None = Field(default=None, ge=1)
 
 
+class NativeStructuralRank(BaseModel):
+    """One wallet in the structural order of a native-value case.
+
+    No score, because there is no fitted model for the chain's own coin. The row
+    says what the wallet did with the case's money and how much of it, and the
+    order is a rule stated in the report rather than a number that looks fitted.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    rank: int = Field(ge=1)
+    address: str
+    role: Literal["holds_value", "passed_value_on", "funded_the_case"]
+    received: float = Field(ge=0)
+    sent: float = Field(ge=0)
+    net: float
+    token_symbol: str
+    hops_from_root: int | None = Field(default=None, ge=1)
+    first_block: int = Field(ge=0)
+    last_block: int = Field(ge=0)
+    tx_hashes: list[str] = Field(default_factory=list)
+    justification: str
+
+
 class MlRiskAssessment(BaseModel):
     """Model ranking for one case, led by the structural exit hop."""
 
@@ -411,6 +435,10 @@ class MlRiskAssessment(BaseModel):
     decision_threshold: float = Field(ge=0.0, le=1.0)
     exit_hop: ExitHop | None = None
     ranking: list[MlWalletRisk] = Field(default_factory=list)
+    # A case that moved the chain's own coin has no fitted model behind it, so
+    # the wallets are put in a stated structural order instead. Empty on every
+    # case the model scores, which is every token case.
+    structural_order: list[NativeStructuralRank] = Field(default_factory=list)
     recipients: list[MlRecipient] = Field(default_factory=list)
     recipients_total: int = Field(default=0, ge=0)
     window_only_note: str | None = None
