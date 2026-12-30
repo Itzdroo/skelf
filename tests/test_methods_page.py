@@ -110,3 +110,24 @@ def test_the_check_page_scopes_the_contract_root_refusal_to_tron() -> None:
     assert "On Ethereum a token contract as the root" in methods, (
         "the two pages must agree on the Ethereum behaviour"
     )
+
+
+def test_the_page_does_not_call_the_paid_tiers_unshipped_once_they_are_offered() -> None:
+    """The landing page offers four tiers; this page may not say they do not exist.
+
+    The two pages are read by the same person within a minute of each other, and a
+    line saying the tiers are not shipped contradicts the page a client is being
+    told to reply to. What is genuinely not built stays named.
+    """
+
+    methods = page_text()
+    landing = (PAGE.parent / "index.html").read_text()
+
+    assert "Practice" in landing and "Retainer" in landing, "the offer is on the landing page"
+    not_shipped = methods.split("Not shipped, and not claimed", 1)[1]
+    assert "Paid tiers" not in not_shipped
+    assert "paid tiers" not in not_shipped
+    # The things the offer promises and the demo does not do stay on the list.
+    lowered = not_shipped.lower()
+    for phrase in ("team case management", "uptime commitment", "case history", "not a checkout"):
+        assert phrase in lowered, phrase
