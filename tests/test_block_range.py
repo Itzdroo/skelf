@@ -132,7 +132,11 @@ def test_an_api_refusal_keeps_the_range_message_and_status(monkeypatch):
             params={"target": ADDR, "from_block": 200, "to_block": 100, "chain": "ethereum"},
         )
     assert response.status_code == 422, response.text
-    assert "to_block must be greater than or equal" in response.json()["detail"]["message"]
+    # The sentence a buyer reads, not the internal field name: it says which way
+    # round the window is and what to do about it.
+    message = response.json()["detail"]["message"]
+    assert "The from block is after the to block" in message
+    assert "Swap the two" in message
     assert response.json()["detail"]["details"] == {"from_block": 200, "to_block": 100}
 
 

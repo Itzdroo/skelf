@@ -179,3 +179,24 @@ def test_the_paragraph_is_written_after_the_exit_hop_is_found(tmp_path, monkeypa
     assert named_summary is not None
     assert "Binance 9" in named_summary
     assert "only the exchange can say" in named_summary
+
+
+def test_a_bad_address_is_answered_in_a_sentence_a_buyer_can_act_on() -> None:
+    """The first error a first-time buyer hits used to be the validator's:
+    "target: String should have at least 34 characters", which names our field
+    and says nothing about what to paste."""
+
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    app = create_app()
+    with TestClient(app) as http:
+        response = http.get(
+            "/api/analyze", params={"target": "0xabc", "from_block": 100, "to_block": 110}
+        )
+    assert response.status_code == 422
+    message = response.json()["detail"]["message"]
+    assert "does not look like an address or a transaction hash" in message
+    assert "42 characters" in message and "66" in message
+    assert "target" not in message.lower()

@@ -294,6 +294,31 @@ def list_exchanges(
     }
 
 
+
+def _check_window(from_block: int, to_block: object) -> None:
+    """A reversed window is a typo, not a big case.
+
+    FROM 16905894, TO 16905890 used to fall through to the client's generic
+    "the demo server did not answer" line, so a buyer shrank the range, got the
+    same message, and concluded the product was broken. The window is checked
+    before anything is read, and the sentence says which way round it is.
+    """
+
+    if not isinstance(to_block, int):
+        return
+    if int(to_block) >= int(from_block):
+        return
+    raise HTTPException(
+        status_code=422,
+        detail={
+            "message": (
+                f"The from block is after the to block: {int(from_block):,} comes after {int(to_block):,}. "
+                "Swap the two, or set the to block to latest."
+            ),
+            "details": {"from_block": int(from_block), "to_block": int(to_block)},
+        },
+    )
+
 @router.get("/analyze", response_model=SankeyPayload)
 async def analyze_get(
     target: str = Query(..., min_length=34, max_length=66),
@@ -330,6 +355,7 @@ async def analyze_get(
             status_code=422,
             detail={"message": "Invalid analysis request", "details": {"errors": exc.errors(include_context=False)}},
         ) from exc
+    _check_window(request.from_block, request.to_block)
     return await _run_analysis(analyzer, request, analytics=analytics, http_request=http_request)
 
 
@@ -340,6 +366,7 @@ async def analyze_post(
     analyzer: FlowAnalyzer = Depends(get_analyzer),
     analytics: AnalyticsStore = Depends(get_analytics),
 ) -> SankeyPayload:
+    _check_window(request.from_block, request.to_block)
     return await _run_analysis(analyzer, request, analytics=analytics, http_request=http_request)
 
 
