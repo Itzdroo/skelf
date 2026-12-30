@@ -101,3 +101,30 @@ def test_every_case_says_whether_it_is_held_out_and_why() -> None:
     # held-out one and still call it a holdout.
     working = {case_id for case_id, case in cases.items() if case["held_out"] is False}
     assert working == {"wazirx", "euler", "bybit"}
+
+
+def test_a_cut_window_says_how_much_it_hid_and_why() -> None:
+    """The two reasons are different admissions and are never merged.
+
+    A window our own cap cut is not the same as a window a provider refused, and
+    a reader deciding whether to trust a total needs to know which happened.
+    """
+
+    from types import SimpleNamespace
+
+    from app.services.coverage import _window_cut
+
+    capped = _window_cut(SimpleNamespace(blocks_requested=368, blocks_read_for_tokens=5, blocks_not_read_reason="cap"))
+    assert capped["blocks_not_read"] == 363
+    assert capped["blocks_not_read_reason"] == "cap"
+    assert "caps a trace" in capped["window_cut_note"]
+
+    refused = _window_cut(
+        SimpleNamespace(blocks_requested=368, blocks_read_for_tokens=0, blocks_not_read_reason="provider")
+    )
+    assert refused["blocks_not_read_reason"] == "provider"
+    assert "provider refused" in refused["window_cut_note"]
+
+    whole = _window_cut(SimpleNamespace(blocks_requested=23, blocks_read_for_tokens=23, blocks_not_read_reason="none"))
+    assert whole["blocks_not_read"] == 0
+    assert whole["window_cut_note"] is None

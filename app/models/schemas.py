@@ -507,6 +507,14 @@ class TraceCoverage(BaseModel):
 
     requested_depth: int = Field(default=0, ge=0)
     depth_reached: int = Field(default=0, ge=0)
+    # How much of the requested window the token read covered, and why the rest
+    # was not read. A total built on part of a window is a floor, and the reader
+    # is told how much of the window it is a floor over.
+    blocks_requested: int = Field(default=0, ge=0)
+    blocks_read_for_tokens: int = Field(default=0, ge=0)
+    blocks_not_read: int = Field(default=0, ge=0)
+    blocks_not_read_reason: Literal["cap", "provider", "none"] = "none"
+    window_cut_note: str | None = None
     wallets_discovered: int = Field(default=0, ge=0)
     wallets_queried: int = Field(default=0, ge=0)
     wallets_not_queried: int = Field(default=0, ge=0)
