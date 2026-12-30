@@ -144,6 +144,7 @@ def test_a_parallel_level_also_stops_at_the_clock() -> None:
     assert result.raw_logs
 
 
+
 def test_decoding_stops_at_the_clock_too(tmp_path, monkeypatch) -> None:
     """Every log asks for a block timestamp and token metadata, so a case with
     thousands of logs spent longer decoding than walking, with the clock unread.
@@ -200,3 +201,5 @@ def test_decoding_stops_at_the_clock_too(tmp_path, monkeypatch) -> None:
     assert payload.coverage.stopped_early is True
     assert payload.coverage.stopped_reason == "time"
     assert "while decoding transfers" in (payload.coverage.stopped_note or "")
+
+
