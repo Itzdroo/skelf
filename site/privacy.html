@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy policy — Skelf</title>
-<meta name="description" content="What Skelf keeps when you run a trace, where it is stored, for how long, and who can see it.">
+<meta name="description" content="What Skelf keeps when you run a trace or hold an account, where it is stored, for how long, and who can see it.">
 <meta property="og:title" content="Privacy policy — Skelf">
-<meta property="og:description" content="What Skelf keeps when you run a trace, where it is stored, for how long, and who can see it.">
+<meta property="og:description" content="What Skelf keeps when you run a trace or hold an account, where it is stored, for how long, and who can see it.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#080808">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -26,6 +26,7 @@
 <body>
 
 <a class="skip" href="#main">Skip to content</a>
+
 <header class="bar">
   <div class="wrap bar-in">
     <a class="mark" href="/" aria-label="Skelf home">
@@ -33,15 +34,15 @@
       <span>skelf</span>
     </a>
     <nav class="bar-nav" aria-label="Sections">
-      <a href="/#how">How it works</a>
-      <a href="/#what">What you get</a>
+      <a href="#how">How it works</a>
+      <a href="#what">What you get</a>
       <a href="/pricing">Pricing</a>
-      <a href="/#contact">Contact</a>
+      <a href="#limits">What it doesn't do</a>
+      <a href="#contact">Contact</a>
     </nav>
     <a class="btn btn-sm" href="https://skelf.onrender.com">Trace a wallet</a>
   </div>
 </header>
-
 <main id="main">
 
   <section class="wrap pricing-head">
@@ -58,9 +59,10 @@
         <h3>The short version</h3>
       </div>
       <div class="why-copy" data-reveal>
-          <p>A trace keeps the wallet address, the block range and the result on the server for a short time, then drops them.</p>
+          <p>A trace keeps the wallet address, the block range and the result on the server for a short time, then drops them. If you are signed in and you save the case, it stays in your account until you delete it.</p>
+          <p>An account is your email address, the cases you save, and the plan you are on. Nothing else is needed to use it.</p>
           <p>If you give us an email address or send us a message, we keep it until you ask us to delete it.</p>
-          <p>We count visits. We do not store IP addresses, set cookies, or run advertising or third-party analytics.</p>
+          <p>We count visits. We do not store IP addresses, and we run no advertising or third-party analytics.</p>
           <p>Case data is not sold, and is not shared beyond the services that host the app and the chain providers that answer the queries.</p>
       </div>
     </div>
@@ -74,9 +76,9 @@
       </div>
       <div class="why-copy" data-reveal>
           <p>We receive the chain, the wallet address, the block range and the options you pick. That is the whole request.</p>
-          <p>It is kept in two working copies on the server that runs the app: the pages of chain data we fetched, keyed by address and block range, for up to 24 hours so that a repeat run is fast; and the finished result, for up to 15 minutes.</p>
-          <p>Both live in files on that server's temporary disk. They are wiped when the service restarts or redeploys, and the app deletes expired entries as it goes.</p>
-          <p>There are no accounts on the public demo. Saved cases, the watchlist and complaint reports are switched off there, because those can hold a complainant's name, a complaint number and an investigator's notes.</p>
+          <p>While the trace runs, it is kept in two working copies on the server: the pages of chain data we fetched, keyed by address and block range, for up to 24 hours so that a repeat run is fast; and the finished result, for up to 15 minutes. Both live in files on that server's temporary disk and are deleted as they expire.</p>
+          <p>If you save the case, what you save is written to your account: the case name, the wallet, the chain, the block range, any notes you add, and the report. That copy is not on a timer. It stays until you delete it, or until you close the account.</p>
+          <p>If you are not signed in, nothing is saved: the result exists only in the working copy above.</p>
       </div>
     </div>
   </section>
@@ -85,11 +87,26 @@
     <div class="split split-tight">
       <div data-reveal>
         <p class="label">03</p>
+        <h3>If you have an account</h3>
+      </div>
+      <div class="why-copy" data-reveal>
+          <p>We keep your email address, the times you signed in, the cases you saved, and the plan you are on with its status. That is the account.</p>
+          <p>Signing in sends you a link or a code to that address, so your inbox is the key to the account. Keep it as private as you would keep a password.</p>
+          <p>A session cookie, or a token stored in your browser, is what keeps you signed in between pages. It is the only cookie the app sets. Signing out clears it.</p>
+          <p>You can delete a saved case yourself. Write to us to close the account and we will delete the account record and its cases, apart from what we must keep for a payment record.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section section-line">
+    <div class="split split-tight">
+      <div data-reveal>
+        <p class="label">04</p>
         <h3>If you hire us for a case</h3>
       </div>
       <div class="why-copy" data-reveal>
-          <p>We keep the case record: the case name, the wallet, the block range, any notes you give us, and the report.</p>
-          <p>Where: in the app's own database on the machine that runs it, and in the copy we send you.</p>
+          <p>Paid work is run by hand, and it can involve material that never goes through the site: a complaint, a client's documents, notes from a call.</p>
+          <p>We keep the case record: the case name, the wallet, the block range, the material you send us and the report.</p>
           <p>How long: for as long as your tier's case history runs, which is twelve months on the Case tier, or until you ask us to delete it, whichever comes first.</p>
           <p>Who sees it: Dhruv, and Lakshya when he is working on that case. Nobody else, unless you ask us to share it with someone.</p>
       </div>
@@ -99,7 +116,7 @@
   <section class="wrap section section-line">
     <div class="split split-tight">
       <div data-reveal>
-        <p class="label">04</p>
+        <p class="label">05</p>
         <h3>The two forms on this site</h3>
       </div>
       <div class="why-copy" data-reveal>
@@ -113,13 +130,13 @@
   <section class="wrap section section-line">
     <div class="split split-tight">
       <div data-reveal>
-        <p class="label">05</p>
+        <p class="label">06</p>
         <h3>Visit counts</h3>
       </div>
       <div class="why-copy" data-reveal>
           <p>The app records one row when a page is opened, when a trace is run, and when a token is checked: the type of event, the time, and a short scrambled value built from your IP address and your browser's user-agent string.</p>
           <p>The IP address itself is not stored, only the scrambled value. That value is stable, so a repeat visit is counted as the same visitor rather than a new one.</p>
-          <p>This site and the app set no cookies. There are no advertising trackers, no third-party analytics scripts and no cross-site tracking.</p>
+          <p>The only cookie in the app is the one that keeps you signed in. There are no advertising trackers, no third-party analytics scripts and no cross-site tracking.</p>
           <p>The counts answer one question: is anyone using this, and which parts. That is all they are used for.</p>
       </div>
     </div>
@@ -128,12 +145,13 @@
   <section class="wrap section section-line">
     <div class="split split-tight">
       <div data-reveal>
-        <p class="label">06</p>
+        <p class="label">07</p>
         <h3>Who else sees your data</h3>
       </div>
       <div class="why-copy" data-reveal>
-          <p>Hosting: this site is served by Vercel, the tracing app runs on Render, and the counts, emails and messages sit in a Postgres database run by Neon. They process that data for us.</p>
+          <p>Hosting: this site is served by Vercel, the tracing app runs on Render, and the app's database is a managed Postgres run by Neon. Those three process the data for us.</p>
           <p>Chain providers: to read a wallet, we have to ask them, so the address and the block range go to Blockscout, Alchemy, Etherscan and Ankr for Ethereum, and to TronGrid for TRON. They see the address and the block range. They do not get your name or your email from us.</p>
+          <p>Payments: a paid tier is settled by UPI against an invoice. Your bank and your UPI app handle the payment; we see the amount and the reference, not your bank account or card details.</p>
           <p>Nobody else. We do not sell data, we do not share it with advertisers or data brokers, and we do not train the risk model on your case. The model is a fixed file: running a case does not change it.</p>
       </div>
     </div>
@@ -142,7 +160,7 @@
   <section class="wrap section section-line">
     <div class="split split-tight">
       <div data-reveal>
-        <p class="label">07</p>
+        <p class="label">08</p>
         <h3>Server logs</h3>
       </div>
       <div class="why-copy" data-reveal>
@@ -155,12 +173,13 @@
   <section class="wrap section section-line">
     <div class="split split-tight">
       <div data-reveal>
-        <p class="label">08</p>
+        <p class="label">09</p>
         <h3>Your choices</h3>
       </div>
       <div class="why-copy" data-reveal>
           <p>Write to <a href="mailto:dhruv.rajagopalan1306@gmail.com">dhruv.rajagopalan1306@gmail.com</a> and ask for a copy of what we hold about you, a correction, or deletion.</p>
-          <p>Deleting a case record also removes that case from the history your tier includes. Deleting an enquiry or a signup removes it from our database.</p>
+          <p>You can delete a saved case yourself while signed in. Asking us to close the account deletes the account record and its cases, apart from any payment record we have to keep.</p>
+          <p>Deleting an enquiry or a signup removes it from our database.</p>
           <p>We cannot delete anything from a public blockchain. That data was never ours to hold or remove.</p>
       </div>
     </div>
@@ -169,7 +188,7 @@
   <section class="wrap section section-line">
     <div class="split split-tight">
       <div data-reveal>
-        <p class="label">09</p>
+        <p class="label">10</p>
         <h3>Children</h3>
       </div>
       <div class="why-copy" data-reveal>
@@ -181,12 +200,12 @@
   <section class="wrap section section-line">
     <div class="split split-tight">
       <div data-reveal>
-        <p class="label">10</p>
+        <p class="label">11</p>
         <h3>Security</h3>
       </div>
       <div class="why-copy" data-reveal>
-          <p>Access to the server and the database is limited to the two of us, with keys kept out of the code and out of this site. There are no user accounts, so there is no password of yours for us to lose.</p>
-          <p>This is a small, student-run service, not a bank. Send us only what a case needs, and keep the complainant's own documents to yourself.</p>
+          <p>Access to the server and the database is limited to the two of us, with keys kept out of the code and out of this site. Account access is by your email address, so the inbox is the thing to protect.</p>
+          <p>This is a small, student-run service, not a bank. Send us only what a case needs, and keep the complainant's own documents to yourself where you can.</p>
       </div>
     </div>
   </section>
@@ -194,7 +213,7 @@
   <section class="wrap section section-line">
     <div class="split split-tight">
       <div data-reveal>
-        <p class="label">11</p>
+        <p class="label">12</p>
         <h3>Data protection law</h3>
       </div>
       <div class="why-copy" data-reveal>
@@ -207,7 +226,7 @@
   <section class="wrap section section-line">
     <div class="split split-tight">
       <div data-reveal>
-        <p class="label">12</p>
+        <p class="label">13</p>
         <h3>Changes to this policy</h3>
       </div>
       <div class="why-copy" data-reveal>
@@ -219,7 +238,7 @@
   <section class="wrap section section-line">
     <div class="split split-tight">
       <div data-reveal>
-        <p class="label">13</p>
+        <p class="label">14</p>
         <h3>Contact</h3>
       </div>
       <div class="why-copy" data-reveal>
