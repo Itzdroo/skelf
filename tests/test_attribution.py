@@ -222,3 +222,21 @@ def test_the_followed_token_is_not_listed_as_something_the_walk_missed() -> None
     trail = build_trail(events, root=ROOT, token_symbol="USDT")
 
     assert [row.token_symbol for row in trail.other_outflows] == ["BSIDE"]
+
+
+def test_a_dust_heavy_root_cannot_report_a_share_above_one() -> None:
+    """The walk skips dust; a share of the outflow may not skip it too.
+
+    Otherwise a root that sent one real transfer and a thousand dustings divides
+    by the real transfer alone and reports more than everything it sent.
+    """
+    root = ROOT
+    real = "TRealWalletAddressForTheTest11111"
+    dust = "TDustWalletAddressForTheTest11111"
+    events = [event(root, real, 10.0, second=0)]
+    events += [event(root, dust, 0.0001, second=1 + index) for index in range(5)]
+    events += [event(real, "TNextHopWalletAddressForTest1111", 9.0, second=20)]
+
+    trail = build_trail(events, root=root, max_hops=2)
+    assert trail.attributed_share_of_root <= 1.0
+    assert any("below the dust threshold" in note for note in trail.notes)
