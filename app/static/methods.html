@@ -115,9 +115,21 @@
           demo so one request cannot spend a month of quota; a local run raises it deliberately.
         </p>
         <p>
+          When that read finds no transfer at all, Skelf reads the chain's own coin instead: the normal
+          and internal transactions that moved ETH in the same window, from the same providers, one hop
+          past the traced wallet. A drain that moves ETH leaves no transfer log, and the Euler exploit is
+          the case that proved it - thirteen transactions, no log, 88,752 ETH out, and an empty page
+          before this existed. Those rows are marked <strong>native</strong> everywhere they appear and
+          are never counted as token transfers. A window that did move tokens is read exactly as before,
+          so a token case does not change shape because this path exists.
+        </p>
+        <p>
           The <strong>exit hop</strong> is the first transfer out of the traced wallet that does not land
           on a known exchange, a token contract, a protocol contract or a burn address. Everything after
-          it is treated as where the money is going.
+          it is treated as where the money is going. On a native case it is the first ETH movement out,
+          and it is empty when the traced wallet sent nothing - a wallet that only received, or one whose
+          funds sit in a contract it deployed, has no exit hop and the report says so rather than pointing
+          at a hop that is not there.
         </p>
         <p>
           Two things are reported rather than hidden: <strong>coverage</strong>, which says which wallets

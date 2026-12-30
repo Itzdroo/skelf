@@ -60,6 +60,7 @@ def resolve_exit_hop(
             block_number=event.block_number,
             amount=event.amount,
             token_symbol=event.token_symbol,
+            asset_standard=event.asset_standard,
             skipped_addresses=skipped,
         )
     return None

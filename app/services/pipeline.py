@@ -31,6 +31,7 @@ from app.services.feature_store import FeatureStore
 from app.services.graph_builder import GraphConstructionFactory
 from app.services.heuristics import ForensicsHeuristicsEngine
 from app.services.ml import MlRiskEngine, ranking_supported
+from app.services.native_transfers import NativeTransferCache, NativeTransferProvider
 from app.services.wallet_history import HistoryBudget, WalletHistoryCache, WalletHistoryProvider
 from app.services.ingestion import IngestionEngine
 from app.services.persistence import AnalysisCache, provider_fingerprint
@@ -44,7 +45,7 @@ from app.services.plain_text import agree, count
 logger = logging.getLogger(__name__)
 
 
-def exit_hop_highlight(hop, *, ranking_available: bool = True) -> str:
+def exit_hop_highlight(hop, *, ranking_available: bool = True, native: bool = False) -> str:
     """The first highlight: where the funds went first, and what the two lists are.
 
     The two lists start from different places. The value list measures hops
@@ -65,9 +66,10 @@ def exit_hop_highlight(hop, *, ranking_available: bool = True) -> str:
         if ranking_available
         else "On this chain the report ranks nothing, so read the rule findings and the exit hop."
     )
+    coin = f"{hop.token_symbol}, the chain's own coin rather than a token" if native else hop.token_symbol
     lead = (
         f"Funds first left the traced wallet to {hop.address} at block {hop.block_number} "
-        f"({hop.amount:g} {hop.token_symbol}). The value list below is in value order, "
+        f"({hop.amount:g} {coin}). The value list below is in value order, "
         "with hops counted from the traced wallet"
     )
     return f"{lead}, {where}" if ranking_available else f"{lead}. {where}"
@@ -319,6 +321,20 @@ class FlowAnalyzer:
             provider_label(resolve_rpc_url("ethereum")),
             provider_label(trace_fallback) if trace_fallback else "none",
         )
+        # Native value movements, read only when a window moved no token at all.
+        # The provider order is the history path's - the public explorer, then
+        # Alchemy, then Etherscan - and the rows are cached per address and
+        # window, so a second trace of the same case spends no calls on it.
+        self.native_transfers = NativeTransferProvider(
+            NativeTransferCache(settings.native_cache_path),
+            pages=int(getattr(settings, "native_pages_per_address", 2)),
+            alchemy_rpc_url=self.settings.ethereum_rpc_url,
+            etherscan_api_key=self.settings.etherscan_history_api_key,
+            etherscan_base_url=self.settings.etherscan_history_base_url,
+        )
+        # The walk reads native value through this provider, and only when the
+        # token read found nothing at all.
+        self.ingestion.native_provider = self.native_transfers
         self.report_builder = UseCaseReportBuilder()
         self.serializer = D3PayloadSerializer()
         self._clients: dict[str, Any] = {}
@@ -438,6 +454,18 @@ class FlowAnalyzer:
                 if len(warnings) < 25:
                     warnings.append(f"decode skipped at log {raw_log.get('transactionHash')}:{raw_log.get('logIndex')}: {exc.message}")
 
+        # A native row is a transfer like any other from here on: it has an
+        # amount, a sender, a recipient and a block, so the graph, the rules, the
+        # features and the report read it with no special case. What stays
+        # different is its asset standard, which is what keeps it from being read
+        # as a token transfer.
+        native_events = [
+            event
+            for event in ingestion_result.native_events
+            if self._within_timeline(request, event.block_timestamp)
+        ]
+        decoded_events.extend(native_events)
+
         graph = self.graph_factory.build(decoded_events, max_depth=request.max_depth)
         coverage = build_coverage(ingestion_result, decoded_events, root=request.target)
         # The window is a duration; the detectors compare block numbers. This is
@@ -507,6 +535,7 @@ class FlowAnalyzer:
             max_depth=min(request.max_depth, 4),
             raw_log_count=len(ingestion_result.raw_logs),
             decoded_event_count=len(decoded_events),
+            native_transfer_count=len(native_events),
             graph_node_count=graph.number_of_nodes(),
             graph_link_count=graph.number_of_edges(),
             full_graph_node_count=graph.number_of_nodes(),
@@ -548,6 +577,7 @@ class FlowAnalyzer:
                 exit_hop_highlight(
                     payload.ml_risk.exit_hop,
                     ranking_available=ranking_supported(request.chain),
+                    native=str(payload.ml_risk.exit_hop.asset_standard or "").upper() == "NATIVE",
                 ),
             )
         if self.settings.cache_enabled and request.use_cache:
