@@ -430,6 +430,7 @@ class FlowAnalyzer:
             budget.check("after the transfer fetch")
         decoded_events: list[DecodedTransferEvent] = []
         warnings = list(ingestion_result.warnings)
+        assumed_decimals: dict[str, str] = {}
         if not ingestion_result.raw_logs and get_chain_config(request.chain).family == "tron":
             warnings.append(
                 "No TRC-20 transfers involving this address in the block window. TRON traces start from a "
@@ -440,6 +441,10 @@ class FlowAnalyzer:
             try:
                 block_timestamp = client.get_block_timestamp(int(raw_log["blockNumber"]))
                 token_metadata = client.get_token_metadata(raw_log["address"])
+                if getattr(token_metadata, "decimals_assumed", False):
+                    assumed_decimals.setdefault(
+                        token_metadata.contract_address.lower(), token_metadata.symbol
+                    )
                 explicit_abi = self._safe_contract_abi(request.chain, raw_log["address"], warnings)
                 decoded_event = self.decoder.decode(
                     raw_log,
@@ -489,6 +494,12 @@ class FlowAnalyzer:
             token_symbol=dominant_token(decoded_events),
         )
         warnings.extend(_coverage_warnings(coverage, conservation))
+        # An amount built on a decimals count nobody could read is an assumption,
+        # not a measurement: name the tokens so a reader knows which numbers in
+        # this case are not what they appear to be.
+        assumed_warning = _assumed_decimals_warning(assumed_decimals)
+        if assumed_warning and len(warnings) < 25:
+            warnings.append(assumed_warning)
         feature_result = self.feature_store.analyze(
             graph,
             decoded_events,
@@ -703,6 +714,25 @@ def _dominant_contract(events: list[DecodedTransferEvent]) -> str | None:
     if not totals:
         return None
     return max(totals.items(), key=lambda item: item[1])[0]
+
+
+def _assumed_decimals_warning(assumed: dict[str, str]) -> str | None:
+    """Name the tokens whose amounts rest on a decimals count nobody read.
+
+    An amount built on an assumed decimals count is not a measurement, and the
+    reader has to be able to tell which numbers in this case are assumptions.
+    """
+
+    if not assumed:
+        return None
+    symbols = sorted(assumed.values())
+    named = ", ".join(symbols[:3])
+    more = "" if len(symbols) <= 3 else f" and {len(symbols) - 3} more"
+    return (
+        f"Amounts for {named}{more} assume 18 decimals: the contract did not answer decimals() "
+        "after a retry, so those amounts may be wrong by a factor of ten, and they are left out "
+        "of the risk model's value features."
+    )
 
 
 def _coverage_warnings(coverage: Any, conservation: Any) -> list[str]:
