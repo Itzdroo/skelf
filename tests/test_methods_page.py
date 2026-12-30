@@ -166,3 +166,17 @@ def test_the_tiers_count_cases_where_the_free_tier_counts_traces() -> None:
     assert "No case history and no watchlist" in landing
     for price in ("2,500", "25,000", "50,000", "1,25,000"):
         assert price in landing, price
+
+
+def test_the_pricing_block_does_not_add_a_tax_or_promise_a_checkout() -> None:
+    """No GST: the product is not registered for it and cannot add it.
+
+    And the block must not read as a checkout, because nothing behind a tier is
+    metered - the methods page says so, and the two pages are read together.
+    """
+
+    landing = (PAGE.parent / "index.html").read_text()
+    assert "GST" not in landing
+    note = landing.split('class="pricing-note"', 1)[1].split("</p>", 1)[0]
+    assert "no checkout" in note
+    assert "metered or gated in the demo" in note
