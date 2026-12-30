@@ -570,6 +570,7 @@ class FlowAnalyzer:
             chain=request.chain,
             history_provider=self.wallet_history,
             widen_limit=self.settings.ml_history_wallets,
+            partial_addresses=frozenset(ingestion_result.native_cut_addresses),
         )
         if payload.ml_risk and payload.ml_risk.structural_order:
             # A case the model cannot score still has an order, and the reader has

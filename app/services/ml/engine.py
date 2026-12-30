@@ -39,6 +39,7 @@ from app.models.schemas import (
     MlRiskDriver,
     MlWalletRisk,
 )
+from app.services.heuristics import PARTIAL_NOTE
 from app.services.ml.exit_hop import resolve_exit_hop
 from app.services.ml.features import build_profiles
 from app.services.ml.model import Driver, RiskModel
@@ -92,6 +93,7 @@ class MlRiskEngine:
         protocol_addresses: frozenset[str] = frozenset(),
         narrow_block_window: int = 2,
         chain: str = "ethereum",
+        partial_addresses: frozenset[str] = frozenset(),
     ) -> MlRiskAssessment | None:
         if self.model is None:
             return None
@@ -143,6 +145,7 @@ class MlRiskEngine:
                 graph=graph,
                 exchange_addresses=exchange_addresses,
                 protocol_addresses=protocol_addresses,
+                partial_addresses=partial_addresses,
             )
             # The artifact was fitted on token-transfer behaviour, and the case
             # window here is the chain's own coin. Measured on the Euler exploit
@@ -564,6 +567,7 @@ def structural_order(
     graph: nx.DiGraph | None = None,
     exchange_addresses: frozenset[str] = frozenset(),
     protocol_addresses: frozenset[str] = frozenset(),
+    partial_addresses: frozenset[str] = frozenset(),
     limit: int = MAX_RANKED,
 ) -> list[NativeStructuralRank]:
     """Order the wallets of a native-value case by what they did with the money.
@@ -659,6 +663,8 @@ def structural_order(
                 last_block=max(wallet_blocks),
                 tx_hashes=hashes.get(address, [])[:5],
                 justification=justification,
+                partial=address in partial_addresses,
+                partial_note=PARTIAL_NOTE if address in partial_addresses else None,
             )
         )
     return order

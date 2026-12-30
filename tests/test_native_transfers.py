@@ -762,3 +762,68 @@ def test_one_hop_out_is_capped_and_the_cut_is_reported(tmp_path, monkeypatch) ->
     assert "151 times" in cut[0] and "100 of those rows" in cut[0]
     # The row that touches the case survived a cut that dropped 51 larger ones.
     assert any(link.value == 1e-18 for link in payload.links)
+
+
+def test_a_cut_list_makes_the_row_say_its_totals_are_partial(tmp_path, monkeypatch) -> None:
+    """The WETH row in the contract-root Euler run: 100 of 1,468 movements kept,
+    so its received and sent are partial and the row has to say so."""
+
+    root = "0x" + "6" * 40
+    pool = "0x" + "7" * 40
+    holder = "0x" + "8" * 40
+    rows = [
+        {
+            "blockNumber": str(300 + n),
+            "timeStamp": str(1_700_000_000 + n * 12),
+            "transactionHash": "0x" + f"{n:064x}",
+            "from": pool,
+            "to": root,
+            "value": str((n + 1) * 10**18),
+            "isError": "0",
+            "type": "call",
+            "index": str(n),
+        }
+        for n in range(140)
+    ]
+    fixture = {
+        "addresses": {
+            root: {
+                "txlist": [
+                    {
+                        "blockNumber": "299",
+                        "timeStamp": "1700000000",
+                        "hash": "0x" + "8" * 64,
+                        "from": root,
+                        "to": pool,
+                        "value": str(5 * 10**18),
+                        "isError": "0",
+                    },
+                    {
+                        "blockNumber": "299",
+                        "timeStamp": "1700000000",
+                        "hash": "0x" + "9" * 64,
+                        "from": root,
+                        "to": holder,
+                        "value": str(10**18),
+                        "isError": "0",
+                    },
+                ],
+                "txlistinternal": [],
+            },
+            pool: {"txlist": [], "txlistinternal": rows},
+            holder: {"txlist": [], "txlistinternal": []},
+        }
+    }
+    _patch_explorer(monkeypatch, fixture)
+    flow = _analyzer(tmp_path, monkeypatch, max_block_range=100)
+    _wire_native(flow, tmp_path)
+
+    payload = flow.analyze(_request(target=root, from_block=299, to_block=460, max_depth=1))
+
+    order = {row.address.lower(): row for row in payload.ml_risk.structural_order}
+    cut_pool = order[pool]
+    assert cut_pool.partial is True
+    assert cut_pool.partial_note is not None
+    assert "partial" in cut_pool.partial_note.lower()
+    # A wallet whose list was not cut carries no partial claim.
+    assert order[holder].partial is False and order[holder].partial_note is None
