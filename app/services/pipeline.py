@@ -30,6 +30,7 @@ from app.services.complaint import ExchangeRegistry
 from app.services.conservation import build_conservation, dominant_token, wallet_flows, wallets_needing_opening_balance
 from app.services.attribution import DEFAULT_DUST_THRESHOLD, build_trail
 from app.services.coverage import build_coverage
+from app.services.plain_summary import build_plain_summary
 from app.services.entity_labels import annotate_assessment, annotate_candidates, annotate_graph, attribution_highlights
 from app.services.watchlist import WatchlistStore
 from app.services.decoder import TransferDecoder
@@ -585,6 +586,17 @@ class FlowAnalyzer:
         payload.wallet_features = feature_result.wallet_features
         payload.rule_outcomes = feature_result.rule_outcomes
         payload.value_read = value_read_rows(decoded_events)
+        payload.report.plain_summary = build_plain_summary(
+            exit_hop=(payload.ml_risk.exit_hop if payload.ml_risk else None),
+            trail=trail,
+            has_events=bool(decoded_events),
+            token_symbol=dominant_token(decoded_events),
+            protocol_addresses=frozenset(
+                role.address
+                for role in payload.report.protocol_roles
+                if role.role in {"swap_router_candidate", "liquidity_pool_candidate"}
+            ),
+        )
         payload.ml_risk = self.ml_risk.assess(
             graph,
             decoded_events,

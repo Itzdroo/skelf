@@ -1,0 +1,126 @@
+"""The paragraph a complainant reads first.
+
+Every other section of the report is written for someone who knows what a hop is.
+This one is for the person whose money it was: what happened, where it went, how
+far, and where it stopped. It is built from the trace and nothing else, so it can
+only say what the trace found.
+
+There is deliberately no fixed closing line. A template that ends every case the
+same way asserts, in the cases where it does not hold, something the trace never
+found - which is the class of bug this whole report is written to avoid. Each
+case gets its own sentence from the four situations below, and a case that fits
+none of them says less rather than something confident.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+# Where the money ended up, as the trace saw it.
+STOPPED_AT_EXCHANGE = "exchange"
+STOPPED_AT_CONTRACT = "contract"
+STOPPED_AT_WALLET = "wallet"
+NOT_FOLLOWED = "not_followed"
+
+
+def _name(entity: Any) -> str:
+    if entity is None:
+        return ""
+    label = getattr(entity, "label", "") or ""
+    name = getattr(entity, "name", "") or ""
+    return label or name
+
+
+def _amount(hop: Any) -> str:
+    amount = float(getattr(hop, "amount", 0.0) or 0.0)
+    symbol = str(getattr(hop, "token_symbol", "") or "the token")
+    if amount >= 1000:
+        return f"{amount:,.0f} {symbol}"
+    if amount >= 1:
+        return f"{amount:,.2f} {symbol}"
+    return f"{amount:.6f} {symbol}"
+
+
+def where_it_stopped(
+    *, exit_hop: Any, trail: Any, has_events: bool, protocol_addresses: frozenset[str] = frozenset()
+) -> str:
+    """Which of the four situations this case is, from what the trace found."""
+
+    if exit_hop is None:
+        return NOT_FOLLOWED
+    if getattr(exit_hop, "entity", None) is not None:
+        return STOPPED_AT_EXCHANGE
+    if not has_events:
+        return NOT_FOLLOWED
+    if str(getattr(exit_hop, "address", "")).lower() in {a.lower() for a in protocol_addresses}:
+        # It left into a contract the case itself called: a step, not a destination.
+        return STOPPED_AT_CONTRACT
+    hops = list(getattr(trail, "hops", []) or [])
+    if not hops:
+        # Value left the traced wallet and the trace has no onward step for it.
+        return NOT_FOLLOWED
+    # A last hop whose recipient never moved anything on is where it stopped.
+    return STOPPED_AT_WALLET
+
+
+def build_plain_summary(
+    *,
+    exit_hop: Any,
+    trail: Any,
+    has_events: bool,
+    protocol_addresses: frozenset[str] = frozenset(),
+    token_symbol: str | None = None,
+) -> str | None:
+    """One short paragraph, or None when there is not enough to say anything true."""
+
+    situation = where_it_stopped(
+        exit_hop=exit_hop,
+        trail=trail,
+        has_events=has_events,
+        protocol_addresses=protocol_addresses,
+    )
+    hops = list(getattr(trail, "hops", []) or [])
+    depth = len({hop.from_address for hop in hops}) if hops else 0
+
+    if situation == NOT_FOLLOWED:
+        if not has_events:
+            return (
+                "In the blocks this report covers, no transfer left the wallet. That can mean the money moved "
+                "before or after this window, or that it left in a way this trace does not read. It does not mean "
+                "nothing happened."
+            )
+        if exit_hop is None:
+            return (
+                "Money left the wallet, and every transfer out landed somewhere this report treats as "
+                "infrastructure - an exchange, a contract or a known service - so it could not follow the value "
+                "onward. That is where this trace stops, and it is not a statement that the trail ends there."
+            )
+        return (
+            f"Money left the wallet - {_amount(exit_hop)} - and this trace could not follow it past the address it "
+            "reached. The report says what was found, and does not claim to know where the money is now."
+        )
+
+    if situation == STOPPED_AT_EXCHANGE:
+        name = _name(getattr(exit_hop, "entity", None))
+        who = name or "an exchange"
+        return (
+            f"Money left the wallet and reached {who}, an address an exchange controls. What happens to it after "
+            "that is inside the exchange's own records, and only the exchange can say what it did with it. This is "
+            "the point at which a request to the exchange is the next step."
+        )
+
+    if situation == STOPPED_AT_CONTRACT:
+        return (
+            f"Money left the wallet into a contract this case called, rather than into another person's wallet, so "
+            f"the trace follows it through that contract's own transfers. It reaches {depth} "
+            f"{'wallet' if depth == 1 else 'wallets'} on the way. A contract is not a place money sits: it is a step, "
+            "and the trace says what came out of it."
+        )
+
+    # STOPPED_AT_WALLET
+    token = token_symbol or str(getattr(exit_hop, "token_symbol", "") or "the value")
+    return (
+        f"Money left the wallet as {token} and was passed through {depth} "
+        f"{'wallet' if depth == 1 else 'wallets'} before this trace lost sight of it. The report lists what each of "
+        "those wallets did with it, which is what an investigator reads first."
+    )

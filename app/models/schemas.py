@@ -321,6 +321,10 @@ class UseCaseReport(BaseModel):
     key_metrics: dict[str, Any] = Field(default_factory=dict)
     highlights: list[str] = Field(default_factory=list)
     recommended_actions: list[str] = Field(default_factory=list)
+    # The paragraph a complainant reads first: what happened to the money, where
+    # it went and where it stopped, in words that do not assume the reader knows
+    # what a hop is. Built from the trace, so it can only say what the trace found.
+    plain_summary: str | None = None
     protocol_roles: list[ProtocolRoleFinding] = Field(default_factory=list)
     ranked_dispersal_candidates: list[RankedDispersalCandidate] = Field(default_factory=list)
     report_version: str = "1.1.0"
