@@ -84,6 +84,38 @@
     }
   }
 
+  /* ---------------------------------------------------------------- payment
+
+   * ONE PLACE TO CHANGE THE UPI ID. Every "Pay by UPI" panel on the pricing
+   * page reads this constant.
+   *
+   * It is deliberately not a handle-like string: "upi placeholder here" cannot
+   * route money anywhere, so the page is safe with it in place. Dhruv swaps in
+   * the real ID when someone actually wants to pay, and the copy button appears
+   * by itself once the value contains an @. */
+  var UPI_ID = "upi placeholder here";
+  var UPI_LOOKS_REAL = UPI_ID.indexOf("@") > 0;
+
+  Array.prototype.slice.call(document.querySelectorAll(".upi")).forEach(function (box) {
+    var idEl = box.querySelector(".upi-id");
+    if (!idEl) return;
+    idEl.textContent = UPI_ID;
+    if (!UPI_LOOKS_REAL) return;
+    var copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "upi-copy";
+    copy.textContent = "Copy";
+    copy.addEventListener("click", function () {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(UPI_ID).then(function () {
+          copy.textContent = "Copied";
+          setTimeout(function () { copy.textContent = "Copy"; }, 1600);
+        });
+      }
+    });
+    idEl.parentNode.appendChild(copy);
+  });
+
   /* ----------------------------------------------------------------- forms */
 
   function post(url, body, timeoutMs) {
