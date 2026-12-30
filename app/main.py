@@ -9,6 +9,8 @@ from uuid import uuid4
 import requests
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -22,6 +24,36 @@ from app.services.token_check import TokenChecker
 
 
 logger = logging.getLogger(__name__)
+
+# A first-time buyer hits these before anything else works, so they are written
+# as sentences about the case rather than as field names and lengths. "target:
+# String should have at least 34 characters" names our internal field and tells
+# someone who has never seen the tool nothing about what to paste.
+_TARGET_SENTENCE = (
+    "That does not look like an address or a transaction hash. An Ethereum address starts with 0x and is "
+    "42 characters; a transaction hash starts with 0x and is 66."
+)
+
+
+def _plain_validation_message(exc: RequestValidationError) -> tuple[str, dict]:
+    errors = exc.errors()
+    for error in errors:
+        where = [str(part) for part in error.get("loc", ()) if part not in ("body", "query", "path")]
+        field = where[0] if where else ""
+        if field == "target":
+            return _TARGET_SENTENCE, {"field": "target"}
+        if field in {"from_block", "to_block"}:
+            return (
+                f"The {field.replace('_', ' ')} is not a block number. Paste the block number as digits, "
+                "or set the to block to latest.",
+                {"field": field},
+            )
+    first = errors[0] if errors else {}
+    where = [str(part) for part in first.get("loc", ()) if part not in ("body", "query", "path")]
+    label = where[0].replace("_", " ") if where else "the request"
+    return f"That {label} value is not valid: {first.get('msg', 'check it and try again')}.", {"field": label}
+
+
 
 
 def _probe_transfer_history(url: str) -> None:
@@ -145,6 +177,8 @@ def create_app() -> FastAPI:
                 )
             request_id_context.reset(context_token)
 
+
+
     @app.get("/", include_in_schema=False)
     def index(request: Request) -> FileResponse:
         analytics: AnalyticsStore = request.app.state.analytics
@@ -168,6 +202,11 @@ def create_app() -> FastAPI:
         # The page that says how each part decides, and what it does not do. It
         # is served as a file because it is prose, not an application view.
         return FileResponse(STATIC_DIR / "methods.html")
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        message, details = _plain_validation_message(exc)
+        return JSONResponse(status_code=422, content={"detail": {"message": message, "details": details}})
 
     return app
 
