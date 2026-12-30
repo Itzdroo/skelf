@@ -83,6 +83,37 @@ def exit_hop_highlight(hop, *, ranking_available: bool = True, native: bool = Fa
     return f"{lead}, {where}" if ranking_available else f"{lead}. {where}"
 
 
+class _StageTimer:
+    """Elapsed time at each stage of one trace, logged once.
+
+    The budget guard can stop the walk and the decode loop, and a case still ran
+    past two minutes, so the next fix has to be aimed at the stage that actually
+    spends the time rather than at whichever one is easiest to guard. This prints
+    one line per trace with the split, which is what tells them apart.
+    """
+
+    def __init__(self) -> None:
+        self.started = time.monotonic()
+        self.last = self.started
+        self.stages: dict[str, float] = {}
+
+    def mark(self, name: str) -> None:
+        now = time.monotonic()
+        self.stages[name] = round(now - self.last, 2)
+        self.last = now
+
+    def log(self, target: str, chain: str) -> None:
+        logger.info(
+            "trace_stage_timings",
+            extra={
+                "target": target,
+                "chain": chain,
+                "total_seconds": round(time.monotonic() - self.started, 2),
+                "stages": self.stages,
+            },
+        )
+
+
 class AnalysisBudget:
     """A wall-clock ceiling for one trace, checked at stage boundaries.
 
@@ -471,6 +502,7 @@ class FlowAnalyzer:
         return self._provider_fingerprints[chain]
 
     def analyze(self, request: AnalyzeRequest, budget: AnalysisBudget | None = None) -> SankeyPayload:
+        stages = _StageTimer()
         client = self.client_for(request.chain)
         fingerprint = self.provider_fingerprint_for(request.chain)
         if self.settings.cache_enabled and request.use_cache:
@@ -478,6 +510,7 @@ class FlowAnalyzer:
             if cached is not None:
                 return cached
 
+        stages.mark("estimate")
         client.ensure_connected()
         if get_chain_config(request.chain).family == "tron":
             reset_credits_spent()
@@ -522,6 +555,7 @@ class FlowAnalyzer:
             ingestion_result = self.ingestion.fetch(request, client)
         else:
             ingestion_result = self.ingestion.fetch(request, client, clock=budget)
+        stages.mark("walk")
         if budget is not None:
             budget.check("after the transfer fetch")
         decoded_events: list[DecodedTransferEvent] = []
@@ -581,7 +615,9 @@ class FlowAnalyzer:
         # depends on it.
         self.last_decoded_events = list(decoded_events)
 
+        stages.mark("decode")
         graph = self.graph_factory.build(decoded_events, max_depth=request.max_depth)
+        stages.mark("graph")
         if decode_stopped_at and not ingestion_result.stopped_reason:
             ingestion_result.stopped_reason = "time"
             ingestion_result.stopped_note = budget.stopped_note if budget is not None else ""
@@ -630,6 +666,7 @@ class FlowAnalyzer:
                     "feature_schema_version": feature_result.schema_version,
                 },
             )
+        stages.mark("features")
         report = self.report_builder.build(
             graph,
             decoded_events,
@@ -670,7 +707,9 @@ class FlowAnalyzer:
         # list and the drawn graph name a wallet the same way the ranking does.
         annotate_candidates(report.ranked_dispersal_candidates, self.exchange_registry, request.chain)
         annotate_graph(graph, self.exchange_registry, request.chain)
+        stages.mark("report")
         payload = self.serializer.serialize(graph, anomalies=anomalies, report=report, metadata=metadata)
+        stages.mark("serialize")
         payload.coverage = coverage
         payload.conservation = conservation
         payload.trail = trail
@@ -703,6 +742,7 @@ class FlowAnalyzer:
             ),
             partial_addresses=frozenset(ingestion_result.native_cut_addresses),
         )
+        stages.mark("ml")
         if budget is not None and budget.remaining() < 20 and self.settings.ml_history_wallets:
             warnings.append(
                 "the history widening was skipped: the trace reached this point with less than 20 seconds left, "
@@ -762,6 +802,8 @@ class FlowAnalyzer:
                 "tron_credits_spent",
                 extra={"chain": request.chain, "credits": credits_spent()},
             )
+        stages.mark("tail")
+        stages.log(request.target, request.chain)
         return payload
 
     def _conservation(
