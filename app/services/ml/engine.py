@@ -134,6 +134,38 @@ class MlRiskEngine:
                     "are the evidence on this case."
                 ),
             )
+        native_only = bool(events) and all(event.asset_standard == "NATIVE" for event in events)
+        if native_only:
+            # The artifact was fitted on token-transfer behaviour, and the case
+            # window here is the chain's own coin. Measured on the Euler exploit
+            # on 30 December 2026 - six native rows, four wallets scored - it put
+            # WETH and the Lido stETH pool in the high band at 0.99999 and 0.987
+            # while the wallet the 88,752 ETH was paid to scored 0.443, low. That
+            # is the pools the funds came from ranked above the wallet they went
+            # to, on the only case anyone would look at first. No number is worth
+            # that: the exit hop, the rule findings and the graph are the evidence
+            # here, and the note says which of the two the reader has.
+            return MlRiskAssessment(
+                chain=chain,
+                model_name=self.model.name,
+                model_version=self.model.version,
+                trained_on=self.model.trained_on,
+                feature_schema_version=self.model.feature_schema_version,
+                decision_threshold=self.model.decision_threshold,
+                exit_hop=exit_hop,
+                ranking=[],
+                recipients=[],
+                recipients_total=0,
+                wallets_scored=0,
+                provisional=self.model.provisional,
+                note=(
+                    "No wallet is ranked on this case. The window moved the chain's own coin rather than "
+                    "tokens, and the model was fitted on token-transfer behaviour: scored on native rows it "
+                    "ranks the pools the funds came from above the wallet they were paid to, so a number "
+                    "here would read as a ranking and is not one. The exit hop, the rule findings and the "
+                    "graph are the evidence on this case."
+                ),
+            )
         profiles = build_profiles(events, narrow_block_window=narrow_block_window)
         excluded = (
             set(exchange_addresses)

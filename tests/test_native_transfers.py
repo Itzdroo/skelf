@@ -591,3 +591,23 @@ def test_a_window_whose_list_was_cut_says_so(tmp_path) -> None:
     events, fetch = provider.events_for("0xa", "ethereum", 1, 10)
     assert fetch.status == HISTORY_PAGE_CAP
     assert len(events) == 1
+
+
+def test_a_native_case_is_not_ranked_and_says_why(tmp_path, monkeypatch) -> None:
+    """Measured on this case: the pools the funds came from scored above the
+    wallet they were paid to, so no number is shown rather than a misleading one.
+    """
+
+    _patch_explorer(monkeypatch, _fixture("native_euler.json"))
+    flow = _analyzer(tmp_path, monkeypatch)
+    _wire_native(flow, tmp_path)
+
+    payload = flow.analyze(_request())
+
+    assert payload.ml_risk is not None
+    assert payload.ml_risk.ranking == []
+    assert payload.ml_risk.wallets_scored == 0
+    assert "No wallet is ranked on this case" in payload.ml_risk.note
+    # The structural facts the reader does get are still there.
+    assert payload.report.protocol_roles or payload.anomalies
+    assert payload.wallet_features
