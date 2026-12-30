@@ -8,7 +8,7 @@ only say what the trace found.
 There is deliberately no fixed closing line. A template that ends every case the
 same way asserts, in the cases where it does not hold, something the trace never
 found - which is the class of bug this whole report is written to avoid. Each
-case gets its own sentence from the four situations below, and a case that fits
+case gets its own sentence from the five situations below, and a case that fits
 none of them says less rather than something confident.
 """
 
@@ -21,6 +21,11 @@ STOPPED_AT_EXCHANGE = "exchange"
 STOPPED_AT_CONTRACT = "contract"
 STOPPED_AT_WALLET = "wallet"
 NOT_FOLLOWED = "not_followed"
+# Value came in and nothing went out: the Euler exploiter's own wallet, and the
+# common shape of a holding address. It used to fall into NOT_FOLLOWED, which
+# said money left the wallet and every transfer out landed on infrastructure -
+# two claims the trace never made, on the case where it made neither.
+RECEIVED_AND_HELD = "received_and_held"
 
 
 def _name(entity: Any) -> str:
@@ -64,6 +69,8 @@ def where_it_stopped(
     """Which of the four situations this case is, from what the trace found."""
 
     if exit_hop is None:
+        if has_events and _nothing_left(trail):
+            return RECEIVED_AND_HELD
         return NOT_FOLLOWED
     if getattr(exit_hop, "entity", None) is not None:
         return STOPPED_AT_EXCHANGE
@@ -78,6 +85,21 @@ def where_it_stopped(
         return NOT_FOLLOWED
     # A last hop whose recipient never moved anything on is where it stopped.
     return STOPPED_AT_WALLET
+
+
+def _nothing_left(trail: Any) -> bool:
+    """Whether the traced wallet paid nothing out in the window.
+
+    ``root_outflow`` is what the trail attributed out of the root after the dust
+    cut, so zero means no reportable value left it. A trail that does not carry
+    the number (an older caller) answers False and keeps the previous wording.
+    """
+
+    outflow = getattr(trail, "root_outflow", None)
+    if outflow is None:
+        return False
+    hops = list(getattr(trail, "hops", []) or [])
+    return float(outflow) == 0.0 and not hops
 
 
 def _reached_wallets(hops: list[Any]) -> int:
@@ -136,6 +158,13 @@ def build_plain_summary(
         return (
             f"Money left the wallet - {_amount(exit_hop)} - and this trace could not follow it past the address it "
             "reached. The report says what was found, and does not claim to know where the money is now."
+        )
+
+    if situation == RECEIVED_AND_HELD:
+        return (
+            "In the blocks this report covers, no value left the traced wallet: value moved into it, and the "
+            "report follows what arrived and where it came from. This trace cannot say what happened to that "
+            "value after this window, and that is not a statement that the money is still in the wallet."
         )
 
     if situation == STOPPED_AT_EXCHANGE:

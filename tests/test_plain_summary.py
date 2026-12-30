@@ -11,6 +11,7 @@ from app.services.plain_summary import (
     STOPPED_AT_EXCHANGE,
     STOPPED_AT_WALLET,
     NOT_FOLLOWED,
+    RECEIVED_AND_HELD,
     build_plain_summary,
     where_it_stopped,
 )
@@ -256,3 +257,30 @@ def test_a_single_chain_counts_the_wallets_it_reached_too() -> None:
     )
     assert "reached 1 wallet before" in single
     assert "that wallet did with it" in single
+
+
+def test_a_wallet_that_only_received_says_so_rather_than_that_money_left() -> None:
+    """The Euler exploiter's wallet: value in, nothing out. The paragraph said
+    money left it and every transfer out landed on infrastructure, which the
+    trace had not found - it had found the opposite."""
+
+    held = SimpleNamespace(hops=[], root_outflow=0.0)
+    situation = where_it_stopped(exit_hop=None, trail=held, has_events=True)
+    assert situation == RECEIVED_AND_HELD
+    text = build_plain_summary(exit_hop=None, trail=held, has_events=True)
+    assert "no value left the traced wallet" in text
+    assert "Money left the wallet" not in text
+    assert "infrastructure" not in text
+    assert "still in the wallet" in text
+
+
+def test_a_wallet_that_paid_out_with_no_exit_hop_keeps_the_infrastructure_line() -> None:
+    paid = SimpleNamespace(hops=[], root_outflow=12.5)
+    assert where_it_stopped(exit_hop=None, trail=paid, has_events=True) == NOT_FOLLOWED
+    text = build_plain_summary(exit_hop=None, trail=paid, has_events=True)
+    assert "every transfer out landed somewhere this report treats as infrastructure" in text
+
+
+def test_a_trail_without_the_outflow_number_keeps_the_previous_wording() -> None:
+    text = build_plain_summary(exit_hop=None, trail=trail(), has_events=True)
+    assert "could not follow" in text
