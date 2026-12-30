@@ -31,9 +31,26 @@ def _name(entity: Any) -> str:
     return label or name
 
 
+def _is_non_fungible(hop: Any) -> bool:
+    """Whether this hop moved a token that is one thing rather than a sum.
+
+    An ERC-721 "amount" is a count of tokens, not money, and the page says so
+    beside the exit hop. The paragraph written for the person whose money it was
+    used to print it as an amount anyway - "Money left the wallet - 1.00 BSIDE" -
+    which is a number a complainant would carry into a filing.
+    """
+
+    standard = str(getattr(hop, "asset_standard", "") or "").upper()
+    return standard in {"ERC721", "TRC721"}
+
+
 def _amount(hop: Any) -> str:
     amount = float(getattr(hop, "amount", 0.0) or 0.0)
     symbol = str(getattr(hop, "token_symbol", "") or "the token")
+    if _is_non_fungible(hop):
+        count = int(amount) if amount == int(amount) else amount
+        unit = "NFT" if count == 1 else "NFTs"
+        return f"{count} {symbol} {unit} (a non-fungible token, not a sum of money)"
     if amount >= 1000:
         return f"{amount:,.0f} {symbol}"
     if amount >= 1:
@@ -95,6 +112,12 @@ def build_plain_summary(
                 "infrastructure - an exchange, a contract or a known service - so it could not follow the value "
                 "onward. That is where this trace stops, and it is not a statement that the trail ends there."
             )
+        if _is_non_fungible(exit_hop):
+            return (
+                f"A non-fungible token left the wallet - {_amount(exit_hop)} - and this trace could not follow it "
+                "past the address it reached. It is one asset rather than an amount, so there is no sum to report. "
+                "The report says what was found, and does not claim to know where it is now."
+            )
         return (
             f"Money left the wallet - {_amount(exit_hop)} - and this trace could not follow it past the address it "
             "reached. The report says what was found, and does not claim to know where the money is now."
@@ -118,6 +141,12 @@ def build_plain_summary(
         )
 
     # STOPPED_AT_WALLET
+    if _is_non_fungible(exit_hop):
+        return (
+            f"A non-fungible token left the wallet - {_amount(exit_hop)} - and was passed through {depth} "
+            f"{'wallet' if depth == 1 else 'wallets'} before this trace lost sight of it. It is one asset rather "
+            "than an amount, so there is no sum to report; the report lists what each of those wallets did with it."
+        )
     token = token_symbol or str(getattr(exit_hop, "token_symbol", "") or "the value")
     return (
         f"Money left the wallet as {token} and was passed through {depth} "
