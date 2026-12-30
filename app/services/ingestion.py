@@ -477,6 +477,7 @@ class IngestionEngine:
         seen_logs: dict[tuple[str, int], dict[str, Any]] = {}
         warnings: list[str] = []
         depth_reached = 0
+        skipped_contracts: list[tuple[str, int]] = []
 
         contract_logs = client.get_transfer_logs_for_contract(root, from_block, to_block)
         for log in contract_logs:
@@ -506,6 +507,7 @@ class IngestionEngine:
                 # own transfers, so reading it would fill the graph with a token's
                 # activity and call it a wallet. The client says when it can tell.
                 if depth and contract_check is not None and contract_check(address):
+                    skipped_contracts.append((address, depth))
                     warnings.append(
                         f"{address} is a contract, not a wallet: a TRON trace follows wallets, so its "
                         "transfers were not read and nothing below it is traced."
@@ -639,6 +641,17 @@ class IngestionEngine:
             for address, depth, _ in ordered:
                 queued.add(_address_key(client, address))
 
+        if skipped_contracts and bool(getattr(client.settings, "value_following_through_contracts", False)):
+            _follow_value_through_contracts(
+                client=client,
+                seen_logs=seen_logs,
+                skipped_contracts=skipped_contracts,
+                from_block=from_block,
+                to_block=to_block,
+                discovered=discovered,
+                warnings=warnings,
+            )
+
         logs = sorted(seen_logs.values(), key=lambda item: (int(item["blockNumber"]), int(item["logIndex"])))
         if len(logs) > max_logs:
             # Same rule as the per-address cap: keep the largest transfers, and
@@ -661,6 +674,87 @@ class IngestionEngine:
             depth_reached=depth_reached,
             stopped_reason=stopped_reason,
             stopped_note=stopped_note,
+        )
+
+
+def _follow_value_through_contracts(
+    *,
+    client: Any,
+    seen_logs: dict[tuple[str, int], dict[str, Any]],
+    skipped_contracts: list[tuple[str, int]],
+    from_block: int,
+    to_block: int,
+    discovered: set[str],
+    warnings: list[str],
+) -> None:
+    """Follow the value through a contract the walk refused, by amount match.
+
+    The walk skips a contract met below the root because the address-scoped query
+    would answer with the contract's own transfers: on a pool that is every user
+    of the pool, drawn as the money trail. This reads the contract's transfers in
+    the window instead and keeps only those carrying on what arrived - same token,
+    amount within two percent, nearest first - so one hop through a pool adds the
+    transfers that continue the value rather than the pool's customer list.
+
+    Capped at three contract hops and twenty-five matching outflows per hop, and
+    every hop it follows is named in the warnings, because a reader has to know
+    which edges were found by amount match rather than by wallet.
+    """
+
+    hops = 0
+    queue = list(skipped_contracts)
+    followed: set[str] = set()
+    while queue and hops < VALUE_FOLLOW_MAX_HOPS:
+        address, depth = queue.pop(0)
+        key = address.lower()
+        if key in followed:
+            continue
+        followed.add(key)
+
+        incoming = None
+        for log in seen_logs.values():
+            parts = erc20_transfer_parts(log)
+            if parts is None or parts["to"].lower() != key:
+                continue
+            if incoming is None or parts["amount"] > incoming["amount"]:
+                incoming = parts
+        if incoming is None:
+            continue
+
+        try:
+            candidates = client.get_transfer_logs_for_contract(address, from_block, to_block)
+        except Exception:  # noqa: BLE001 - a refused read is reported, not raised
+            warnings.append(
+                f"{address} is a contract and its transfers could not be read, so the value that reached it was "
+                "not followed through it."
+            )
+            continue
+
+        parsed = [parts for parts in (erc20_transfer_parts(log) for log in candidates) if parts]
+        matched = match_value_outflows(incoming, parsed)
+        if not matched:
+            warnings.append(
+                f"{address} is a contract: no transfer out of it in this window carries on the value that arrived, "
+                "so the trail stops there."
+            )
+            continue
+
+        by_key = {}
+        for log, parts in zip(candidates, (erc20_transfer_parts(log) for log in candidates)):
+            if parts is None:
+                continue
+            by_key.setdefault((parts["token"], parts["amount"], parts["to"]), log)
+        for parts in matched:
+            log = by_key.get((parts["token"], parts["amount"], parts["to"]))
+            if log is None:
+                continue
+            log["analysisDepth"] = depth + 1
+            remember_log(seen_logs, client.log_tx_hash(log), int(log["logIndex"]), log)
+            discovered.add(parts["to"].lower())
+        hops += 1
+        warnings.append(
+            f"{address} is a contract: followed {len(matched)} transfer(s) out of it by amount match rather than by "
+            "wallet, carrying on the value that arrived."
         )
 
 
@@ -724,6 +818,57 @@ def _largest_by_transfer_value(logs: list[dict[str, Any]], limit: int) -> list[d
 def _client_warnings(client: object) -> list[str]:
     take = getattr(client, "take_warnings", None)
     return list(take()) if callable(take) else []
+
+
+VALUE_FOLLOW_TOLERANCE = 0.02
+VALUE_FOLLOW_MAX_OUTFLOWS = 25
+VALUE_FOLLOW_MAX_HOPS = 3
+
+
+def erc20_transfer_parts(log: dict[str, Any]) -> dict[str, Any] | None:
+    """Token, amount and recipient of one ERC-20 transfer log, or None."""
+
+    topics = log.get("topics") or []
+    if len(topics) < 3:
+        return None
+    try:
+        amount = int(str(log.get("data") or "0x0"), 16)
+    except (TypeError, ValueError):
+        return None
+    return {
+        "token": str(log.get("address") or "").lower(),
+        "amount": amount,
+        "to": "0x" + str(topics[2]).removeprefix("0x")[-40:],
+    }
+
+
+def match_value_outflows(
+    incoming: dict[str, Any],
+    candidates: list[dict[str, Any]],
+    *,
+    tolerance: float = VALUE_FOLLOW_TOLERANCE,
+    limit: int = VALUE_FOLLOW_MAX_OUTFLOWS,
+) -> list[dict[str, Any]]:
+    """The transfers that carry on the value that arrived, not everything the contract did.
+
+    A pool's transfers in one window are every user of that pool, so expanding it
+    wholesale draws a customer list and calls it a money trail. The value that
+    arrived is the constraint: same token, amount within tolerance, nearest first.
+    """
+
+    token = str(incoming.get("token") or "").lower()
+    amount = float(incoming.get("amount") or 0)
+    if not token or amount <= 0:
+        return []
+    matched = [
+        candidate
+        for candidate in candidates
+        if str(candidate.get("token") or "").lower() == token
+        and float(candidate.get("amount") or 0) > 0
+        and abs(float(candidate["amount"]) - amount) <= tolerance * amount
+    ]
+    matched.sort(key=lambda candidate: abs(float(candidate["amount"]) - amount))
+    return matched[:limit]
 
 
 def remember_log(seen_logs: dict[tuple[str, int], dict[str, Any]], tx_hash: str, log_index: int, log: dict[str, Any]) -> None:
