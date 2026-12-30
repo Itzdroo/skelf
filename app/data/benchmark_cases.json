@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "as_of": "2026-12-30",
+  "note": "The benchmark cases, with the published figure each is measured against. Figures and windows came from main on 30 December 2026; they are the denominator for value coverage, so they are recorded here rather than retyped into a script. A case whose published value is a dollar figure across several assets is measured per asset in the asset's own units, because converting to dollars needs a price source this repository does not carry.",
+  "cases": [
+    {
+      "id": "wazirx",
+      "root": "0x27fd43babfbe83a81d14665b1a6fb8030a60c9b4",
+      "from_block": 20331571,
+      "to_block": 20331938,
+      "depth": 2,
+      "published_usd": 235000000,
+      "published": [{"symbol": "SHIB", "amount": 5430000000000}, {"symbol": "PEPE", "amount": 640000000000}]
+    },
+    {
+      "id": "euler",
+      "root": "0xb2698c2d99ad2c302a95a8db26b08d17a77cedd4",
+      "from_block": 16817993,
+      "to_block": 16818102,
+      "depth": 2,
+      "published": [{"symbol": "ETH", "amount": 96832}]
+    },
+    {
+      "id": "poly",
+      "root": "0x250e76987d838a75310c34bf422ea9f1AC4Cc906",
+      "from_block": 12996659,
+      "to_block": 12996730,
+      "depth": 2,
+      "published_usd": 611000000,
+      "published": [],
+      "note": "Assets sat in the bridge's lock contract rather than the published affected contract, so the traced root did not move them."
+    },
+    {
+      "id": "bybit",
+      "root": "0x1Db92e2EeBC8E0c075a02BeA49a2935BcD2dFCF4",
+      "from_block": 21895238,
+      "to_block": 21895260,
+      "depth": 2,
+      "published": [
+        {"symbol": "ETH", "amount": 401346.77},
+        {"symbol": "stETH", "amount": 90375.5},
+        {"symbol": "mETH", "amount": 8000},
+        {"symbol": "cmETH", "amount": 15000}
+      ]
+    },
+    {
+      "id": "kucoin",
+      "root": "0x689c56aef474df92d44a1b70850f808488f9769c",
+      "from_block": 10933495,
+      "to_block": 10933515,
+      "depth": 2,
+      "published_usd": 275000000,
+      "published": [],
+      "note": "Published as a dollar figure across three hot wallets; the traced root is one of them."
+    },
+    {
+      "id": "poloniex",
+      "root": "0xA910f92ACdAf488fa6eF02174fb86208Ad7722ba",
+      "from_block": 18540980,
+      "to_block": 18541030,
+      "depth": 2,
+      "published_usd": 126000000,
+      "published": []
+    },
+    {
+      "id": "cream",
+      "root": "0x4baa77013ccd6705ab0522853cb0e9d453579dd4",
+      "from_block": 13499796,
+      "to_block": 13499800,
+      "depth": 2,
+      "published_usd": 130000000,
+      "published": [],
+      "note": "A flash loan in the window moves more value in and out than the loss itself, so a gross figure here is not a loss figure."
+    },
+    {
+      "id": "beanstalk",
+      "root": "0xC1E088fC1323b20BCBee9bd1B9fC9546db5624C5",
+      "from_block": 14595350,
+      "to_block": 14595370,
+      "depth": 2,
+      "published_usd": 182000000,
+      "published": [{"symbol": "ETH", "amount": 24830}]
+    },
+    {
+      "id": "nomad",
+      "root": "0x88A69B4E698A4B090DF6CF5Bd7B2D47325Ad30A3",
+      "from_block": 15259100,
+      "to_block": 15259150,
+      "depth": 2,
+      "published_usd": 190000000,
+      "published": [],
+      "note": "A 50-block slice of a roughly 750-block drain; the slice is the window measured, not the whole loss."
+    },
+    {
+      "id": "thedao",
+      "published": [{"symbol": "ETH", "amount": 3600000}],
+      "note": "The DAO predates the window model used here; the payload has no ETH at all, which is the gap this case exists to show."
+    }
+  ]
+}

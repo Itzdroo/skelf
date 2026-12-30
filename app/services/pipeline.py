@@ -465,6 +465,10 @@ class FlowAnalyzer:
             if self._within_timeline(request, event.block_timestamp)
         ]
         decoded_events.extend(native_events)
+        # Kept for scripts/value_coverage.py, which measures what share of a case's
+        # moved value these events carry. Read-only, and nothing in the pipeline
+        # depends on it.
+        self.last_decoded_events = list(decoded_events)
 
         graph = self.graph_factory.build(decoded_events, max_depth=request.max_depth)
         coverage = build_coverage(ingestion_result, decoded_events, root=request.target)

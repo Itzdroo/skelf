@@ -1,0 +1,65 @@
+"""The value-coverage measurement: what it counts, and that its denominators exist."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from app.models.schemas import DecodedTransferEvent
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from value_coverage import coverage_rows, load_cases, read_totals  # noqa: E402
+
+
+def transfer(symbol: str, amount: float) -> DecodedTransferEvent:
+    return DecodedTransferEvent(
+        contract_address="0x" + "33" * 20,
+        event_type="erc20_transfer",
+        asset_standard="ERC20",
+        from_address="0x" + "11" * 20,
+        to_address="0x" + "22" * 20,
+        value_raw=int(amount * 10**6),
+        amount=amount,
+        token_symbol=symbol,
+        decimals=6,
+        block_number=1,
+        block_timestamp=1,
+        tx_hash="0x" + "ab" * 32,
+        log_index=0,
+    )
+
+
+def test_totals_are_kept_per_asset_in_the_asset_own_units() -> None:
+    totals = read_totals([transfer("SHIB", 2.0), transfer("SHIB", 3.0), transfer("ETH", 1.5)])
+    assert totals == {"SHIB": 5.0, "ETH": 1.5}
+
+
+def test_a_case_without_a_published_asset_reports_no_rows() -> None:
+    case = {"id": "kucoin", "published": []}
+    assert coverage_rows(case, {"USDT": 10.0}) == []
+
+
+def test_a_fully_read_asset_is_a_hundred_percent() -> None:
+    case = {"id": "euler", "published": [{"symbol": "ETH", "amount": 96832}]}
+    rows = coverage_rows(case, {"ETH": 96832.0})
+    assert rows[0]["coverage"] == 1.0
+
+
+def test_an_unread_asset_is_zero_rather_than_missing() -> None:
+    # A shortfall has to appear as 0%, not vanish from the table: the absent row
+    # is the one a reader would take as "nothing to read".
+    case = {"id": "bybit", "published": [{"symbol": "ETH", "amount": 401346.77}]}
+    rows = coverage_rows(case, {"stETH": 90375.5})
+    assert rows[0]["read"] == 0.0
+    assert rows[0]["coverage"] == 0.0
+
+
+def test_every_case_has_either_a_window_or_a_reason_it_has_none() -> None:
+    cases = load_cases()
+    assert len(cases) == 10
+    for case_id, case in cases.items():
+        if case.get("root"):
+            assert case.get("from_block") and case.get("to_block"), case_id
+        else:
+            assert case.get("note"), f"{case_id} has no root and no note saying why"
