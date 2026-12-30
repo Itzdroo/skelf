@@ -43,7 +43,7 @@ from app.services.native_transfers import NativeTransferCache, NativeTransferPro
 from app.services.wallet_history import HistoryBudget, WalletHistoryCache, WalletHistoryProvider
 from app.services.ingestion import IngestionEngine
 from app.services.persistence import AnalysisCache, provider_fingerprint
-from app.services.reporting import UseCaseReportBuilder
+from app.services.reporting import UseCaseReportBuilder, point_away_from_a_missing_ranking
 from app.services.serializer import D3PayloadSerializer
 from app.services.tron_client import TronClient, credits_spent, reset_credits_spent
 from app.services.web3_client import EthereumClient, provider_label
@@ -780,6 +780,13 @@ class FlowAnalyzer:
             # The ranking stays exactly as it was: the label sits beside it, and a
             # wallet a source names reads as what it is rather than only as a score.
             annotate_assessment(payload.ml_risk, self.exchange_registry, request.chain)
+            if not payload.ml_risk.ranking:
+                # The actions were written before the assessment existed, so they
+                # point at a ranking on the chain's reputation alone. A case that
+                # produced none must not be told to read one.
+                payload.report.recommended_actions = point_away_from_a_missing_ranking(
+                    payload.report.recommended_actions
+                )
             for line in reversed(attribution_highlights(payload.ml_risk, self.exchange_registry, request.chain)):
                 report.highlights.insert(0, line)
         # The paragraph is written from the exit hop, so it is written after the

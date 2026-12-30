@@ -3,6 +3,26 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from typing import Any
 
+# Where to start reading, in the recommended actions. A case that produced no
+# ranking must not point at one: on the Euler trace the page said "no wallet is
+# scored on this case" while the actions above told the reader to read the risk
+# ranking first, which is the sort of contradiction a reader screenshots.
+RANKING_POINTER = (
+    "Read the risk ranking first: value order and risk order answer different questions, and the wallet "
+    "to open first is the top of the risk ranking, not the top of this list."
+)
+NO_RANKING_ON_CHAIN_POINTER = "On this chain the report ranks nothing, so read the rule findings and the exit hop."
+CASE_NOT_RANKED_POINTER = (
+    "The report scores no wallet on this case, so read the structural order and the rule findings rather "
+    "than a ranking."
+)
+
+
+def point_away_from_a_missing_ranking(actions: list[str]) -> list[str]:
+    """Swap the ranking pointer for the no-ranking one on a case with no scores."""
+
+    return [a.replace(RANKING_POINTER, CASE_NOT_RANKED_POINTER) if RANKING_POINTER in a else a for a in actions]
+
 import networkx as nx
 
 from app.services.heuristics import PARTIAL_NOTE
@@ -377,12 +397,7 @@ class UseCaseReportBuilder:
             # Where to start reading is only a ranking when one was produced. On
             # a chain the model does not rank, the pointer goes to what the case
             # does carry rather than to a list the reader will not find.
-            pointer = (
-                "Read the risk ranking first: value order and risk order answer different questions, and the wallet "
-                "to open first is the top of the risk ranking, not the top of this list."
-                if ranking_available
-                else "On this chain the report ranks nothing, so read the rule findings and the exit hop."
-            )
+            pointer = RANKING_POINTER if ranking_available else NO_RANKING_ON_CHAIN_POINTER
             actions.append(
                 f"{count(len(ranked_candidates), 'dispersal candidate')} "
                 f"{agree(len(ranked_candidates), 'is', 'are')} listed in value order, largest transfer first."
