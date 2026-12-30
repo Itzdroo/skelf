@@ -89,7 +89,7 @@ def test_the_page_is_told_only_about_providers_that_are_switched_on(monkeypatch)
         return FakeResponse(200, {"external": {"github": False, "google": True, "email": True}})
 
     monkeypatch.setattr(auth_module.requests, "get", settings)
-    auth_module._settings_cache.update({"at": 0.0, "providers": []})
+    auth_module._settings_cache.update({"at": None, "providers": []})
     app = _app()
     with TestClient(app, base_url="https://testserver") as http:
         body = http.get("/api/auth/config").json()
@@ -102,7 +102,7 @@ def test_a_config_read_that_fails_offers_no_button_rather_than_a_broken_one(monk
         raise auth_module.requests.RequestException("no route")
 
     monkeypatch.setattr(auth_module.requests, "get", unreachable)
-    auth_module._settings_cache.update({"at": 0.0, "providers": []})
+    auth_module._settings_cache.update({"at": None, "providers": []})
     app = _app()
     with TestClient(app, base_url="https://testserver") as http:
         response = http.get("/api/auth/config")
@@ -114,7 +114,7 @@ def test_the_login_page_has_no_provider_button_of_its_own(monkeypatch) -> None:
     """The buttons come from the config, so the page cannot advertise a dead one."""
 
     monkeypatch.setattr(auth_module.requests, "get", lambda *a, **k: FakeResponse(200, {"external": {}}))
-    auth_module._settings_cache.update({"at": 0.0, "providers": []})
+    auth_module._settings_cache.update({"at": None, "providers": []})
     app = _app()
     with TestClient(app, base_url="https://testserver") as http:
         page = http.get("/login")
@@ -142,7 +142,7 @@ def test_every_page_offers_the_sign_in_and_shows_who_is_signed_in(monkeypatch) -
     link, and one script fills in the signed-in account for it."""
 
     monkeypatch.setattr(auth_module.requests, "get", lambda *a, **k: FakeResponse(200, {"external": {}}))
-    auth_module._settings_cache.update({"at": 0.0, "providers": []})
+    auth_module._settings_cache.update({"at": None, "providers": []})
     app = _app()
     with TestClient(app, base_url="https://testserver") as http:
         for page in ("/", "/methods", "/check", "/login"):

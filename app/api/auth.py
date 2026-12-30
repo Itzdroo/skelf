@@ -78,7 +78,7 @@ def _user_for_refresh_token(url: str, key: str, refresh_token: str) -> dict[str,
 # Google account and mostly do not have a GitHub one.
 PROVIDER_ALLOWLIST = ("google", "github")
 SETTINGS_TTL_SECONDS = 60
-_settings_cache: dict[str, Any] = {"at": 0.0, "providers": []}
+_settings_cache: dict[str, Any] = {"at": None, "providers": []}
 
 
 def enabled_providers(url: str, key: str) -> list[str]:
@@ -91,7 +91,11 @@ def enabled_providers(url: str, key: str) -> list[str]:
     """
 
     now = time.monotonic()
-    if now - float(_settings_cache["at"]) < SETTINGS_TTL_SECONDS:
+    # None means nothing has been fetched yet. A zero sentinel would be wrong on a
+    # fresh container, where monotonic() is itself only a few seconds past zero:
+    # the first page load after boot would be told there are no providers at all.
+    last = _settings_cache["at"]
+    if last is not None and now - float(last) < SETTINGS_TTL_SECONDS:
         return list(_settings_cache["providers"])
     providers: list[str] = []
     try:
