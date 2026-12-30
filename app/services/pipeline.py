@@ -92,15 +92,25 @@ class _StageTimer:
     one line per trace with the split, which is what tells them apart.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, target: str = "") -> None:
         self.started = time.monotonic()
         self.last = self.started
         self.stages: dict[str, float] = {}
+        self.target = target
 
     def mark(self, name: str) -> None:
         now = time.monotonic()
-        self.stages[name] = round(now - self.last, 2)
+        elapsed = round(now - self.last, 2)
+        self.stages[name] = elapsed
         self.last = now
+        # Logged as each stage ends, not only at the end of the trace: a trace
+        # killed at its budget never reaches the closing line, and the stage it
+        # was in when it died is the one worth knowing about.
+        logger.info(
+            "trace_stage",
+            extra={"target": self.target, "stage": name, "stage_seconds": elapsed,
+                   "trace_seconds": round(now - self.started, 2)},
+        )
 
     def log(self, target: str, chain: str) -> None:
         logger.info(
@@ -502,7 +512,7 @@ class FlowAnalyzer:
         return self._provider_fingerprints[chain]
 
     def analyze(self, request: AnalyzeRequest, budget: AnalysisBudget | None = None) -> SankeyPayload:
-        stages = _StageTimer()
+        stages = _StageTimer(request.target)
         client = self.client_for(request.chain)
         fingerprint = self.provider_fingerprint_for(request.chain)
         if self.settings.cache_enabled and request.use_cache:
