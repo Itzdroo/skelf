@@ -105,3 +105,37 @@ def test_the_served_file_carries_the_shipped_caveat(served_text: str) -> None:
         "the served sample case file does not carry the caveat the shipped artifact holds; "
         "regenerate it with scripts/build_sample_case_file.py"
     )
+
+
+def test_the_served_file_carries_the_plain_summary_the_payload_holds(served_text: str) -> None:
+    """The paragraph a complainant reads first was added to the report and the
+    stored payload was never refreshed, so the file a prospect opens opened
+    without it. The payload is now the live response, and the file has to say
+    what that response says."""
+
+    payload = json.loads(PAYLOAD.read_text())
+    summary = payload["report"]["plain_summary"]
+    assert summary.strip(), "the stored payload has no plain summary to render"
+    assert squash(summary) in squash(served_text), (
+        "the served sample case file does not carry the plain summary in the stored payload; "
+        "regenerate it with scripts/build_sample_case_file.py"
+    )
+
+
+def test_every_row_that_was_read_through_a_fallback_says_so(served_text: str) -> None:
+    """A row whose history came from a second provider prints the marker, because
+    the file said "history from alchemy:eth" on rows the app had already corrected
+    to "fallback from blockscout:eth". One marker per such row, counted, so a
+    file that lost them cannot pass on a single stray mention."""
+
+    ranking = (json.loads(PAYLOAD.read_text()).get("ml_risk") or {}).get("ranking") or []
+    fallbacks = [row for row in ranking if row.get("history_fallback_from")]
+    if not fallbacks:
+        pytest.skip("the stored payload has no fallback rows")
+    squashed = squash(served_text)
+    assert squashed.count("fallback") >= len(fallbacks), (
+        "the served sample case file is missing fallback markers the stored payload holds; "
+        "regenerate it with scripts/build_sample_case_file.py"
+    )
+    for provider in {row["history_fallback_from"] for row in fallbacks}:
+        assert squash(provider) in squashed, f"the file never names {provider}"

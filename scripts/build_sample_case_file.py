@@ -62,7 +62,7 @@ function extract(name) {
 
 const names = [
   "countText", "agreeText", "tokenText", "looksPlaceholderToken", "escapeHtml",
-  "titleCase", "formatAmount", "shortAddress", "dedupeFindings",
+  "titleCase", "formatAmount", "shortAddress", "dedupeFindings", "nativeMark",
   "provenanceLines", "buildReportHtml",
 ];
 const constants = src.match(/const PROVISIONAL_SENTENCE =\\n([\\s\\S]*?);\\n/);
