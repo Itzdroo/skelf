@@ -54,11 +54,23 @@ class AnalysisCache:
         """One statement, on whichever backend this cache was given."""
 
         if self.database_url:
-            with self._lock:
-                connection = self._postgres()
-                with connection.cursor() as cursor:
-                    cursor.execute(statement.replace("?", "%s"), params)
-                    return cursor.fetchone() if fetch else None
+            for attempt in (0, 1):
+                try:
+                    with self._lock:
+                        connection = self._postgres()
+                        with connection.cursor() as cursor:
+                            cursor.execute(statement.replace("?", "%s"), params)
+                            return cursor.fetchone() if fetch else None
+                except Exception as exc:  # noqa: BLE001 - only a dead connection is retried
+                    # A pooled connection can be closed by the pooler while it sits
+                    # idle: on Render every cache read then failed with "SSL
+                    # connection has been closed unexpectedly" and fell through to
+                    # a full trace. One reconnect and one retry turns that back
+                    # into a cache hit.
+                    if attempt or not _is_connection_error(exc):
+                        raise
+                    with self._lock:
+                        self._close_locked()
         with self._connect() as connection:
             cursor = connection.execute(statement, params)
             row = cursor.fetchone() if fetch else None
@@ -114,11 +126,17 @@ class AnalysisCache:
             self._connection = psycopg.connect(self.database_url, autocommit=True)
         return self._connection
 
+    def _close_locked(self) -> None:
+        if self._connection is not None and not self._connection.closed:
+            try:
+                self._connection.close()
+            except Exception:  # noqa: BLE001 - a dead connection closing is not an error
+                pass
+        self._connection = None
+
     def close(self) -> None:
         with self._lock:
-            if self._connection is not None and not self._connection.closed:
-                self._connection.close()
-            self._connection = None
+            self._close_locked()
 
     def delete(self, cache_key: str) -> None:
         self._run("delete from analysis_cache where cache_key = ?", (cache_key,))
@@ -171,6 +189,14 @@ class AnalysisCache:
         data = request.model_dump(mode="json")
         data.pop("use_cache", None)
         return data
+
+
+def _is_connection_error(exc: Exception) -> bool:
+    """Whether this is a dead connection rather than a bad statement."""
+
+    name = type(exc).__name__
+    module = type(exc).__module__ or ""
+    return module.startswith("psycopg") and name in {"OperationalError", "InterfaceError"}
 
 
 def provider_fingerprint(provider_url: str) -> str:
