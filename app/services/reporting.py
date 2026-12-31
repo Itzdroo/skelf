@@ -731,10 +731,14 @@ class UseCaseReportBuilder:
 
         first_block = min(event.block_number for event in events)
         last_block = max(event.block_number for event in events)
+        # "blocks X to Y" rather than "from block X to Y": the focus phrase ends
+        # in a place ("from the traced wallet"), so a second "from" read as a
+        # stutter once the profile copy changed - "dispersal from the traced
+        # wallet from block 16818032 to 16818102".
         window = (
             f"within block {first_block}"
             if first_block == last_block
-            else f"from block {first_block} to {last_block}"
+            else f"blocks {first_block} to {last_block}"
         )
         # The anchor used to be the alphabetically first node any finding named,
         # which picked an address for its spelling and then said "the surrounding
@@ -747,20 +751,20 @@ class UseCaseReportBuilder:
             if named == total and len(node_counts) == 1:
                 if total == 1:
                     return (
-                        f"Reconstructed {focus} {window}. The one finding names {primary}, "
+                        f"Reconstructed {focus}, {window}. The one finding names {primary}, "
                         "so the trail is read from there."
                     )
                 return (
-                    f"Reconstructed {focus} {window}. All {count(total, 'finding')} "
+                    f"Reconstructed {focus}, {window}. All {count(total, 'finding')} "
                     f"name {primary}, so the trail is read from there."
                 )
             if named > 1:
                 return (
-                    f"Reconstructed {focus} {window}, anchoring the trail at {primary}, "
+                    f"Reconstructed {focus}, {window}, anchoring the trail at {primary}, "
                     f"which {named} of the {total} findings name."
                 )
             return (
-                f"Reconstructed {focus} {window}, anchoring the trail at {primary}, "
+                f"Reconstructed {focus}, {window}, anchoring the trail at {primary}, "
                 "the one wallet a finding names."
             )
         root = max(
@@ -769,8 +773,8 @@ class UseCaseReportBuilder:
             default=None,
         )
         if root:
-            return f"Reconstructed {focus} from block {first_block} to {last_block} around {root}."
-        return f"Reconstructed {focus} from block {first_block} to {last_block}."
+            return f"Reconstructed {focus}, {window}, around {root}."
+        return f"Reconstructed {focus}, {window}."
 
     def _rank_dispersal_candidates(
         self,
