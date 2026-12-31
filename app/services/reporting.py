@@ -714,12 +714,32 @@ class UseCaseReportBuilder:
             if first_block == last_block
             else f"from block {first_block} to {last_block}"
         )
-        suspicious_nodes = {finding.node for finding in anomalies if finding.node}
-        if suspicious_nodes:
-            primary = sorted(suspicious_nodes)[0]
+        # The anchor used to be the alphabetically first node any finding named,
+        # which picked an address for its spelling and then said "the surrounding
+        # anomaly path" without saying what that was. The anchor is now the wallet
+        # the findings actually concentrate on, and the sentence gives the count.
+        node_counts = Counter(finding.node for finding in anomalies if finding.node)
+        if node_counts:
+            primary, named = sorted(node_counts.items(), key=lambda item: (-item[1], item[0]))[0]
+            total = len(anomalies)
+            if named == total and len(node_counts) == 1:
+                if total == 1:
+                    return (
+                        f"Reconstructed {focus} {window}. The one finding names {primary}, "
+                        "so the trail is read from there."
+                    )
+                return (
+                    f"Reconstructed {focus} {window}. All {count(total, 'finding')} "
+                    f"name {primary}, so the trail is read from there."
+                )
+            if named > 1:
+                return (
+                    f"Reconstructed {focus} {window}, anchoring the trail at {primary}, "
+                    f"which {named} of the {total} findings name."
+                )
             return (
-                f"Reconstructed {focus} {window}, "
-                f"anchoring the trail around {primary} and the surrounding anomaly path."
+                f"Reconstructed {focus} {window}, anchoring the trail at {primary}, "
+                "the one wallet a finding names."
             )
         root = max(
             graph.nodes,

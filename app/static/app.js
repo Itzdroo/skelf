@@ -18,6 +18,31 @@ const state = {
 };
 
 const form = document.querySelector("#analyze-form");
+
+// The documented case, so the first screen has something to press. These are the
+// same target and window the sample case file is written from.
+const DOCUMENTED_CASE = {
+  target: "0x30dadfcbcf672a3be8fb67aacf001d56929ff7ea",
+  from_block: 16905890,
+  to_block: 16905894,
+  profile: "incident_response",
+};
+
+function runDocumentedCase() {
+  const target = document.querySelector("#target");
+  const from = document.querySelector("#from-block");
+  const to = document.querySelector("#to-block");
+  const profile = document.querySelector("#analysis-profile");
+  if (!target || !from || !to) return;
+  target.value = DOCUMENTED_CASE.target;
+  from.value = String(DOCUMENTED_CASE.from_block);
+  to.value = String(DOCUMENTED_CASE.to_block);
+  if (profile) profile.value = DOCUMENTED_CASE.profile;
+  document.querySelectorAll(".feature-card").forEach((card) => {
+    card.classList.toggle("active", card.dataset.profile === DOCUMENTED_CASE.profile);
+  });
+  form.requestSubmit();
+}
 const statusPill = document.querySelector("#status-pill");
 const submitButton = document.querySelector("#submit-button");
 const chart = document.querySelector("#chart");
@@ -196,6 +221,9 @@ async function revealDemoBanner() {
     // Demo banner is informational only; ignore failures.
   }
 }
+
+const documentedCaseButton = document.querySelector("#run-documented-case");
+if (documentedCaseButton) documentedCaseButton.addEventListener("click", runDocumentedCase);
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -476,7 +504,15 @@ function renderGraphBanner(payload) {
     nodeCount > 0 && drawnNow < nodeCount
       ? ` The counters above count every address and transfer the trace read (${nodeCount} nodes, ${linkCount} links); the canvas draws ${drawnNow} of ${totalWallets} wallets, the ones that carry the case.`
       : "";
-  summary.textContent = `${payload.report?.summary || "No summary available."}${timelineText} Click a wallet to open its neighbours.${openedText}${groupingText}${reconciliation}`;
+  // The report panel below carries the profile's own summary line. Printing it
+  // here too put the same sentence on one screen twice, so the banner keeps only
+  // what this case adds: the timeline, the reading hint and the counters.
+  const bannerText = [timelineText, "Click a wallet to open its neighbours.", openedText, groupingText, reconciliation]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  summary.textContent = bannerText;
+  summary.hidden = !bannerText;
   graphBanner.append(titleRow, summary);
 }
 
@@ -589,6 +625,26 @@ function renderMlRisk(ml, metadata = {}) {
   caveat.hidden = !ml.window_only_note;
 
   list.replaceChildren(...(ml.ranking || []).map(renderRankRow));
+  // A ranking whose top rows are inside the fourth decimal is not ordering
+  // anything a reader can act on. Two rows printing the same score under a list
+  // that claims to rank them is the contradiction; the sentence states the spread.
+  const scoredRows = (ml.ranking || []).filter((row) => Number.isFinite(row.score));
+  if (scoredRows.length > 1) {
+    const buckets = new Map();
+    scoredRows.forEach((row) => {
+      const key = row.score.toFixed(4);
+      buckets.set(key, (buckets.get(key) || 0) + 1);
+    });
+    const tied = [...buckets.values()].filter((n) => n > 1).reduce((a, b) => a + b, 0);
+    if (tied >= 2) {
+      const top = scoredRows[0].score.toFixed(4);
+      const bottom = scoredRows[scoredRows.length - 1].score.toFixed(4);
+      const resolution = document.createElement("li");
+      resolution.className = "rank-heading rank-resolution";
+      resolution.textContent = `Scores run ${bottom} to ${top}. ${tied} of these ${scoredRows.length} print the same at four decimals, so read those as one band and the order between them as the model's own.`;
+      list.append(resolution);
+    }
+  }
   // A native-value case has no score to show, so it carries a stated structural
   // order instead: what each wallet received and sent, and why it sits where it
   // sits. Rendering it here keeps one panel for "which wallet do I read first".
@@ -796,11 +852,15 @@ function renderRankRow(row) {
   const drivers = document.createElement("span");
   drivers.className = "rank-drivers";
   const ordered = [...(row.drivers || [])].sort((a, b) => b.contribution - a.contribution);
+  // Label and contribution only, the same as the case file. The driver's value is
+  // the model's own input - a log count, a ratio - and printing it as if it were
+  // the reader's unit claimed "7.3 unique counterparties" for a wallet that had
+  // 1,474. The contribution is the number that can be defended line by line.
   drivers.textContent = ordered
     .slice(0, 3)
     .map(
       (driver) =>
-        `${driver.label} ${formatDriverValue(driver)} ${driver.contribution >= 0 ? "+" : "\u2212"}${Math.abs(driver.contribution).toFixed(2)}`,
+        `${driver.label} ${driver.contribution >= 0 ? "+" : "\u2212"}${Math.abs(driver.contribution).toFixed(2)}`,
     )
     .join(" \u00b7 ");
   body.append(address, meta);
@@ -849,13 +909,6 @@ function dedupeFindings(findings) {
 function shortAddress(value) {
   const text = String(value || "");
   return text.length > 16 ? `${text.slice(0, 8)}\u2026${text.slice(-6)}` : text;
-}
-
-function formatDriverValue(driver) {
-  if (["rule_anomaly", "splitter_pattern", "bridge_pattern", "flash_loan_pattern", "exchange_touchpoint"].includes(driver.feature)) {
-    return driver.value >= 0.5 ? "yes" : "no";
-  }
-  return Number(driver.value).toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 
 /**

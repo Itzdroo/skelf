@@ -878,3 +878,13 @@ html[data-theme="editorial"] .owner-panel {
     max-width: 110px;
   }
 }
+
+/* The first screen has nothing in it yet, so it says what to do and offers the
+   one action that needs no typing. */
+.chart-empty-lede { margin: 0 0 14px; font-size: 14px; color: var(--ink-soft); max-width: 46ch; }
+.chart-empty-action {
+  font: inherit; font-size: 13px; padding: 9px 16px; border-radius: 999px;
+  border: 1px solid var(--line-strong); background: transparent; color: var(--ink); cursor: pointer;
+}
+.chart-empty-action:hover { border-color: var(--accent); color: var(--accent); }
+.chart-empty-note { margin: 12px 0 0; font-size: 12px; color: var(--muted); max-width: 52ch; }

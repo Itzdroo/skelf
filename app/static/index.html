@@ -146,10 +146,10 @@
         </form>
 
         <div class="stats-grid" id="stats-grid">
-          <div><strong>0</strong><span>Nodes</span></div>
-          <div><strong>0</strong><span>Links</span></div>
-          <div><strong>0</strong><span>Logs</span></div>
-          <div><strong>0</strong><span>Findings</span></div>
+          <div><strong>&mdash;</strong><span>Nodes</span></div>
+          <div><strong>&mdash;</strong><span>Links</span></div>
+          <div><strong>&mdash;</strong><span>Logs</span></div>
+          <div><strong>&mdash;</strong><span>Findings</span></div>
         </div>
 
         <section class="reading-guide" aria-label="How to read this">
@@ -182,7 +182,15 @@
         </div>
         <div id="graph-banner" class="graph-banner">Awaiting analysis</div>
         <div class="chart-frame">
-          <div id="chart" class="chart empty-state"></div>
+          <div id="chart" class="chart empty-state">
+            <p class="chart-empty-lede">Nothing has run yet. Paste a wallet address and a block range on the
+              left, then press Analyze.</p>
+            <button type="button" class="chart-empty-action" id="run-documented-case">
+              Run the documented case
+            </button>
+            <p class="chart-empty-note">A real Ethereum wallet and a five-block window, so you can see what a
+              finished trace looks like before you use your own.</p>
+          </div>
           <div id="graph-popup" class="graph-popup hidden" aria-live="polite"></div>
         </div>
       </section>
@@ -202,15 +210,15 @@
           <div class="panel-heading">
             <h2>Report</h2>
           </div>
-          <div id="report-panel" class="report-panel muted">None</div>
+          <div id="report-panel" class="report-panel muted">No report yet. It is written from the trace.</div>
         </section>
         <section>
           <h2>Findings</h2>
-          <div id="anomaly-list" class="finding-list muted">None</div>
+          <div id="anomaly-list" class="finding-list muted">No findings yet. Rule checks run on the trace.</div>
         </section>
         <section>
           <h2>Warnings</h2>
-          <div id="warning-list" class="finding-list muted">None</div>
+          <div id="warning-list" class="finding-list muted">No warnings. They appear when a read is partial.</div>
         </section>
         <section class="updates-card" id="updates-card" hidden>
           <h2>Get Skelf updates</h2>
