@@ -49,6 +49,11 @@ CASES = (
         ROOT / "docs" / "case-files" / "euler-case-2026-12.json",
     ),
     PublishedCase(
+        "euler-v2",
+        ROOT / "site" / "assets" / "euler-case-file-2026-12-v2.pdf",
+        ROOT / "docs" / "case-files" / "euler-case-2026-12.json",
+    ),
+    PublishedCase(
         "swerve",
         ROOT / "site" / "assets" / "swerve-case-file-2026-12.pdf",
         None,
@@ -130,25 +135,54 @@ def test_a_non_fungible_exit_hop_is_called_an_asset(case: PublishedCase, texts: 
     assert "thefirstassetout" in text
 
 
-def test_every_published_case_file_is_covered_here() -> None:
-    """The set is the guard: a new file on the site without an entry fails."""
+def family_of(path: Path) -> str:
+    """The document a filename belongs to, with its revision suffix removed."""
 
-    covered = {case.pdf.resolve() for case in CASES}
-    # A pinned older revision carries the same bytes as the file that is guarded;
-    # tests/test_sample_case_file.py holds every sample name to that one document.
-    sample = (ROOT / "app" / "static" / "skelf-sample-case-file.pdf").resolve()
+    import re
+
+    return re.sub(r"-v\d+(?=\.pdf$)", "", path.name)
+
+
+def test_every_published_case_file_is_covered_here() -> None:
+    """The set is the guard: a new file on the site without an entry fails.
+
+    Revisions are not separate documents. An older name stays on disk so a pinned
+    link keeps working, and it carries the same bytes as the guarded file, so the
+    guard is per document and the byte check below holds each name to it.
+    """
+
+    covered = {family_of(case.pdf) for case in CASES}
+    covered.add("skelf-sample-case-file")
     published = sorted((ROOT / "site" / "assets").glob("*.pdf"))
     published += sorted((ROOT / "app" / "static").glob("skelf-sample-case-file*.pdf"))
-    uncovered = [
-        path.name
-        for path in published
-        if path.resolve() not in covered and not path.name.startswith("skelf-sample-case-file")
-    ]
+    uncovered = [path.name for path in published if family_of(path) not in covered]
     assert not uncovered, (
         "these published case files have no drift guard: "
         + ", ".join(uncovered)
         + " - add each one to CASES in tests/test_published_case_files.py"
     )
+
+
+def test_every_revision_of_a_case_file_carries_the_same_bytes() -> None:
+    """A corrected document is published under a new name, not only over the old.
+
+    The assets are served immutable for a year, so a name that was cached keeps
+    serving what it held: the fix reaches the new name, and the old name is
+    refreshed for anyone who reaches it without a cached copy. Both names carry
+    the current document, so neither can quietly stay wrong.
+    """
+
+    guarded: dict[str, Path] = {}
+    for case in CASES:
+        guarded.setdefault(family_of(case.pdf), case.pdf)
+    published = sorted((ROOT / "site" / "assets").glob("*.pdf"))
+    for path in published:
+        reference = guarded.get(family_of(path))
+        if reference is None:
+            continue
+        assert path.read_bytes() == reference.read_bytes(), (
+            f"{path.name} and {reference.name} are the same document and must carry the same bytes"
+        )
 
 
 def test_the_site_links_every_case_file_it_publishes() -> None:
@@ -170,3 +204,7 @@ def test_the_site_links_every_case_file_it_publishes() -> None:
         families.setdefault(family, []).append(case.pdf.name)
     for family, names in families.items():
         assert any(name in page for name in names), f"site/index.html links no revision of {family}"
+        # The page points at the newest revision: an older name may be served from
+        # a cache that predates the correction.
+        newest = max(names, key=lambda name: int(re.search(r"-v(\d+)\.pdf$", name).group(1)) if re.search(r"-v(\d+)\.pdf$", name) else 1)
+        assert newest in page, f"site/index.html still points at an older revision of {family}"
