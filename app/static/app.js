@@ -2344,26 +2344,42 @@ function renderSankey(graph, visible, animate) {
 // a few pixels of each other. Keep the labels that fit and drop the rest: every
 // band still carries its exact amount in its tooltip, and the legend says so.
 function placeLinkLabels(selection) {
-  const MIN_GAP = 11;
-  const placed = [];
-  selection
-    .nodes()
-    .map((node) => ({
-      node,
-      y: Number(node.getAttribute("y")) || 0,
-      width: Number(node.getComputedTextLength ? node.getComputedTextLength() : 0),
-    }))
-    .sort((a, b) => a.y - b.y)
-    .forEach((label) => {
+  // Two amounts printed over each other are two amounts nobody reads, and on a
+  // graph the reader is meant to follow, that is the one place it must not
+  // happen. Boxes are measured after layout, in priority order (largest first,
+  // which is the order the data arrives in), and a label that would overlap one
+  // already placed is dropped: every line still carries its exact amount in its
+  // tooltip, and the legend says so.
+  const run = () => {
+    const PAD = 2;
+    const placed = [];
+    selection.nodes().forEach((node) => {
+      let box = null;
+      try {
+        box = node.getBBox();
+      } catch (error) {
+        box = null;
+      }
+      if (!box) return;
+      const rect = {
+        x: box.x - PAD,
+        y: box.y - PAD,
+        right: box.x + box.width + PAD,
+        bottom: box.y + box.height + PAD,
+      };
       const collides = placed.some(
-        (other) => Math.abs(other.y - label.y) < MIN_GAP && Math.abs(other.x - (Number(label.node.getAttribute("x")) || 0)) < (other.width + label.width) / 2 + 4,
+        (other) =>
+          rect.x < other.right && rect.right > other.x && rect.y < other.bottom && rect.bottom > other.y,
       );
       if (collides) {
-        label.node.style.display = "none";
+        node.style.display = "none";
         return;
       }
-      placed.push({ y: label.y, x: Number(label.node.getAttribute("x")) || 0, width: label.width });
+      placed.push(rect);
     });
+  };
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+  else run();
 }
 
 // Sankey labels sit beside their bar, so they only collide vertically: keep the
