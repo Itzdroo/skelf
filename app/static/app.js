@@ -727,6 +727,10 @@ function renderMlRisk(ml, metadata = {}) {
   if (provisional) {
     provisional.textContent = ranked && ml.provisional ? PROVISIONAL_SENTENCE : "";
     provisional.hidden = !(ranked && ml.provisional);
+    // The share that qualifies "high risk" belongs beside the sentence that says
+    // to read the order, not 1,400px below it in the panel. Same element, moved.
+    const orderNote = list.querySelector(".rank-order-note");
+    if (orderNote && !provisional.hidden) orderNote.append(provisional);
   }
 }
 
@@ -2001,11 +2005,16 @@ function renderNodeLink(graph, visible, animate) {
         fractions.set(`${edge.source}|${edge.target}`, stagger[index % stagger.length]);
       });
   });
+  // Largest amount first: when two labels compete for the same space, the one a
+  // reader most needs is the one that keeps its place.
+  const labelOrder = [...labelledEdgesList].sort(
+    (a, b) => Number(b.amount ?? b.value ?? 0) - Number(a.amount ?? a.value ?? 0),
+  );
   const edgeAmounts = viewport
     .append("g")
     .attr("class", "graph-edge-amounts")
     .selectAll("text")
-    .data(labelledEdgesList)
+    .data(labelOrder)
     .join("text")
     .attr("class", "graph-edge-amount")
     .attr("text-anchor", "middle")
@@ -2022,7 +2031,29 @@ function renderNodeLink(graph, visible, animate) {
       return from.y + (to.y - from.y) * f - 4;
     })
     .text(edgeAmountText);
-  placeLinkLabels(edgeAmounts);
+  // Where this label can move if it collides: off its own line, not off the graph.
+  edgeAmounts.each(function (edge) {
+    const from = position.get(edge.source);
+    const to = position.get(edge.target);
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const length = Math.hypot(dx, dy) || 1;
+    this.__perp = { x: -dy / length, y: dx / length };
+    this.__along = { x: dx, y: dy };
+    this.__base = { x: Number(this.getAttribute("x")), y: Number(this.getAttribute("y")) };
+  });
+  // A node's label is text to the right of its dot, and an amount nudged onto it
+  // is as unreadable as one printed under another amount. The boxes are built
+  // from the layout rather than measured, because a node label lives inside a
+  // translated group and its own bounding box is in that group's coordinates.
+  const nodeObstacles = nodes.map((item) => {
+    const point = position.get(item.id);
+    if (!point) return null;
+    // The label is drawn to the right of the dot and slightly below its centre,
+    // so the box covers that band rather than the dot's own row.
+    return { x: point.x + 6, y: point.y - 4, right: point.x + 220, bottom: point.y + 30 };
+  }).filter(Boolean);
+  placeLinkLabels(edgeAmounts, nodeObstacles);
 
 
   const node = viewport
@@ -2438,42 +2469,77 @@ function renderSankey(graph, visible, animate) {
 // between the same two nodes are thin and adjacent, so their labels land within
 // a few pixels of each other. Keep the labels that fit and drop the rest: every
 // band still carries its exact amount in its tooltip, and the legend says so.
-function placeLinkLabels(selection) {
+function placeLinkLabels(selection, obstacles = []) {
   // Two amounts printed over each other are two amounts nobody reads, and on a
   // graph the reader is meant to follow, that is the one place it must not
-  // happen. Boxes are measured after layout, in priority order (largest first,
-  // which is the order the data arrives in), and a label that would overlap one
-  // already placed is dropped: every line still carries its exact amount in its
-  // tooltip, and the legend says so.
+  // happen. Boxes are measured after layout, in priority order (largest first),
+  // and a label that collides moves along its own perpendicular before it is
+  // ever hidden: a label that simply disappears leaves the reader believing the
+  // edge carries no amount. Only a label with nowhere left to go is marked, and
+  // the legend says what the mark means.
   const run = () => {
-    // Two boxes that do not overlap by a pixel still read as one run of text -
-    // "0.02025 token 0.0075 token" printed as a single line. The gap has to be
-    // wide enough to be seen, not just wide enough to be non-negative.
     const PAD = 6;
+    // Perpendicular steps first, because a label belongs on its own line; then
+    // the same steps from a point further along or further back along the edge,
+    // which is what frees a label wedged between two others.
+    const OFFSETS = [0, 9, -9, 15, -15, 21, -21, 27, -27, 34, -34];
+    const ALONG = [0, 0.12, -0.12, 0.24, -0.24];
     const placed = [];
-    selection.nodes().forEach((node) => {
+    const boxOf = (node) => {
       let box = null;
       try {
         box = node.getBBox();
       } catch (error) {
         box = null;
       }
-      if (!box) return;
-      const rect = {
+      if (!box) return null;
+      return {
         x: box.x - PAD,
         y: box.y - PAD,
         right: box.x + box.width + PAD,
         bottom: box.y + box.height + PAD,
       };
-      const collides = placed.some(
-        (other) =>
-          rect.x < other.right && rect.right > other.x && rect.y < other.bottom && rect.bottom > other.y,
+    };
+    obstacles.forEach((rect) => placed.push(rect));
+    const collides = (rect) =>
+      placed.some(
+        (other) => rect.x < other.right && rect.right > other.x && rect.y < other.bottom && rect.bottom > other.y,
       );
-      if (collides) {
-        node.style.display = "none";
-        return;
+    selection.nodes().forEach((node) => {
+      const base = node.__base || { x: Number(node.getAttribute("x")), y: Number(node.getAttribute("y")) };
+      const perp = node.__perp || { x: 0, y: -1 };
+      const along = node.__along || { x: 0, y: 0 };
+      node.style.display = "";
+      let fitted = false;
+      for (const shift of ALONG) {
+        if (fitted) break;
+        for (const offset of OFFSETS) {
+          node.setAttribute("x", base.x + along.x * shift + perp.x * offset);
+          node.setAttribute("y", base.y + along.y * shift + perp.y * offset);
+          const rect = boxOf(node);
+          if (!rect) break;
+          if (!collides(rect)) {
+            placed.push(rect);
+            fitted = true;
+            break;
+          }
+        }
       }
-      placed.push(rect);
+      if (fitted) return;
+      node.setAttribute("x", base.x);
+      node.setAttribute("y", base.y);
+      node.style.display = "none";
+      const group = node.parentNode;
+      const key = `dot-${Math.round(base.x)}-${Math.round(base.y)}`;
+      if (group && !group.querySelector(`[data-edge-dot="${key}"]`)) {
+        const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        dot.setAttribute("class", "graph-edge-amount-dot");
+        dot.setAttribute("cx", base.x);
+        dot.setAttribute("cy", base.y);
+        dot.setAttribute("r", 2.4);
+        dot.setAttribute("data-edge-dot", key);
+        group.appendChild(dot);
+      }
     });
   };
   if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
@@ -2558,7 +2624,7 @@ function renderLegendOverlay() {
     <div class="legend-item legend-line"><span></span> ${
       state.mode === "sankey"
         ? "band width = square root of value moved, exact amount on hover"
-        : "width and opacity = value moved; the thinnest line is still drawn"
+        : "width and opacity = value moved; the thinnest line is still drawn; a dot on a line marks an amount shown on hover"
     }</div>
   `;
 

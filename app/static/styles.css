@@ -842,6 +842,15 @@ html[data-theme="editorial"] .owner-panel {
   cursor: pointer;
 }
 
+/* A label that could not be placed anywhere along its edge leaves this mark
+   instead of disappearing: an edge with no number reads as an edge with no
+   amount. The legend says what the dot means. */
+.graph-edge-amount-dot {
+  fill: var(--muted);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
 .graph-edge-amount {
   font-size: 10px;
   font-weight: 600;
