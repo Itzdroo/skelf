@@ -277,23 +277,67 @@ def daily_trace_key(request: Request | None) -> str:
     return "client:" + client_address(request)
 
 
-def daily_trace_limited(key: str) -> bool:
+def _daily_hits(key: str, now: float | None = None) -> list[float]:
+    moment = time.monotonic() if now is None else now
+    return [stamp for stamp in _daily_traces.get(key, []) if moment - stamp < DAILY_WINDOW_SECONDS]
+
+
+def daily_trace_exhausted(key: str) -> bool:
     """True when this account or connection has already spent its day."""
 
     if key.startswith("account:") and key in _lifted_accounts:
         return False
+    with _daily_lock:
+        hits = _daily_hits(key)
+        _daily_traces[key] = hits
+        return len(hits) >= FREE_TRACES_PER_DAY
+
+
+def daily_trace_spend(key: str) -> None:
+    """Record a trace that was actually walked.
+
+    Called after the analysis, not before it: a request answered from the
+    analysis cache in a third of a second is not a trace, and the page says
+    "three traces a day", so a visitor who reopens their own case to re-read the
+    report must not lose one of them for it.
+    """
+
+    if key.startswith("account:") and key in _lifted_accounts:
+        return
     now = time.monotonic()
     with _daily_lock:
-        hits = [stamp for stamp in _daily_traces.get(key, []) if now - stamp < DAILY_WINDOW_SECONDS]
-        if len(hits) >= FREE_TRACES_PER_DAY:
-            _daily_traces[key] = hits
-            return True
+        hits = _daily_hits(key, now)
         hits.append(now)
         _daily_traces[key] = hits
         if len(_daily_traces) > 4096:
             for stale in [k for k, v in _daily_traces.items() if not v]:
                 _daily_traces.pop(stale, None)
+
+
+def daily_trace_retry_after(key: str) -> int:
+    """Seconds until the first of today's traces falls out of the window.
+
+    A client told 3600 on a 24-hour window comes back in an hour and is refused
+    again, which teaches it to ignore the header.
+    """
+
+    with _daily_lock:
+        hits = _daily_hits(key)
+    if not hits:
+        return 60
+    remaining = DAILY_WINDOW_SECONDS - (time.monotonic() - min(hits))
+    return max(60, int(remaining))
+
+
+def daily_trace_limited(key: str) -> bool:
+    """True when this account or connection has already spent its day, counting this one."""
+
+    if key.startswith("account:") and key in _lifted_accounts:
         return False
+    if daily_trace_exhausted(key):
+        return True
+    daily_trace_spend(key)
+    return False
 
 
 def require_not_demo(request: Request) -> None:
@@ -908,7 +952,7 @@ async def _run_analysis(
                 if store is not None:
                     _lifted_accounts.update(store.lifted_account_keys())
                     _lifted_loaded = True
-        if daily_key and daily_trace_limited(daily_key):
+        if daily_key and daily_trace_exhausted(daily_key):
             raise HTTPException(
                 status_code=429,
                 detail={
@@ -925,7 +969,7 @@ async def _run_analysis(
                         "pricing": "https://skelf.vercel.app/pricing",
                     },
                 },
-                headers={"Retry-After": "3600"},
+                headers={"Retry-After": str(daily_trace_retry_after(daily_key))},
             )
     held = guarded and _demo_trace_slot.acquire(blocking=False)
     if guarded and not held:
@@ -967,6 +1011,13 @@ async def _run_analysis(
         if held:
             _trace_state.update({"started_at": None, "target": None, "chain": None, "budget_seconds": None})
             _demo_trace_slot.release()
+    # The allowance is spent here, on a trace that was actually walked. A request
+    # answered from the analysis cache never reaches this line, which is what the
+    # sentence "three traces a day" promises: re-reading your own case is free.
+    if http_request is not None and daily_key:
+        status = getattr(getattr(payload, "metadata", None), "cache_status", "miss")
+        if status != "hit":
+            daily_trace_spend(daily_key)
     if analytics is not None:
         visitor = None
         if http_request is not None:

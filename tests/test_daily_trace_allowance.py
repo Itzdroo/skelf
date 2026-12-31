@@ -100,3 +100,36 @@ def test_an_unset_exemption_list_exempts_nobody() -> None:
     routes._account_emails["account:somebody"] = "somebody@example.com"
     assert routes.trace_exempt("account:somebody", "token", SimpleNamespace()) is False
     routes._account_emails.clear()
+
+
+def test_the_allowance_is_spent_on_a_walked_trace_not_on_a_request() -> None:
+    """A cache hit is free: the sentence says traces, and a hit is not one."""
+
+    from pathlib import Path as _Path
+
+    source = (_Path(__file__).resolve().parents[1] / "app" / "api" / "routes.py").read_text()
+
+    assert 'status != "hit"' in source, (
+        "the allowance is no longer conditional on the analysis having been walked, so re-reading a "
+        "cached case spends one of the three"
+    )
+    spend = source.index("daily_trace_spend(daily_key)")
+    refusal = source.index("daily_trace_exhausted(daily_key)")
+    assert spend > refusal, (
+        "the trace is recorded before the request is answered, which is where the cache hit problem came from"
+    )
+
+
+def test_the_refusal_says_how_long_is_left_in_the_window() -> None:
+    import time as _time
+
+    routes._daily_traces.clear()
+    key = "client:198.51.100.9"
+    assert routes.daily_trace_retry_after(key) == 60, "an empty window should still send a usable number"
+
+    routes._daily_traces[key] = [_time.monotonic() - 3600]
+    remaining = routes.daily_trace_retry_after(key)
+    assert 60 < remaining <= routes.DAILY_WINDOW_SECONDS - 3600 + 1, (
+        f"a client that obeys Retry-After would come back at the wrong time: {remaining}"
+    )
+    routes._daily_traces.clear()

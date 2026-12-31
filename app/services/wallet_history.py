@@ -835,6 +835,16 @@ class WalletHistoryProvider:
             )
         return HistoryFetch(rows=result, source=BLOCKSCOUT_SOURCE, status=status_if_ok)
 
+    def fallback_sources(self, chain_key: str) -> list[str]:
+        """The stand-ins this provider would actually use, in the order it tries them."""
+
+        sources: list[str] = []
+        if self.alchemy_ready(chain_key):
+            sources.append(ALCHEMY_SOURCE)
+        if self.etherscan_ready(chain_key):
+            sources.append(ETHERSCAN_SOURCE)
+        return sources
+
     def _cached_fetch(self, address: str, chain_key: str) -> HistoryFetch:
         # Key the cache on the provider that was asked, not the one that
         # answered: a wallet widened through the fallback is still a wallet the
@@ -849,10 +859,17 @@ class WalletHistoryProvider:
         # pages again. The fallback key is asked for second, and a row served
         # from it says which provider answered, so the sentence about stand-ins
         # is still true.
+        # Whichever fallbacks are configured, not one hardcoded name: an
+        # Etherscan stand-in writes "blockscout:eth+fallback:etherscan:eth" and
+        # a lookup that only asks for Alchemy's key never finds it, which is the
+        # same bug with the next provider's name on it.
         served_from_fallback = False
         if cached is None:
-            cached = self.cache.get(address, chain_key, depth, f"{requested}+fallback:{ALCHEMY_SOURCE}")
-            served_from_fallback = cached is not None
+            for fallback_source in self.fallback_sources(chain_key):
+                cached = self.cache.get(address, chain_key, depth, f"{requested}+fallback:{fallback_source}")
+                if cached is not None:
+                    served_from_fallback = True
+                    break
         if cached is None:
             fetched = self._fetch(address, chain_key)
             # A fallback read is cached under its own key, so the next trace

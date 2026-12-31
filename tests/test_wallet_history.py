@@ -983,3 +983,27 @@ def test_a_fallback_read_is_served_from_the_cache_next_time(tmp_path: Path) -> N
         "a cached stand-in has to keep saying which provider answered, or the report claims a source it did not use"
     )
     assert len(second.events) == 1
+
+
+def test_every_configured_fallback_is_looked_for_in_the_cache(tmp_path: Path) -> None:
+    """A stand-in is cached under its own name, so each name has to be asked for.
+
+    The first version of this fix asked only for Alchemy's key, which would have
+    left an Etherscan stand-in never read back - the same bug with the next
+    provider's name on it.
+    """
+
+    from app.services.wallet_history import ALCHEMY_SOURCE, ETHERSCAN_SOURCE
+
+    provider = WalletHistoryProvider(
+        WalletHistoryCache(tmp_path / "history.db"),
+        budget=HistoryBudget(pages=2),
+        alchemy_rpc_url=ALCHEMY_URL,
+        etherscan_api_key="key",
+    )
+
+    sources = provider.fallback_sources("ethereum")
+    assert sources == [ALCHEMY_SOURCE, ETHERSCAN_SOURCE], sources
+
+    bare = WalletHistoryProvider(WalletHistoryCache(tmp_path / "bare.db"), budget=HistoryBudget(pages=2))
+    assert bare.fallback_sources("ethereum") == []
