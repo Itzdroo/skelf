@@ -281,25 +281,22 @@
       <section aria-label="What lands on the documented cases" class="methods-rule">
         <h2>What lands, on the cases we can check</h2>
         <p>
-          Eleven documented thefts, each run the way a case arrives: one address and one block window, taken from the
-          public record. On <strong>6 of the 11</strong>, the exit hop is the wallet that record names. That is a
-          structural rule, not a score: the first transfer out that does not land on an exchange, a contract or a burn
-          address.
+          Each documented theft is run the way a case arrives: one address and one block window, taken from the public
+          record. Two things are counted on that set &mdash; whether the exit hop is the wallet the record names, and
+          whether the ranked list had anything to order.
         </p>
         <p>
-          On <strong>9 of the 11</strong> the ranked list is empty, because the money had not moved again inside the
-          window. On those cases the ranking contributes nothing, and the report says so on page one instead of
-          printing an empty table. That is why the exit hop is the claim this tool leads with, and the ranking is
-          described as the second stage.
+          Those counts are being re-derived from the benchmark file in the repository, which now carries a source for
+          every row. Until that derivation is on this page, it states the method and not the rate: a number nobody can
+          check against a row is worse than no number.
         </p>
         <p>
           The model's own numbers &mdash; 0.8796 ROC AUC and 0.92 precision at 25 on its evaluation set &mdash; say how
-          it orders wallets when it has wallets to order. They are not a claim about how often a case is solved; that
-          is the exit hop's count above.
+          it orders wallets when it has wallets to order. They are not a claim about how often a case is solved.
         </p>
         <p class="methods-note">
-          Measured on public cases rather than client work, from the audit that ran these windows against the published
-          record. The misses are counted on this page rather than in a footnote.
+          Measured on public cases rather than client work, and the misses belong on this page rather than in a
+          footnote.
         </p>
       </section>
 
