@@ -725,10 +725,14 @@ html[data-theme="editorial"] .owner-panel {
 .graph-link-label {
   font-family: var(--font-mono);
   font-size: 10px;
-  fill: var(--text, #1a1a1a);
+  /* The fallbacks here were a light theme's: a dark number filled with the dark
+     theme's ink, haloed in white that never applied, with its own band running
+     through it. An amount nobody can read is a defect, not a layout preference,
+     so the halo is the canvas colour and it is thick enough to break the line. */
+  fill: var(--ink);
   paint-order: stroke;
-  stroke: var(--bg, #fff);
-  stroke-width: 3px;
+  stroke: var(--card);
+  stroke-width: 4px;
   stroke-linejoin: round;
   pointer-events: none;
 }

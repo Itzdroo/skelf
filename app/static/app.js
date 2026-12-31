@@ -1661,6 +1661,15 @@ function shortRole(role) {
 function nodeLabelText(node) {
   if (node.isBucket) return `${node.memberCount} wallets`;
   const address = shortAddress(node.rawId || node.id);
+  // A narrow canvas cannot fit the address, the role and the percentage, and
+  // dropping the whole label silently loses a wallet from the picture. The short
+  // form keeps every wallet named: who it is, without what it was labelled.
+  if (typeof chart !== "undefined" && chart && chart.clientWidth && chart.clientWidth < 380) {
+    if (node.isExit) return `exit hop \u00b7 ${address}`;
+    if (node.isRoot) return `root \u00b7 ${address}`;
+    if (node.rank) return `#${node.rank} ${address}`;
+    return address;
+  }
   // The role and the score are already computed for the tooltip; drawing them
   // is text on geometry that is already there.
   const role = node.role ? ` \u00b7 ${shortRole(node.role)}` : "";

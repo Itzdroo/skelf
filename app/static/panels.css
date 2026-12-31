@@ -1107,3 +1107,34 @@ html[data-theme="editorial"] .rank-row {
     overflow-wrap: anywhere;
   }
 }
+
+/* A page this long needs a way in. On a phone it is eleven thousand pixels and
+   the sections were reachable only by scrolling. */
+.methods-contents {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 18px 16px;
+  margin: 0 0 26px;
+  background: var(--card);
+}
+.methods-contents h2 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  letter-spacing: var(--label-spacing);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.methods-contents ol {
+  margin: 0;
+  padding-left: 18px;
+  columns: 2;
+  column-gap: 28px;
+}
+.methods-contents li {
+  margin: 3px 0;
+  font-size: 13.5px;
+  break-inside: avoid;
+}
+@media (max-width: 560px) {
+  .methods-contents ol { columns: 1; }
+}
