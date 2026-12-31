@@ -114,3 +114,18 @@ def test_the_signup_box_is_capped_per_client(demo_client):
         headers={"x-forwarded-for": "192.0.2.55"},
     )
     assert over.status_code == 429
+
+
+def test_an_admin_route_looks_like_a_route_that_is_not_there(demo_client):
+    """No key and a wrong key answer the same 404, body included.
+
+    A 403 said the private view exists and that a key would open it, which is
+    something a stranger has no business learning from a status code.
+    """
+
+    missing = demo_client.get("/api/signups")
+    wrong = demo_client.get("/api/signups", headers={"x-admin-key": "not-the-key"})
+    absent = demo_client.get("/api/definitely-not-a-route")
+    assert missing.status_code == wrong.status_code == 404
+    assert missing.json() == wrong.json()
+    assert absent.status_code == 404

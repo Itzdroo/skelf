@@ -75,7 +75,7 @@ def test_enquiry_rate_limited(client):
 
 def test_enquiry_export_needs_admin_key(client):
     client.post("/api/enquiry", json={"name": "A", "email": "a@b.co", "message": "hello"})
-    assert client.get("/api/enquiries").status_code == 403
+    assert client.get("/api/enquiries").status_code == 404
 
 
 def test_summary_counts_enquiries(client):

@@ -72,14 +72,17 @@ def require_admin(request: Request, key: str | None) -> None:
 
     The app has no user accounts, so these views are protected by a shared
     ADMIN_KEY env var instead. When ADMIN_KEY is not set they are disabled
-    entirely (404).
+    entirely, and a missing or wrong key is answered with the same 404 as a
+    route that does not exist: whether the private views are here at all is not
+    something a stranger needs to learn from a status code.
     """
     admin_key = request.app.state.settings.admin_key
-    if not admin_key:
-        raise HTTPException(status_code=404, detail="Not found")
     provided = request.headers.get("x-admin-key") or key
-    if not provided or not secrets.compare_digest(provided, admin_key):
-        raise HTTPException(status_code=403, detail="Invalid admin key")
+    # A missing key, a wrong key and no key configured all answer the same 404.
+    # A 403 told a stranger that the route exists and that a key would open it,
+    # which is information the private views do not need to give.
+    if not admin_key or not provided or not secrets.compare_digest(provided, admin_key):
+        raise HTTPException(status_code=404, detail="Not found")
 
 
 class SignupRequest(BaseModel):

@@ -74,8 +74,8 @@ def test_signup_stays_open_in_demo_mode(client):
 
 def test_signups_export_requires_admin_key(client):
     client.post("/api/signup", json={"email": "a@example.com"})
-    assert client.get("/api/signups").status_code == 403
-    assert client.get("/api/signups", headers={"X-Admin-Key": "wrong"}).status_code == 403
+    assert client.get("/api/signups").status_code == 404
+    assert client.get("/api/signups", headers={"X-Admin-Key": "wrong"}).status_code == 404
     ok = client.get("/api/signups", headers={"X-Admin-Key": "test-admin-key"})
     assert ok.status_code == 200
     body = ok.json()
