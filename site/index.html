@@ -249,15 +249,15 @@
         <div class="artifact-frame">
           <picture>
             <source type="image/webp"
-                    srcset="/assets/euler-case-760.webp 760w, /assets/euler-case.webp 1000w"
+                    srcset="/assets/case-file-760.webp 760w, /assets/case-file.webp 1000w"
                     sizes="(max-width: 980px) 92vw, 44vw">
-            <img src="/assets/euler-case.jpg" width="1000" height="1415" loading="lazy" decoding="async"
-                 srcset="/assets/euler-case-760.jpg 760w, /assets/euler-case.jpg 1000w"
+            <img src="/assets/case-file.jpg" width="1000" height="1415" loading="lazy" decoding="async"
+                 srcset="/assets/case-file-760.jpg 760w, /assets/case-file.jpg 1000w"
                  sizes="(max-width: 980px) 92vw, 44vw"
-                 alt="Page one of the Skelf case file for the Euler exploit window: the target wallet, the blocks, the dispersal candidates with what each received, and the key metrics.">
+                 alt="Page one of the Skelf case file for the documented case: the target wallet, the blocks, the ranked wallets with why each ranked, and the exit hop.">
           </picture>
         </div>
-        <figcaption>Page one of the case file Skelf wrote for the Euler exploit window, 30 December 2026. Every figure on it came out of the run; <a href="/assets/euler-case-file.pdf">the whole file is two pages</a>.</figcaption>
+        <figcaption>Page one of the case file Skelf wrote for its documented case: target <span class="mono">0x30dadf…f7ea</span>, blocks 16905890&ndash;16905894. Every figure on it came out of the run; <a href="https://skelf.onrender.com/static/skelf-sample-case-file.pdf">the whole file is three pages</a>.</figcaption>
       </figure>
     </div>
   </section>
@@ -293,8 +293,46 @@
         <dd>Skelf drafts the freeze request and the plain-language summary. A person decides what to send and signs it.</dd>
       </div>
       <div class="limit" data-reveal>
-        <dt>There are no case studies on this page</dt>
-        <dd>Because there are no clients yet. Every image and number here comes from our own test case, run end to end. When a real case lands, with the client's permission, it will be the first thing on this page.</dd>
+        <dt>The case studies are public incidents, not client work</dt>
+        <dd>There are no clients yet. The two below are public incidents we traced ourselves and published, so every figure in them can be checked against the chain. When a client case lands, with their permission, it goes above them.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <!-- 4b. case studies -->
+  <section class="wrap section section-line" id="cases">
+    <p class="label" data-reveal>Case studies</p>
+    <h2 data-reveal>Two public incidents, run end to end</h2>
+    <p class="section-lede" data-reveal>
+      Neither of these is client work: both are public incidents we traced with the tool and published, so
+      every figure can be checked against the chain. Neither says who did it. A trace shows where the money
+      went and where it stopped, and naming a person is a different job.
+    </p>
+
+    <dl class="limits">
+      <div class="limit" data-reveal>
+        <dt>Swerve, 28 December 2026</dt>
+        <dd>
+          An abandoned stablecoin pool at <span class="mono">0x329239599afb305da0a2ec69c58f8a6697f9f88d</span>
+          was drained for $112,837, and a second address ran the same attack four minutes later. Given the pool
+          and one block, Skelf found the exit hop in 21 seconds: 69,549 USDC out of the pool, in the same
+          transaction the attacker used, with 99.99% of everything that left accounted for. It stopped at a
+          contract and said so, because a trace that follows wallets ends at a contract. The wallet behind it,
+          <span class="mono">0xB929C7215c0ec8EbAD5fBf73b1Da63bccfFf1896</span>, took 37.75 ETH, and reaching it
+          took manual work. Re-run today on the free demo, the same trace takes about 24 seconds.
+          <a href="https://www.linkedin.com/feed/update/urn:li:share:7544250689263296513/" rel="noopener">The write-up</a>.
+        </dd>
+      </div>
+      <div class="limit" data-reveal>
+        <dt>Euler, 13 March 2023</dt>
+        <dd>
+          A 110-block window around the exploit, traced from
+          <span class="mono">0xb2698c2d99ad2c302a95a8db26b08d17a77cedd4</span>. In this window the value moved
+          into that wallet, so the report follows what arrived and where it came from, and says plainly that
+          it cannot say what happened to the value after the window. That is the honest shape of a trace that
+          starts after the money has already landed.
+          <a href="/assets/euler-case-file.pdf" rel="noopener">The case file</a>.
+        </dd>
       </div>
     </dl>
   </section>
