@@ -129,6 +129,12 @@ class Settings(BaseModel):
     # the traced wallet. Off, the Swerve case hid a 37.748 ETH payout because the
     # token read had found something, which is the Bybit shape again: the coin leg
     # is real value and its absence from the graph is a claim the trace never made.
+    # The walk reads a window in batches and leaves a cursor behind, so a case
+    # too large for one trace is read across runs instead of being narrowed to
+    # the part that fits. Off by default: the single-pass walk is still the
+    # shipped behaviour until the two are compared on the benchmark.
+    batched_walk: bool = False
+    walk_batch_blocks: int = Field(default=50, ge=1, le=100_000)
     native_read_root_when_tokens: bool = True
     native_max_blocks: int = Field(default=2000, ge=1, le=100_000)
     # Every address in the native walk is up to two account-API calls per page, so
@@ -202,6 +208,8 @@ class Settings(BaseModel):
             ml_history_alchemy_pages=int(os.getenv("ML_HISTORY_ALCHEMY_PAGES", "2")),
             native_transfers_enabled=os.getenv("NATIVE_TRANSFERS_ENABLED", "true").lower() in {"1", "true", "yes", "on"},
             native_read_root_when_tokens=os.getenv("NATIVE_READ_ROOT_WHEN_TOKENS", "true").lower() in {"1", "true", "yes", "on"},
+            batched_walk=os.getenv("BATCHED_WALK", "false").lower() in {"1", "true", "yes", "on"},
+            walk_batch_blocks=int(os.getenv("WALK_BATCH_BLOCKS", "50")),
             native_max_blocks=int(os.getenv("NATIVE_MAX_BLOCKS", "2000")),
             native_max_addresses=int(os.getenv("NATIVE_MAX_ADDRESSES", "25")),
             native_max_depth=int(os.getenv("NATIVE_MAX_DEPTH", "1")),

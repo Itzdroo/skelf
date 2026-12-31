@@ -54,6 +54,9 @@ class IngestionResult:
     # partial trace that says so is worth more than a request that dies.
     stopped_reason: str = ""
     stopped_note: str = ""
+    # How many batches a batched walk read in this run, and the block its cursor
+    # stands at. Zero on a single-pass walk.
+    batches_read: int = 0
 
 
 class IngestionEngine:
@@ -70,6 +73,9 @@ class IngestionEngine:
         *,
         clock: Any = None,
         native_provider: Any = None,
+        job: Any = None,
+        job_store: Any = None,
+        batch_blocks: int = 0,
     ) -> IngestionResult:
         requested_to_block = request.to_block
         from_block, to_block = client.resolve_block_range(request.from_block, requested_to_block)
@@ -110,16 +116,31 @@ class IngestionEngine:
                 to_block_is_head=to_block_is_head,
                 truncations=_client_truncations(client),
             )
-        result = self._trace_address(
-            client=client,
-            chain=request.chain,
-            root_address=request.target,
-            from_block=from_block,
-            to_block=to_block,
-            max_depth=min(request.max_depth, 4),
-            max_logs=request.max_total_logs or client.settings.max_total_logs,
-            clock=clock,
-        )
+        if job is not None and job_store is not None and batch_blocks > 0:
+            result = self._trace_batched(
+                client=client,
+                chain=request.chain,
+                root_address=request.target,
+                from_block=from_block,
+                to_block=to_block,
+                max_depth=min(request.max_depth, 4),
+                max_logs=request.max_total_logs or client.settings.max_total_logs,
+                clock=clock,
+                job=job,
+                job_store=job_store,
+                batch_blocks=int(batch_blocks),
+            )
+        else:
+            result = self._trace_address(
+                client=client,
+                chain=request.chain,
+                root_address=request.target,
+                from_block=from_block,
+                to_block=to_block,
+                max_depth=min(request.max_depth, 4),
+                max_logs=request.max_total_logs or client.settings.max_total_logs,
+                clock=clock,
+            )
         result.warnings = range_warnings + result.warnings
         result.blocks_requested = blocks_requested
         result.blocks_read_for_tokens = max(0, to_block - from_block + 1)
@@ -440,6 +461,102 @@ class IngestionEngine:
             seen_addresses,
             discovered,
             {address for address, _total, _kept in cut_rows},
+        )
+
+    def _trace_batched(
+        self,
+        *,
+        client: EthereumClient,
+        chain: str,
+        root_address: str,
+        from_block: int,
+        to_block: int,
+        max_depth: int,
+        max_logs: int,
+        clock: Any,
+        job: Any,
+        job_store: Any,
+        batch_blocks: int,
+    ) -> IngestionResult:
+        """Read the window in batches, continuing from the stored cursor.
+
+        Each batch is a complete walk of its own sub-window, and the cursor is
+        written after each one, so a run that spends its budget leaves the next
+        run something to continue from rather than a window to start again.
+
+        The merge keys on the transaction hash and the log index. Two transfers
+        of the same amount between the same pair are two transfers, and a batch
+        boundary that cuts a transaction in half must not turn one into two.
+        """
+
+        merged: dict[tuple[str, int], dict[str, Any]] = {}
+        warnings: list[str] = []
+        queried: set[str] = set()
+        discovered: set[str] = set()
+        depth_reached = 0
+        started_at = max(int(getattr(job, "next_block", from_block)), int(from_block))
+        last_read = started_at - 1
+        batches = 0
+        if started_at > int(from_block):
+            warnings.append(
+                f"this run continued a batched walk at block {started_at}: blocks {from_block}-{started_at - 1} "
+                "were read by an earlier run and are not in this payload"
+            )
+        start = started_at
+        while start <= int(to_block):
+            if clock is not None and getattr(clock, "expired", False):
+                break
+            end = min(start + batch_blocks - 1, int(to_block))
+            part = self._trace_address(
+                client=client,
+                chain=chain,
+                root_address=root_address,
+                from_block=start,
+                to_block=end,
+                max_depth=max_depth,
+                max_logs=max_logs,
+                clock=clock,
+            )
+            for log in part.raw_logs:
+                key = (client.log_tx_hash(log), int(log.get("logIndex", 0)))
+                merged.setdefault(key, log)
+            for warning in part.warnings:
+                if warning not in warnings:
+                    warnings.append(warning)
+            queried |= part.queried_addresses
+            discovered |= part.discovered_addresses
+            depth_reached = max(depth_reached, part.depth_reached)
+            last_read = end
+            batches += 1
+            job = job_store.advance(job, end + 1)
+            if part.stopped_reason:
+                break
+            start = end + 1
+
+        logs = sorted(merged.values(), key=lambda item: (int(item["blockNumber"]), int(item["logIndex"])))
+        if len(logs) > max_logs:
+            kept = _largest_by_transfer_value(logs, max_logs)
+            warnings.append(
+                f"log cap of {max_logs} reached across batches: kept the largest {max_logs} transfers and "
+                f"dropped {len(logs) - len(kept)} of {len(logs)}"
+            )
+            logs = sorted(kept, key=lambda item: (int(item["blockNumber"]), int(item["logIndex"])))
+        stopped_reason = str(getattr(clock, "stopped_reason", "") or "")
+        stopped_note = str(getattr(clock, "stopped_note", "") or "")
+        if stopped_note and stopped_note not in warnings:
+            warnings.append(stopped_note)
+        return IngestionResult(
+            raw_logs=logs,
+            warnings=warnings,
+            queried_addresses=queried,
+            discovered_addresses=discovered,
+            depth_reached=depth_reached,
+            stopped_reason=stopped_reason,
+            stopped_note=stopped_note,
+            from_block=int(from_block),
+            to_block=max(last_read, int(from_block) - 1),
+            blocks_read_for_tokens=max(0, last_read - int(from_block) + 1),
+            batches_read=batches,
         )
 
     def _trace_address(

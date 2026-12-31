@@ -32,6 +32,7 @@ from app.services.attribution import DEFAULT_DUST_THRESHOLD, build_trail
 from app.services.coverage import build_coverage
 from app.services.plain_summary import build_plain_summary
 from app.services.entity_labels import annotate_assessment, annotate_candidates, annotate_graph, attribution_highlights
+from app.services.walk_jobs import WalkJobStore
 from app.services.watchlist import WatchlistStore
 from app.services.decoder import TransferDecoder
 from app.services.etherscan import EtherscanClient
@@ -408,6 +409,8 @@ class FlowAnalyzer:
             bool(settings.database_url),
         )
         self.cases = CaseStore(settings.persistence_path)
+        # The cursor for a batched walk, in the same file as the case store.
+        self.walk_jobs = WalkJobStore(settings.persistence_path)
         self.watchlist = WatchlistStore(settings.persistence_path)
         self.exchange_registry = ExchangeRegistry(
             Path(os.getenv("EXCHANGE_REGISTRY_PATH", str(APP_DIR / "data" / "exchanges.json")))
@@ -608,10 +611,28 @@ class FlowAnalyzer:
 
         # Only hand the clock over when there is one: a stub ingestion in the
         # tests keeps the two-argument shape, and production always passes it.
+        walk_job = None
+        if bool(getattr(self.settings, "batched_walk", False)):
+            walk_job = self.walk_jobs.load_or_create(
+                chain=request.chain,
+                target=request.target,
+                from_block=int(request.from_block),
+                to_block=int(request.to_block) if isinstance(request.to_block, int) else int(request.from_block),
+                depth=min(int(request.max_depth), 4),
+            )
+        batch_blocks = int(getattr(self.settings, "walk_batch_blocks", 0) or 0)
+        # Only handed over when there is a job: a stub ingestion in the tests
+        # keeps the two-argument shape, and production only grows the call when
+        # the batched walk is switched on.
+        batched = (
+            {"job": walk_job, "job_store": self.walk_jobs, "batch_blocks": batch_blocks}
+            if walk_job is not None
+            else {}
+        )
         if budget is None:
-            ingestion_result = self.ingestion.fetch(request, client)
+            ingestion_result = self.ingestion.fetch(request, client, **batched)
         else:
-            ingestion_result = self.ingestion.fetch(request, client, clock=budget)
+            ingestion_result = self.ingestion.fetch(request, client, clock=budget, **batched)
         stages.mark("walk")
         if budget is not None:
             budget.check("after the transfer fetch")
