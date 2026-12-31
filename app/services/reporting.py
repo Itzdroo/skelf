@@ -374,12 +374,11 @@ class UseCaseReportBuilder:
             )
         else:
             actions.append(
-                # The old sentence ended "and we will send you one", which was a
-                # promise nothing in the product tracks: a published document
-                # should not offer a follow-up nobody owns. The capability is
-                # still stated, without the promise.
-                "No exchange candidate appeared in this window, so this trace has no touchpoint to address a freeze "
-                "request to. A case with a confirmed touchpoint carries the freeze letter with the report."
+                # The fact is stated once, in the freeze block above the actions,
+                # in the wording that reads better. Saying it again here made the
+                # same paragraph appear twice on one screen. The action keeps only
+                # what an action can carry: what the letter needs.
+                "A case with a confirmed touchpoint carries the freeze letter with the report."
             )
         if bridge_roles:
             actions.append(

@@ -42,6 +42,10 @@ function paintAccountLink(session) {
     delete link.dataset.signedIn;
   }
   link.href = "/login";
+  // The header is a loading state until this runs, so it never shows a signed-out
+  // control to someone who is signed in: a slow connection used to read "Sign in"
+  // for a second on every page load.
+  link.removeAttribute("aria-busy");
   paintSignOutLink(link, signedIn);
 }
 

@@ -53,7 +53,11 @@ def test_thin_case_does_not_recommend_escalating_findings_it_does_not_have() -> 
     actions = " ".join(report.recommended_actions).lower()
     assert "no rule finding fired" in actions
     assert "high-severity path" not in actions
-    assert "no exchange candidate appeared" in actions
+    # The fact that this trace has no touchpoint is stated in the report's freeze
+    # block, once. The action carries only what an action can do: what the letter
+    # needs.
+    assert "carries the freeze letter" in actions
+    assert "no touchpoint" not in actions
     # The procedural steps still stand on any case.
     assert any("export the report payload" in action.lower() for action in report.recommended_actions)
 

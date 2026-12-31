@@ -997,7 +997,9 @@ function provenanceLines(payload) {
     if (unqueried > 0) {
       const percent = Math.round(share * 100);
       lines.push(
-        `${unqueried} of the ${seen} wallets this trace saw were never fetched, so nothing below them is proven.` +
+        `${countText(unqueried, "wallet")} of the ${seen} wallets this trace saw ` +
+          `${agreeText(unqueried, "was", "were")} never fetched, so nothing below ` +
+          `${agreeText(unqueried, "it", "them")} is proven.` +
           (percent > 0 ? ` ${percent}% of what arrived at the traced wallet came from wallets we did not read.` : ""),
       );
     } else if (seen && transfersRead > 0) {
@@ -1272,7 +1274,7 @@ function renderReport(payload) {
       // that is an action. Two copies of the same sentence on one screen read as
       // a page that is padding.
       freeze.textContent =
-        "No exchange or custodian wallet was identified in this trace, so there is no touchpoint to address a freeze request to.";
+        "No exchange or custodian wallet was identified in this trace, so a freeze request has nowhere to go.";
     }
     if (unnamed.length) {
       freeze.textContent += ` ${countText(unnamed.length, "wallet")} ${agreeText(unnamed.length, "looks", "look")} like an exchange or custodian but ${agreeText(unnamed.length, "is", "are")} not in our list, so no letter is addressed to ${agreeText(unnamed.length, "it", "them")}.`;
@@ -2433,7 +2435,10 @@ function placeLinkLabels(selection) {
   // already placed is dropped: every line still carries its exact amount in its
   // tooltip, and the legend says so.
   const run = () => {
-    const PAD = 2;
+    // Two boxes that do not overlap by a pixel still read as one run of text -
+    // "0.02025 token 0.0075 token" printed as a single line. The gap has to be
+    // wide enough to be seen, not just wide enough to be non-negative.
+    const PAD = 6;
     const placed = [];
     selection.nodes().forEach((node) => {
       let box = null;
