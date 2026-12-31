@@ -1303,17 +1303,19 @@ function renderReport(payload) {
 function renderStats(payload) {
   const metadata = payload.metadata || {};
   const stats = [
-    ["Nodes", metadata.graph_node_count || 0],
-    ["Links", metadata.graph_link_count || 0],
-    ["Logs", metadata.raw_log_count || 0],
-    ["Findings", (payload.anomalies || []).length],
+    ["Node", "Nodes", metadata.graph_node_count || 0],
+    ["Link", "Links", metadata.graph_link_count || 0],
+    ["Log", "Logs", metadata.raw_log_count || 0],
+    ["Finding", "Findings", (payload.anomalies || []).length],
   ];
-  statsGrid.replaceChildren(...stats.map(([label, value]) => {
+  // "1 FINDINGS" above the graph is the first number a reader sees, and the
+  // label is set in small capitals so the mistake is not hidden by prose.
+  statsGrid.replaceChildren(...stats.map(([one, many, value]) => {
     const item = document.createElement("div");
     const strong = document.createElement("strong");
     const span = document.createElement("span");
     strong.textContent = Number(value).toLocaleString();
-    span.textContent = label;
+    span.textContent = Number(value) === 1 ? one : many;
     item.append(strong, span);
     return item;
   }));

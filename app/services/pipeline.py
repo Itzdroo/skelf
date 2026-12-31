@@ -89,11 +89,21 @@ def exit_hop_highlight(hop, *, ranking_available: bool = True, native: bool = Fa
         else "On this chain the report ranks nothing, so read the rule findings and the exit hop."
     )
     coin = f"{hop.token_symbol}, the chain's own coin rather than a token" if native else hop.token_symbol
-    lead = (
-        f"Funds first left the traced wallet to {hop.address} at block {hop.block_number} "
-        f"({hop.amount:g} {coin}). The value list below is in value order, "
-        "with hops counted from the traced wallet"
-    )
+    # An ERC-721 "amount" is a count of tokens, not a sum of money: the exit-hop
+    # block on the same page says so, and this sentence used to call it funds.
+    standard = str(getattr(hop, "asset_standard", "") or "").upper()
+    if standard in {"ERC721", "TRC721"}:
+        lead = (
+            f"The first asset out left the traced wallet to {hop.address} at block {hop.block_number} "
+            f"({hop.amount:g} {coin}). It is one unit of a non-fungible token, not a sum of money. "
+            "The value list below is in value order, with hops counted from the traced wallet"
+        )
+    else:
+        lead = (
+            f"Funds first left the traced wallet to {hop.address} at block {hop.block_number} "
+            f"({hop.amount:g} {coin}). The value list below is in value order, "
+            "with hops counted from the traced wallet"
+        )
     return f"{lead}, {where}" if ranking_available else f"{lead}. {where}"
 
 

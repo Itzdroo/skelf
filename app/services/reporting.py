@@ -596,7 +596,7 @@ class UseCaseReportBuilder:
         blocks = [event.block_number for event in events]
         unique_recipients = {event.to_address for event in events}
         high_findings = [finding for finding in anomalies if finding.severity == "high"]
-        narrative = self._reconstruction_narrative(graph, events, anomalies, "exploit dispersal from the suspicious root wallet")
+        narrative = self._reconstruction_narrative(graph, events, anomalies, "exploit dispersal from the traced wallet")
         highlights = [
             f"{len(unique_recipients)} unique recipient addresses observed.",
             f"{len(high_findings)} high-severity findings identified for escalation.",

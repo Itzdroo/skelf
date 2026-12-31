@@ -1050,3 +1050,34 @@ html[data-theme="editorial"] .rank-row {
 .tier-request {
   margin-top: 10px;
 }
+
+/* The tier radios: the account pages set labels as a two-column grid, which
+   put the radio at the far right of the row, away from the tier it names. */
+.tier-switch-choice {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin: 0 0 14px;
+}
+.tier-switch-choice legend {
+  padding: 0 6px;
+  font-size: 11px;
+  letter-spacing: var(--label-spacing);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.tier-switch-choice label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: none;
+  font-size: 14px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.tier-switch-choice input {
+  order: -1;
+  margin: 0;
+  width: 15px;
+  height: 15px;
+}

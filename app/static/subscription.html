@@ -99,7 +99,7 @@
           </li>
         </ol>
         <p class="account-fineprint">
-          The prices above are the site's published prices, word for word, and all of them are plus GST. A paid tier is free during beta: it is requested in the form above, and it costs nothing and takes no card. This page does not take a payment.
+          The prices above are the site's published prices, word for word, and all of them are plus GST. A paid tier is free during beta: it is requested in the form below, and it costs nothing and takes no card. This page does not take a payment.
         </p>
       </section>
 
@@ -108,12 +108,18 @@
         <p class="account-note">
           A paid tier is free while Skelf is in beta: instead of paying, tell us who you are and what case you are
           working on. Beta access is free while Skelf is early. When it comes out of beta, beta accounts move onto
-          the paid ladder and start paying.
+          the paid ladder and start paying. You will be asked before anything is charged.
         </p>
         <p class="account-note" id="request-status">Reading your session…</p>
         <form id="tier-switch-form" class="tier-switch-form" hidden>
-          <p class="tier-switch-tier">Requesting: <strong id="request-tier-name">Case Pass</strong></p>
-          <input type="hidden" id="request-tier" name="tier" value="case-pass" />
+          <fieldset class="tier-switch-choice">
+            <legend>Which tier are you asking for?</legend>
+            <label><input type="radio" name="tier" value="free" id="request-tier-free" /> Free, three traces a day: no request needed</label>
+            <label><input type="radio" name="tier" value="case-pass" id="request-tier-case-pass" checked /> Case Pass</label>
+            <label><input type="radio" name="tier" value="investigator" id="request-tier-investigator" /> Investigator</label>
+            <label><input type="radio" name="tier" value="firm" id="request-tier-firm" /> Firm</label>
+          </fieldset>
+          <p class="tier-switch-tier" id="request-tier-note" hidden>Free needs no request: three traces a day, no card.</p>
           <label for="request-name">Your name</label>
           <input id="request-name" name="name" type="text" maxlength="120" required autocomplete="name" />
           <label for="request-email">Email</label>
@@ -124,8 +130,9 @@
           <textarea id="request-case" name="case_note" rows="3" maxlength="800"
             placeholder="A sentence is enough. Do not paste a real client's confidential details yet, there is no signed agreement in place."></textarea>
           <div class="tier-switch-consent">
-            <input id="request-consent" name="consent" type="checkbox" required />
-            <span id="request-consent-text">I agree that Skelf may email me about Skelf. What you type here, your name, email, organisation and the note about your case, is stored so we can reply to you. Your case description is not shared with anyone outside Skelf. Reply to that email to have it deleted and we will.</span>
+            <input id="request-consent" name="consent" type="checkbox" required
+              aria-label="I agree that Skelf may email me about Skelf, and that my name, email, organisation and case note are stored so Skelf can reply to me" />
+            <span id="request-consent-text">I agree that Skelf may email me about Skelf. What you type here, your name, email, organisation and the note about your case, is stored so we can reply to you. Your case description is not shared with anyone outside Skelf.<br />Reply to that email to have it deleted and we will.</span>
           </div>
           <button type="submit" class="btn">Request beta access</button>
           <p class="account-fineprint" id="request-result" hidden></p>
