@@ -1643,12 +1643,27 @@ function labelledEdges(edges, limit = 6) {
   return new Set(ranked.slice(0, limit).map((edge) => `${edge.source}|${edge.target}`));
 }
 
+// The canvas is not the place for the classifier's full vocabulary: "Swap
+// Router Candidate" is 21 characters of label running across whatever sits
+// beside the wallet. The short form is the word a reader uses out loud.
+function shortRole(role) {
+  const map = {
+    swap_router_candidate: "Router",
+    liquidity_pool_candidate: "Pool",
+    collector_wallet: "Collector",
+    dispersal_hub: "Dispersal hub",
+    exchange_candidate: "Exchange",
+    bridge_candidate: "Bridge",
+  };
+  return map[String(role)] || titleCase(String(role));
+}
+
 function nodeLabelText(node) {
   if (node.isBucket) return `${node.memberCount} wallets`;
   const address = shortAddress(node.rawId || node.id);
   // The role and the score are already computed for the tooltip; drawing them
   // is text on geometry that is already there.
-  const role = node.role ? ` \u00b7 ${titleCase(node.role)}` : "";
+  const role = node.role ? ` \u00b7 ${shortRole(node.role)}` : "";
   const risk = node.risk_score ? ` \u00b7 ${Math.round(node.risk_score * 100)}%` : "";
   if (node.isExit) return `exit hop \u00b7 ${address}${role}${risk}`;
   if (node.isRoot) return `root \u00b7 ${address}${role}${risk}`;
@@ -1671,6 +1686,21 @@ function placeDefaultLabels(selection, position) {
   const mandatory = (node) => Boolean(node.isRoot || node.isExit || node.rank === 1);
   const placed = [];
   const discs = Array.from(position.entries());
+  // The amount on a band is a label too, and it is drawn before these. A wallet
+  // label written across it makes both unreadable, and the band's own text is
+  // the number a reader came for.
+  const linkLabelBoxes = [];
+  const chartNode = typeof chart !== "undefined" && chart ? chart : null;
+  if (chartNode && chartNode.querySelectorAll) {
+    chartNode.querySelectorAll(".graph-link-label").forEach((element) => {
+      try {
+        const box = element.getBBox();
+        linkLabelBoxes.push({ left: box.x, right: box.x + box.width, top: box.y, bottom: box.y + box.height });
+      } catch (error) {
+        /* a label that cannot be measured is not worth failing a render over */
+      }
+    });
+  }
 
   const boxFor = (node, side, offset) => {
     const anchor = position.get(node.id);
@@ -1680,9 +1710,12 @@ function placeDefaultLabels(selection, position) {
     return { left, right: left + width, top: anchor.y - 8 + offset, bottom: anchor.y + 7 + offset };
   };
   const frame = chartSize().width;
+  const frameHeight = chartSize().height;
   const free = (box, node) =>
     box.left > 2 &&
     box.right < frame - 2 &&
+    box.top > 2 &&
+    box.bottom < frameHeight - 2 &&
     !placed.some(
       (other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top,
     ) &&
@@ -1693,6 +1726,9 @@ function placeDefaultLabels(selection, position) {
         box.right > point.x - point.r - 2 &&
         box.top < point.y + point.r + 2 &&
         box.bottom > point.y - point.r - 2,
+    ) &&
+    !linkLabelBoxes.some(
+      (other) => box.left < other.right + 2 && box.right > other.left - 2 && box.top < other.bottom + 2 && box.bottom > other.top - 2,
     );
 
   selection
@@ -1707,7 +1743,7 @@ function placeDefaultLabels(selection, position) {
       }
       node.labelText = label.text() || "";
       const sides = anchor.x > chartSize().width - 150 ? ["end", "start"] : ["start", "end"];
-      const offsets = [0, -13, 13, -26, 26];
+      const offsets = [0, -13, 13, -26, 26, -39, 39, -52, 52];
       let chosen = null;
       for (const side of sides) {
         for (const offset of offsets) {
@@ -1720,8 +1756,30 @@ function placeDefaultLabels(selection, position) {
         if (chosen) break;
       }
       if (!chosen && mandatory(node)) {
-        const side = sides[0];
-        chosen = { side, offset: 0, box: boxFor(node, side, 0) };
+        // A label that matters is kept even when every offset is taken, but it
+        // is kept inside the frame: running off the bottom edge loses the words
+        // entirely, which is worse than an overlap the reader can still read
+        // past. Offsets are tried in order and the first that fits vertically
+        // wins; if none does, the label is pulled up to the bottom edge.
+        let best = null;
+        for (const side of sides) {
+          for (const offset of offsets) {
+            const box = boxFor(node, side, offset);
+            const inside = box.left > 2 && box.right < frame - 2 && box.top > 2 && box.bottom < frameHeight - 2;
+            if (inside) {
+              best = { side, offset, box };
+              break;
+            }
+            if (best === null) best = { side, offset, box };
+          }
+          if (best && best.box.top > 2 && best.box.bottom < frameHeight - 2) break;
+        }
+        chosen = best || { side: sides[0], offset: 0, box: boxFor(node, sides[0], 0) };
+        const anchorY = anchor.y;
+        const maxOffset = frameHeight - 4 - (anchorY + 7);
+        const minOffset = 4 - (anchorY - 8);
+        chosen.offset = Math.min(Math.max(chosen.offset, minOffset), maxOffset);
+        chosen.box = boxFor(node, chosen.side, chosen.offset);
       }
       if (!chosen) {
         label.classed("is-shown", false);
