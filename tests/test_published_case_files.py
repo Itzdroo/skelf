@@ -1,0 +1,172 @@
+"""Every case file the site publishes, held to the build that generated it.
+
+The sample file had a guard of its own and the other case studies had none, so a
+copy change could leave the Euler file saying "the suspicious root wallet" seven
+hours after the pipeline stopped using the word, and nothing failed. A published
+case file is the document a prospect reads before deciding whether the tool is
+honest, so each one gets the same checks:
+
+* no sentence the current build no longer writes,
+* no promise the product does not keep,
+* for the files whose payload is stored, the plain summary is the one the code
+  writes today for that case,
+* a non-fungible exit hop is called an asset, not funds.
+
+The last test makes the set itself the guard: a case file added to the site
+without an entry here fails, so the next one cannot ship unchecked.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+from pdf_text import extract_text
+from test_sample_case_file import squash, summary_the_build_writes_today
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@dataclass(frozen=True)
+class PublishedCase:
+    name: str
+    pdf: Path
+    payload: Path | None
+
+
+CASES = (
+    PublishedCase(
+        "sample",
+        ROOT / "app" / "static" / "skelf-sample-case-file.pdf",
+        ROOT / "app" / "data" / "sample_case.json",
+    ),
+    PublishedCase(
+        "euler",
+        ROOT / "site" / "assets" / "euler-case-file-2026-12.pdf",
+        ROOT / "docs" / "case-files" / "euler-case-2026-12.json",
+    ),
+    PublishedCase(
+        "swerve",
+        ROOT / "site" / "assets" / "swerve-case-file-2026-12.pdf",
+        None,
+    ),
+    PublishedCase(
+        "swerve-v2",
+        ROOT / "site" / "assets" / "swerve-case-file-2026-12-v2.pdf",
+        None,
+    ),
+)
+
+IDS = [case.name for case in CASES]
+
+# Sentences the build used to write and does not write now. Each one shipped in a
+# published file after the app had stopped saying it.
+RETIRED = {
+    "suspiciousrootwallet": "the traced wallet is no longer called suspicious",
+    "wewillsendyouone": "the report no longer promises to send a freeze letter",
+    "giveusacasewithaconfirmedexchangetouchpoint": "the offer sentence was retired",
+}
+
+
+@pytest.fixture(scope="module")
+def texts() -> dict[str, str]:
+    out = {}
+    for case in CASES:
+        assert case.pdf.exists(), f"the {case.name} case file is missing from the bundle"
+        out[case.name] = squash(extract_text(case.pdf))
+    return out
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_the_published_file_carries_no_retired_sentence(case: PublishedCase, texts: dict[str, str]) -> None:
+    text = texts[case.name].lower()
+    for phrase, why in RETIRED.items():
+        assert phrase not in text, (
+            f"the {case.name} case file still carries a sentence the build retired: {why}. "
+            "Regenerate it from the deployed build (scripts/build_sample_case_file.py)"
+        )
+
+
+@pytest.mark.parametrize("case", [c for c in CASES if c.payload], ids=[c.name for c in CASES if c.payload])
+def test_the_stored_payload_is_the_case_the_build_describes_today(
+    case: PublishedCase, texts: dict[str, str]
+) -> None:
+    """A stored capture drifts when the copy changes, so it is compared to the code.
+
+    This is the check that would have caught the Euler file: the PDF and the
+    payload agreed with each other and both predated the fix.
+    """
+
+    assert case.payload is not None
+    payload = json.loads(case.payload.read_text())
+    stored = payload["report"].get("plain_summary") or ""
+    expected = summary_the_build_writes_today(payload) or ""
+    assert stored.strip(), f"the {case.name} payload has no plain summary"
+    assert squash(stored) == squash(expected), (
+        f"the {case.name} payload was captured before a copy change; capture the case again "
+        "and regenerate the file"
+    )
+    assert squash(expected) in texts[case.name], (
+        f"the {case.name} case file does not carry the plain summary the build writes"
+    )
+
+
+@pytest.mark.parametrize("case", [c for c in CASES if c.payload], ids=[c.name for c in CASES if c.payload])
+def test_a_non_fungible_exit_hop_is_called_an_asset(case: PublishedCase, texts: dict[str, str]) -> None:
+    """A token that is not money must not be printed as money leaving the wallet."""
+
+    assert case.payload is not None
+    payload = json.loads(case.payload.read_text())
+    hop = ((payload.get("ml_risk") or {}).get("exit_hop")) or {}
+    if str(hop.get("asset_standard") or "").upper() not in {"ERC721", "TRC721"}:
+        pytest.skip(f"the {case.name} exit hop is not a non-fungible token")
+    text = texts[case.name].lower()
+    assert "fundsfirstleftthetracedwallet" not in text, (
+        f"the {case.name} exit hop is non-fungible, so the first highlight must call it an asset"
+    )
+    assert "thefirstassetout" in text
+
+
+def test_every_published_case_file_is_covered_here() -> None:
+    """The set is the guard: a new file on the site without an entry fails."""
+
+    covered = {case.pdf.resolve() for case in CASES}
+    # A pinned older revision carries the same bytes as the file that is guarded;
+    # tests/test_sample_case_file.py holds every sample name to that one document.
+    sample = (ROOT / "app" / "static" / "skelf-sample-case-file.pdf").resolve()
+    published = sorted((ROOT / "site" / "assets").glob("*.pdf"))
+    published += sorted((ROOT / "app" / "static").glob("skelf-sample-case-file*.pdf"))
+    uncovered = [
+        path.name
+        for path in published
+        if path.resolve() not in covered and not path.name.startswith("skelf-sample-case-file")
+    ]
+    assert not uncovered, (
+        "these published case files have no drift guard: "
+        + ", ".join(uncovered)
+        + " - add each one to CASES in tests/test_published_case_files.py"
+    )
+
+
+def test_the_site_links_every_case_file_it_publishes() -> None:
+    """An asset nothing links is a link a prospect cannot open.
+
+    Older revisions stay on disk so a pinned link keeps working, so the check is
+    per document rather than per filename: at least one revision of each case
+    study has to be reachable from the page.
+    """
+
+    import re
+
+    page = (ROOT / "site" / "index.html").read_text()
+    families: dict[str, list[str]] = {}
+    for case in CASES:
+        if case.pdf.parent.name != "assets":
+            continue
+        family = re.sub(r"-v\d+(?=\.pdf$)", "", case.pdf.name)
+        families.setdefault(family, []).append(case.pdf.name)
+    for family, names in families.items():
+        assert any(name in page for name in names), f"site/index.html links no revision of {family}"
