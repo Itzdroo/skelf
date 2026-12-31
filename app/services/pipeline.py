@@ -53,6 +53,19 @@ from app.services.plain_text import agree, count
 
 logger = logging.getLogger(__name__)
 
+# Above this many logs, decoding is prioritised by transfer value rather than by
+# block order: a 675-log window decodes in about a minute on a free provider, and
+# a budget cut in block order leaves a case that read everything and shows the
+# cheapest transfers.
+DECODE_PRIORITY_THRESHOLD = 200
+
+
+def _transfer_value_of(log: dict[str, Any]) -> int:
+    try:
+        return int(str(log.get("data", "0x0")), 16)
+    except (TypeError, ValueError):
+        return 0
+
 
 def exit_hop_highlight(hop, *, ranking_available: bool = True, native: bool = False) -> str:
     """The first highlight: where the funds went first, and what the two lists are.
@@ -664,14 +677,27 @@ class FlowAnalyzer:
         # logs spent longer here than in the walk, with the clock never read,
         # which is how a trace that had already stopped its walk still ran past
         # the budget it was supposed to respect.
+        # Decoding is the cost centre on a busy window: a case can read 100% of
+        # its blocks and still show an empty graph because the budget ran out
+        # inside this loop. When the list is long the largest transfers are
+        # decoded first, so a cut leaves the money that moved rather than the
+        # first few hundred rows in block order. The events are put back in block
+        # order below, so nothing downstream can tell the difference.
+        raw_logs = list(ingestion_result.raw_logs)
+        if len(raw_logs) > DECODE_PRIORITY_THRESHOLD:
+            raw_logs.sort(key=lambda log: _transfer_value_of(log), reverse=True)
         decode_stopped_at = 0
-        for position, raw_log in enumerate(ingestion_result.raw_logs):
+        for position, raw_log in enumerate(raw_logs):
             if budget is not None and budget.expired:
                 decode_stopped_at = position
                 budget.stopped_reason = budget.stopped_reason or "time"
                 budget.stopped_note = budget.stopped_note or (
                     f"the trace stopped at its {int(budget.seconds)}-second budget while decoding transfers: "
-                    f"{position:,} of {len(ingestion_result.raw_logs):,} logs were decoded and the rest were not"
+                    f"{position:,} of {len(raw_logs):,} logs were decoded and the rest were not. The largest "
+                    "transfers were decoded first, so what is missing is the smaller ones"
+                    if len(raw_logs) > DECODE_PRIORITY_THRESHOLD
+                    else f"the trace stopped at its {int(budget.seconds)}-second budget while decoding transfers: "
+                    f"{position:,} of {len(raw_logs):,} logs were decoded and the rest were not"
                 )
                 warnings.append(budget.stopped_note)
                 break
@@ -692,6 +718,10 @@ class FlowAnalyzer:
                 if len(warnings) < 25:
                     warnings.append(f"decode skipped at log {raw_log.get('transactionHash')}:{raw_log.get('logIndex')}: {exc.message}")
 
+        if len(decoded_events) > 1:
+            # Decoded in value order when the list was long; the graph, the trail
+            # and the rules read a window in block order.
+            decoded_events.sort(key=lambda event: (event.block_number, event.log_index))
         # A native row is a transfer like any other from here on: it has an
         # amount, a sender, a recipient and a block, so the graph, the rules, the
         # features and the report read it with no special case. What stays
