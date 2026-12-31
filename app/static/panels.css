@@ -432,6 +432,23 @@ html[data-theme="editorial"] .graph-banner strong {
   border-radius: 2px;
 }
 
+/* The legend line is inline-flex with nowrap, so its clause ran 579px wide and
+   at 390 the document scrolled sideways with the dot explanation off screen.
+   This rule lives here, not in styles.css, because .legend-item sets nowrap and
+   panels.css loads after styles.css: the same specificity, so the later file wins. */
+@media (max-width: 700px) {
+  .graph-legend .legend-line {
+    white-space: normal;
+    flex: 1 1 100%;
+    min-width: 0;
+    align-items: flex-start;
+  }
+  .graph-legend .legend-line span {
+    flex: 0 0 auto;
+    margin-top: 5px;
+  }
+}
+
 .legend-line span {
   width: 26px;
   height: 2px;

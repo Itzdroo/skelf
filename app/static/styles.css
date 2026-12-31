@@ -870,7 +870,10 @@ html[data-theme="editorial"] .owner-panel {
    into columns and the email ran off the right edge. Below 700px the bar wraps
    as a block, the brand shrinks, and the account email truncates instead of
    pushing the layout. */
+/* The legend line was nowrap and 579px wide, so at 390 the document scrolled
+   sideways and the clause that explains the dot was off screen entirely. */
 @media (max-width: 700px) {
+
   .topbar,
   html[data-theme="editorial"] .topbar,
   html[data-theme="dense"] .topbar {

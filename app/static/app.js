@@ -2042,18 +2042,7 @@ function renderNodeLink(graph, visible, animate) {
     this.__along = { x: dx, y: dy };
     this.__base = { x: Number(this.getAttribute("x")), y: Number(this.getAttribute("y")) };
   });
-  // A node's label is text to the right of its dot, and an amount nudged onto it
-  // is as unreadable as one printed under another amount. The boxes are built
-  // from the layout rather than measured, because a node label lives inside a
-  // translated group and its own bounding box is in that group's coordinates.
-  const nodeObstacles = nodes.map((item) => {
-    const point = position.get(item.id);
-    if (!point) return null;
-    // The label is drawn to the right of the dot and slightly below its centre,
-    // so the box covers that band rather than the dot's own row.
-    return { x: point.x + 6, y: point.y - 4, right: point.x + 220, bottom: point.y + 30 };
-  }).filter(Boolean);
-  placeLinkLabels(edgeAmounts, nodeObstacles);
+  placeLinkLabels(edgeAmounts);
 
 
   const node = viewport
@@ -2469,22 +2458,29 @@ function renderSankey(graph, visible, animate) {
 // between the same two nodes are thin and adjacent, so their labels land within
 // a few pixels of each other. Keep the labels that fit and drop the rest: every
 // band still carries its exact amount in its tooltip, and the legend says so.
-function placeLinkLabels(selection, obstacles = []) {
+function placeLinkLabels(selection) {
   // Two amounts printed over each other are two amounts nobody reads, and on a
   // graph the reader is meant to follow, that is the one place it must not
-  // happen. Boxes are measured after layout, in priority order (largest first),
-  // and a label that collides moves along its own perpendicular before it is
-  // ever hidden: a label that simply disappears leaves the reader believing the
-  // edge carries no amount. Only a label with nowhere left to go is marked, and
-  // the legend says what the mark means.
+  // happen. Boxes are measured after the whole chart has laid out - node labels
+  // move after they are created, which is how an amount ended up printed inside
+  // one - and a label that collides moves along its own perpendicular, then
+  // along its edge, and only shrinks to 8px and finally marks the edge if no
+  // position fits. A dot is a promise of a number nobody on a phone can collect,
+  // so it is the last resort, not the first.
   const run = () => {
-    const PAD = 6;
-    // Perpendicular steps first, because a label belongs on its own line; then
-    // the same steps from a point further along or further back along the edge,
-    // which is what frees a label wedged between two others.
-    const OFFSETS = [0, 9, -9, 15, -15, 21, -21, 27, -27, 34, -34];
-    const ALONG = [0, 0.12, -0.12, 0.24, -0.24];
+    const PAD = 5;
+    const PERP = [0, 7, -7, 12, -12, 17, -17, 22, -22];
+    const ALONG = [0, 0.1, -0.1, 0.2, -0.2, 0.28, -0.28];
+    // A crowded phone canvas fits more numbers at 8px than at 10, and a small
+    // number in the right place beats a dot that promises one nobody can collect.
+    const SIZES = [10, 8, 7];
     const placed = [];
+    const svgRoot = selection.node() && selection.node().ownerSVGElement;
+    const viewBox = svgRoot && svgRoot.viewBox && svgRoot.viewBox.baseVal;
+    const bounds = {
+      width: (viewBox && viewBox.width) || (svgRoot && svgRoot.clientWidth) || 0,
+      height: (viewBox && viewBox.height) || (svgRoot && svgRoot.clientHeight) || 0,
+    };
     const boxOf = (node) => {
       let box = null;
       try {
@@ -2492,7 +2488,7 @@ function placeLinkLabels(selection, obstacles = []) {
       } catch (error) {
         box = null;
       }
-      if (!box) return null;
+      if (!box || (!box.width && !box.height)) return null;
       return {
         x: box.x - PAD,
         y: box.y - PAD,
@@ -2500,32 +2496,60 @@ function placeLinkLabels(selection, obstacles = []) {
         bottom: box.y + box.height + PAD,
       };
     };
-    obstacles.forEach((rect) => placed.push(rect));
+    // Node labels are drawn inside a group translated to the node, and they move
+    // after creation, so their own bounding box is in that group's coordinates.
+    // Translate it back into the canvas space the amounts live in.
+    if (svgRoot) {
+      svgRoot.querySelectorAll(".node-group").forEach((group) => {
+        const label = group.querySelector(".node-label");
+        if (!label || !label.classList.contains("is-shown")) return;
+        const box = boxOf(label);
+        if (!box) return;
+        const match = /translate\(([-\d.]+)[,\s]+([-\d.]+)\)/.exec(group.getAttribute("transform") || "");
+        const dx = match ? Number(match[1]) : 0;
+        const dy = match ? Number(match[2]) : 0;
+        placed.push({
+          x: box.x + dx,
+          y: box.y + dy,
+          right: box.right + dx,
+          bottom: box.bottom + dy,
+        });
+      });
+    }
     const collides = (rect) =>
       placed.some(
         (other) => rect.x < other.right && rect.right > other.x && rect.y < other.bottom && rect.bottom > other.y,
       );
+    const inside = (rect) =>
+      !bounds.width ||
+      !bounds.height ||
+      (rect.x >= 0 && rect.y >= 0 && rect.right <= bounds.width && rect.bottom <= bounds.height);
     selection.nodes().forEach((node) => {
       const base = node.__base || { x: Number(node.getAttribute("x")), y: Number(node.getAttribute("y")) };
       const perp = node.__perp || { x: 0, y: -1 };
       const along = node.__along || { x: 0, y: 0 };
       node.style.display = "";
       let fitted = false;
-      for (const shift of ALONG) {
+      for (const size of SIZES) {
         if (fitted) break;
-        for (const offset of OFFSETS) {
-          node.setAttribute("x", base.x + along.x * shift + perp.x * offset);
-          node.setAttribute("y", base.y + along.y * shift + perp.y * offset);
-          const rect = boxOf(node);
-          if (!rect) break;
-          if (!collides(rect)) {
-            placed.push(rect);
-            fitted = true;
-            break;
+        node.style.fontSize = size === 10 ? "" : `${size}px`;
+        for (const shift of ALONG) {
+          if (fitted) break;
+          for (const offset of PERP) {
+            node.setAttribute("x", base.x + along.x * shift + perp.x * offset);
+            node.setAttribute("y", base.y + along.y * shift + perp.y * offset);
+            const rect = boxOf(node);
+            if (!rect) continue;
+            if (!collides(rect) && inside(rect)) {
+              placed.push(rect);
+              fitted = true;
+              break;
+            }
           }
         }
       }
       if (fitted) return;
+      node.style.fontSize = "";
       node.setAttribute("x", base.x);
       node.setAttribute("y", base.y);
       node.style.display = "none";
