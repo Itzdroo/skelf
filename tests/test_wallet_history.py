@@ -1007,3 +1007,40 @@ def test_every_configured_fallback_is_looked_for_in_the_cache(tmp_path: Path) ->
 
     bare = WalletHistoryProvider(WalletHistoryCache(tmp_path / "bare.db"), budget=HistoryBudget(pages=2))
     assert bare.fallback_sources("ethereum") == []
+
+
+def test_the_history_cache_can_live_in_the_database(tmp_path: Path) -> None:
+    """On a deployment the rows must survive a restart, so they live in Postgres.
+
+    The instance disk on Render is thrown away on every restart and every idle
+    shutdown, so a cache in a file helped one visitor and nobody after them. The
+    file is still the default for tests and a local run.
+    """
+
+    from app.services.wallet_history import WalletHistoryCache
+
+    plain = WalletHistoryCache(tmp_path / "history.db")
+    assert plain.backend == "sqlite"
+
+    hosted = WalletHistoryCache(tmp_path / "unused.db", database_url="postgres://user:pw@host/db")
+    assert hosted.backend == "postgres"
+    assert hosted.database_url is not None and hosted.database_url.startswith("postgresql://"), (
+        "the postgres:// form has to be rewritten, or the driver refuses it"
+    )
+    assert not (tmp_path / "unused.db").exists(), "a hosted cache should not create a local file"
+
+
+def test_a_database_that_will_not_answer_misses_rather_than_failing_the_trace(tmp_path: Path) -> None:
+    """A trace that works slowly beats a trace that does not run."""
+
+    from app.services.wallet_history import WalletHistoryCache
+
+    cache = WalletHistoryCache(tmp_path / "unused.db", database_url="postgresql://user:pw@127.0.0.1:1/db")
+
+    def explode():
+        raise RuntimeError("no route to database")
+
+    cache._postgres = explode  # type: ignore[assignment]
+    assert cache.get("0xabc", "ethereum", 2, "blockscout:eth") is None
+    cache.put("0xabc", "ethereum", 2, [], "blockscout:eth", "complete")  # must not raise
+    assert cache.count() == 0

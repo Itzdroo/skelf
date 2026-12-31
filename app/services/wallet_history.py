@@ -21,7 +21,9 @@ It is bounded on purpose, because every page is an API call:
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -29,8 +31,11 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from app.models.schemas import DecodedTransferEvent
+
+logger = logging.getLogger(__name__)
 
 # One Blockscout endpoint per chain, and only the chains that have one. The
 # provider refuses a chain it has no endpoint for rather than reading another
@@ -138,11 +143,45 @@ class WalletHistory:
 class WalletHistoryCache:
     """One row per (address, chain, pages): the fetched events, with a TTL."""
 
-    def __init__(self, db_path: Path, *, ttl_seconds: int = DEFAULT_HISTORY_TTL_SECONDS) -> None:
+    def __init__(
+        self,
+        db_path: Path,
+        *,
+        ttl_seconds: int = DEFAULT_HISTORY_TTL_SECONDS,
+        database_url: str | None = None,
+    ) -> None:
         self.db_path = Path(db_path)
         self.ttl_seconds = ttl_seconds
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        # The same reason the analysis cache moved: the instance disk on Render
+        # does not survive a restart, so a history cache in a SQLite file helped
+        # one visitor and nobody after them. With a database URL the rows live
+        # where the analysis cache already lives; without one this is the same
+        # file as before, which is what tests and a local run use.
+        self.database_url = self._normalize_url(database_url)
+        if self.database_url is None:
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._connection: Any = None
+        self._lock = threading.Lock()
         self._initialize()
+
+    @staticmethod
+    def _normalize_url(url: str | None) -> str | None:
+        if not url:
+            return None
+        if url.startswith("postgres://"):
+            return "postgresql://" + url[len("postgres://"):]
+        return url
+
+    @property
+    def backend(self) -> str:
+        return "postgres" if self.database_url else "sqlite"
+
+    def _postgres(self):
+        import psycopg
+
+        if self._connection is None or self._connection.closed:
+            self._connection = psycopg.connect(self.database_url, autocommit=True)
+        return self._connection
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.db_path, timeout=10)
@@ -164,7 +203,32 @@ class WalletHistoryCache:
         )
         """
 
+    POSTGRES_CREATE = """
+        create table if not exists wallet_history (
+            address text not null,
+            chain text not null,
+            provider text not null default '',
+            pages integer not null,
+            events_json text not null,
+            fetched_at bigint not null,
+            source text not null default '',
+            status text not null default '',
+            retried integer not null default 0,
+            primary key (address, chain, provider, pages)
+        )
+        """
+
     def _initialize(self) -> None:
+        if self.database_url:
+            # A database that will not answer at boot is not a reason to refuse
+            # to start: every read below falls back to an uncached fetch, which
+            # is slow and correct, and the log line says so.
+            try:
+                with self._lock:
+                    self._postgres().execute(self.POSTGRES_CREATE)
+            except Exception as exc:  # noqa: BLE001 - a cache that cannot start must not stop the app
+                logger.warning("wallet_history_cache_unavailable error=%s", type(exc).__name__)
+            return
         with self._connect() as connection:
             connection.execute(self.CREATE)
             columns = {row[1] for row in connection.execute("pragma table_info(wallet_history)")}
@@ -199,12 +263,24 @@ class WalletHistoryCache:
     ) -> tuple[list[dict], str, str, int] | None:
         """``(events, source, status, retried)``, or None when nothing usable is cached."""
 
-        with self._connect() as connection:
-            row = connection.execute(
-                "select events_json, fetched_at, source, status, retried from wallet_history "
-                "where address = ? and chain = ? and provider = ? and pages = ?",
-                (address.lower(), chain, provider, pages),
-            ).fetchone()
+        if self.database_url:
+            try:
+                with self._lock:
+                    row = self._postgres().execute(
+                        "select events_json, fetched_at, source, status, retried from wallet_history "
+                        "where address = %s and chain = %s and provider = %s and pages = %s",
+                        (address.lower(), chain, provider, pages),
+                    ).fetchone()
+            except Exception as exc:  # noqa: BLE001 - a cache miss is the safe answer
+                logger.warning("wallet_history_cache_get_failed error=%s", type(exc).__name__)
+                return None
+        else:
+            with self._connect() as connection:
+                row = connection.execute(
+                    "select events_json, fetched_at, source, status, retried from wallet_history "
+                    "where address = ? and chain = ? and provider = ? and pages = ?",
+                    (address.lower(), chain, provider, pages),
+                ).fetchone()
         if row is None:
             return None
         events_json, fetched_at, source, status, retried = row
@@ -228,25 +304,48 @@ class WalletHistoryCache:
         provider: str | None = None,
         retried: int = 0,
     ) -> None:
+        row = (
+            address.lower(),
+            chain,
+            provider or source or BLOCKSCOUT_SOURCE,
+            pages,
+            json.dumps(events),
+            int(time.time()),
+            source,
+            status,
+            int(retried),
+        )
+        if self.database_url:
+            try:
+                with self._lock:
+                    self._postgres().execute(
+                        "insert into wallet_history "
+                        "(address, chain, provider, pages, events_json, fetched_at, source, status, retried) "
+                        "values (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                        "on conflict (address, chain, provider, pages) do update set "
+                        "events_json = excluded.events_json, fetched_at = excluded.fetched_at, "
+                        "source = excluded.source, status = excluded.status, retried = excluded.retried",
+                        row,
+                    )
+            except Exception as exc:  # noqa: BLE001 - an uncached read is slower, not broken
+                logger.warning("wallet_history_cache_put_failed error=%s", type(exc).__name__)
+            return
         with self._connect() as connection:
             connection.execute(
                 "insert or replace into wallet_history "
                 "(address, chain, provider, pages, events_json, fetched_at, source, status, retried) "
                 "values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    address.lower(),
-                    chain,
-                    provider or source or BLOCKSCOUT_SOURCE,
-                    pages,
-                    json.dumps(events),
-                    int(time.time()),
-                    source,
-                    status,
-                    int(retried),
-                ),
+                row,
             )
 
     def count(self) -> int:
+        if self.database_url:
+            try:
+                with self._lock:
+                    return int(self._postgres().execute("select count(*) from wallet_history").fetchone()[0])
+            except Exception as exc:  # noqa: BLE001 - a count that cannot be read is not a case failure
+                logger.warning("wallet_history_cache_count_failed error=%s", type(exc).__name__)
+                return 0
         with self._connect() as connection:
             return int(connection.execute("select count(*) from wallet_history").fetchone()[0])
 

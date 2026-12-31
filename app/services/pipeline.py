@@ -445,7 +445,13 @@ class FlowAnalyzer:
         self.feature_store = FeatureStore(self.heuristics)
         self.ml_risk = MlRiskEngine()
         self.wallet_history = WalletHistoryProvider(
-            WalletHistoryCache(APP_DIR.parent / "data" / "wallet_history.sqlite3"),
+            # The database URL when the deployment has one, so the history rows
+            # survive a restart the way the analysis cache's do; the SQLite file
+            # otherwise, which is what tests and a local run use.
+            WalletHistoryCache(
+                APP_DIR.parent / "data" / "wallet_history.sqlite3",
+                database_url=getattr(self.settings, "database_url", None),
+            ),
             budget=HistoryBudget(pages=self.settings.ml_history_pages),
             # The URL is offered to the provider whenever the app has one; the
             # provider only uses it as a fallback, and only when the URL names
