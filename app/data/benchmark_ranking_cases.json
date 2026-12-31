@@ -1,0 +1,673 @@
+{
+  "version": 1,
+  "as_of": "2026-12-31",
+  "note": "Documented theft cases, each with a published root wallet, a block window, the wallet a public account names, the source URL and the date it was read, and the measured result of running the shipped pipeline on it. Cases that could not run are kept with their refusal: a case that cannot be run is part of the result. `workflow_tests` is kept apart from `cases` because it is not a benchmark row. Counts are derived by scripts/benchmark_ranking_counts.py, never typed.",
+  "rules": {
+    "scoring": "One thing is scored per case: the rank of the published wallet in the order Skelf produced. Top 1, top 3, top 5, rank N, or not found. Nothing averaged across cases.",
+    "window": "The published window where the account gives one. Where the published window ends at the theft, the window is extended forward far enough to include the first movement of the stolen funds, because a ranking only exists downstream of the exit hop. The extension is stated on the row.",
+    "no_tuning": "The model artifact, the exit-hop rule, the depth (2), the widening budget and the log and address budgets are the shipped ones. The only settings raised are instance limits: the 5-block range cap and the 90-second trace-size estimate.",
+    "training": "Nothing from these cases goes into training. The model was fitted on the ScamSniffer public blacklist and era-matched ordinary wallets; the contamination column checks whether a scored wallet is in that list, because a case whose wallet the model already saw is a weaker test."
+  },
+  "cases": [
+    {
+      "id": "wazirx",
+      "shape": "token drain, single transaction, exchange multisig root",
+      "root": "0x27fd43babfbe83a81d14665b1a6fb8030a60c9b4",
+      "from_block": 20331571,
+      "to_block": 20331938,
+      "depth": 2,
+      "incident": "WazirX multisig drained of about $235M, 18 July 2024",
+      "source": "https://rekt.news/wazirx-rekt",
+      "source_read_on": "2026-12-31",
+      "known_bad": [
+        {
+          "address": "0x04b21735E93Fa3f8df70e2Da89e6922616891a88",
+          "what": "the address that drained the funds",
+          "source": "https://rekt.news/wazirx-rekt (ZachXBT timeline)"
+        },
+        {
+          "address": "0x6EeDF92Fb92Dd68a270c3205e96DCCc527728066",
+          "what": "the address used to trigger the malicious contract calls",
+          "source": "https://rekt.news/wazirx-rekt (ZachXBT timeline)"
+        }
+      ],
+      "window_note": "Window as given for this benchmark: 368 blocks from the drain.",
+      "result": {
+        "ran": true,
+        "measured_at": "2026-12-31",
+        "window_blocks": 368,
+        "deployment_refusal": "refused by the deployed 5-block range cap: the window is 368 blocks, and a trace would read the first 5 and report the rest as cut",
+        "exit_hop": "0x04b21735E93Fa3f8df70e2Da89e6922616891a88",
+        "ranking_kind": "none",
+        "wallets_ranked": 0,
+        "published_wallet_outcome": "exit hop",
+        "published_wallets": [
+          {
+            "address": "0x04b21735E93Fa3f8df70e2Da89e6922616891a88",
+            "what": "the address that drained the funds",
+            "source": "https://rekt.news/wazirx-rekt (ZachXBT timeline)",
+            "is_exit_hop": true,
+            "rank": null,
+            "in_graph": true
+          },
+          {
+            "address": "0x6EeDF92Fb92Dd68a270c3205e96DCCc527728066",
+            "what": "the address used to trigger the malicious contract calls",
+            "source": "https://rekt.news/wazirx-rekt (ZachXBT timeline)",
+            "is_exit_hop": false,
+            "rank": null,
+            "in_graph": false
+          }
+        ],
+        "top_ranked": [],
+        "decoded_events": 354,
+        "graph_nodes": 386
+      }
+    },
+    {
+      "id": "euler",
+      "shape": "native ETH theft, flash loan, attacker EOA as root",
+      "root": "0xb2698c2d99ad2c302a95a8db26b08d17a77cedd4",
+      "from_block": 16817993,
+      "to_block": 16818102,
+      "depth": 2,
+      "incident": "Euler Finance, about $197M, 13 March 2023",
+      "source": "https://www.certik.com/blog/euler-finance-incident-analysis",
+      "source_read_on": "2026-12-31",
+      "known_bad": [
+        {
+          "address": "0xb66cd966670d962c227b3eaba30a872dbfb995db",
+          "what": "proceeds-consolidation wallet that received the stolen funds",
+          "source": "https://blackpaper.wiki/incident/BP-0478/ and https://www.coinbase.com/blog/euler-compromise-investigation-part-2-the-redemption"
+        },
+        {
+          "address": "0x5f259d0b76665c337c6104145894f4d1d2758b8c",
+          "what": "second attacker EOA that signed the DAI exploit transaction",
+          "source": "https://blackpaper.wiki/incident/BP-0478/"
+        }
+      ],
+      "window_note": "Window as given for this benchmark: 110 blocks across the exploit.",
+      "result": {
+        "ran": true,
+        "measured_at": "2026-12-31",
+        "window_blocks": 110,
+        "deployment_refusal": "refused by the deployed 5-block range cap: the window is 110 blocks, and a trace would read the first 5 and report the rest as cut",
+        "exit_hop": null,
+        "ranking_kind": "structural",
+        "wallets_ranked": 4,
+        "published_wallet_outcome": "rank 1",
+        "published_wallets": [
+          {
+            "address": "0xb66cd966670d962c227b3eaba30a872dbfb995db",
+            "what": "proceeds-consolidation wallet that received the stolen funds",
+            "source": "https://blackpaper.wiki/incident/BP-0478/ and https://www.coinbase.com/blog/euler-compromise-investigation-part-2-the-redemption",
+            "is_exit_hop": false,
+            "rank": 1,
+            "in_graph": true
+          },
+          {
+            "address": "0x5f259d0b76665c337c6104145894f4d1d2758b8c",
+            "what": "second attacker EOA that signed the DAI exploit transaction",
+            "source": "https://blackpaper.wiki/incident/BP-0478/",
+            "is_exit_hop": false,
+            "rank": null,
+            "in_graph": false
+          }
+        ],
+        "top_ranked": [
+          {
+            "rank": 1,
+            "address": "0xb66cd966670d962c227b3eaba30a872dbfb995db",
+            "role": "holds_value"
+          },
+          {
+            "rank": 2,
+            "address": "0x036cec1a199234fc02f72d29e596a09440825f1c",
+            "role": "passed_value_on"
+          },
+          {
+            "rank": 3,
+            "address": "0xdc24316b9ae028f1497c275eb9192a3ea0f67022",
+            "role": "funded_the_case"
+          },
+          {
+            "rank": 4,
+            "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "role": "funded_the_case"
+          }
+        ],
+        "decoded_events": 6,
+        "graph_nodes": 11
+      }
+    },
+    {
+      "id": "poly",
+      "shape": "cross-chain bridge drain, contract root",
+      "root": "0x250e76987d838a75310c34bf422ea9f1AC4Cc906",
+      "from_block": 12996659,
+      "to_block": 12996730,
+      "depth": 2,
+      "incident": "Poly Network, about $611M, 10 August 2021",
+      "source": "https://www.chainalysis.com/blog/poly-network-hack-august-2021/",
+      "source_read_on": "2026-12-31",
+      "known_bad": [
+        {
+          "address": "0xC8a65Fadf0e0dDAf421F28FEAb69Bf6E2E589963",
+          "what": "PolyNetwork Exploiter 1",
+          "source": "https://etherscan.io/address/0xc8a65fadf0e0ddaf421f28feab69bf6e2e589963 (Etherscan label) and the Chainalysis account"
+        }
+      ],
+      "window_note": "Window as given for this benchmark: 72 blocks from the exploit transaction.",
+      "result": {
+        "ran": true,
+        "measured_at": "2026-12-31",
+        "window_blocks": 72,
+        "deployment_refusal": "refused by the deployed 5-block range cap: the window is 72 blocks, and a trace would read the first 5 and report the rest as cut",
+        "exit_hop": "0xc8a65fadf0e0ddaf421f28feab69bf6e2e589963",
+        "ranking_kind": "none",
+        "wallets_ranked": 0,
+        "published_wallet_outcome": "exit hop",
+        "published_wallets": [
+          {
+            "address": "0xC8a65Fadf0e0dDAf421F28FEAb69Bf6E2E589963",
+            "what": "PolyNetwork Exploiter 1",
+            "source": "https://etherscan.io/address/0xc8a65fadf0e0ddaf421f28feab69bf6e2e589963 (Etherscan label) and the Chainalysis account",
+            "is_exit_hop": true,
+            "rank": null,
+            "in_graph": true
+          }
+        ],
+        "top_ranked": [],
+        "decoded_events": 8,
+        "graph_nodes": 14
+      }
+    },
+    {
+      "id": "bybit",
+      "shape": "native ETH plus liquid staking tokens, cold wallet root, wide fan-out after the theft",
+      "root": "0x1Db92e2EeBC8E0c075a02BeA49a2935BcD2dFCF4",
+      "from_block": 21895238,
+      "to_block": 21895538,
+      "depth": 2,
+      "incident": "Bybit cold wallet, about $1.5B, 21 February 2025",
+      "source": "https://www.fbi.gov/investigate/cyber/alerts/2025/north-korea-responsible-for-1-5-billion-bybit-hack",
+      "source_read_on": "2026-12-31",
+      "known_bad": [
+        {
+          "address": "0x47666Fab8bd0Ac7003bce3f5C3585383F09486E2",
+          "what": "Bybit Exploiter 1, the primary recipient",
+          "source": "https://etherscan.io/address/0x47666Fab8bd0Ac7003bce3f5C3585383F09486E2 (Etherscan label) and FBI alert I-022625-PSA"
+        },
+        {
+          "address": "0x51E9d833Ecae4E8D9D8Be17300AEE6D3398C135D",
+          "what": "one of the FBI-published DPRK wallets holding or having held the funds",
+          "source": "https://www.fbi.gov/investigate/cyber/alerts/2025/north-korea-responsible-for-1-5-billion-bybit-hack"
+        },
+        {
+          "address": "0x96244D83DC15d36847C35209bBDc5bdDE9bEc3D8",
+          "what": "one of the FBI-published DPRK wallets holding or having held the funds",
+          "source": "https://www.fbi.gov/investigate/cyber/alerts/2025/north-korea-responsible-for-1-5-billion-bybit-hack"
+        },
+        {
+          "address": "0x83c7678492D623fb98834F0fbcb2E7b7f5Af8950",
+          "what": "one of the FBI-published DPRK wallets holding or having held the funds",
+          "source": "https://www.fbi.gov/investigate/cyber/alerts/2025/north-korea-responsible-for-1-5-billion-bybit-hack"
+        },
+        {
+          "address": "0x83Ef5E80faD88288F770152875Ab0bb16641a09E",
+          "what": "one of the FBI-published DPRK wallets holding or having held the funds",
+          "source": "https://www.fbi.gov/investigate/cyber/alerts/2025/north-korea-responsible-for-1-5-billion-bybit-hack"
+        },
+        {
+          "address": "0xAF620E6d32B1c67f3396EF5d2F7d7642Dc2e6CE9",
+          "what": "one of the FBI-published DPRK wallets holding or having held the funds",
+          "source": "https://www.fbi.gov/investigate/cyber/alerts/2025/north-korea-responsible-for-1-5-billion-bybit-hack"
+        }
+      ],
+      "window_note": "Extended: the published theft window ends at the theft (21895238-21895260), when nothing had left the attacker yet. Extended 278 blocks forward to 21895538 so the first fan-out is inside the window. Same root, same theft.",
+      "result": {
+        "ran": true,
+        "measured_at": "2026-12-31",
+        "window_blocks": 301,
+        "deployment_refusal": "refused by the deployed 5-block range cap: the window is 301 blocks, and a trace would read the first 5 and report the rest as cut",
+        "exit_hop": "0x47666Fab8bd0Ac7003bce3f5C3585383F09486E2",
+        "ranking_kind": "none",
+        "wallets_ranked": 0,
+        "published_wallet_outcome": "exit hop",
+        "published_wallets": [
+          {
+            "address": "0x47666Fab8bd0Ac7003bce3f5C3585383F09486E2",
+            "what": "Bybit Exploiter 1, the primary recipient",
+            "source": "https://etherscan.io/address/0x47666Fab8bd0Ac7003bce3f5C3585383F09486E2 (Etherscan label) and FBI alert I-022625-PSA",
+            "is_exit_hop": true,
+            "rank": null,
+            "in_graph": true
+          },
+          {
+            "address": "0x51E9d833Ecae4E8D9D8Be17300AEE6D3398C135D",
+            "what": "one of the FBI-published DPRK wallets holding or having held the funds",
+            "source": "https://www.fbi.gov/investigate/cyber/alerts/2025/north-korea-responsible-for-1-5-billion-bybit-hack",
+            "is_exit_hop": false,
+            "rank": null,
+            "in_graph": false
+          },
+          {
+            "address": "0x96244D83DC15d36847C35209bBDc5bdDE9bEc3D8",
+            "what": "one of the FBI-published DPRK wallets holding or having held the funds",
+            "source": "https://www.fbi.gov/investigate/cyber/alerts/2025/north-korea-responsible-for-1-5-billion-bybit-hack",
+            "is_exit_hop": false,
+            "rank": null,
+            "in_graph": false
+          },
+          {
+            "address": "0x83c7678492D623fb98834F0fbcb2E7b7f5Af8950",
+            "what": "one of the FBI-published DPRK wallets holding or having held the funds",
+            "source": "https://www.fbi.gov/investigate/cyber/alerts/2025/north-korea-responsible-for-1-5-billion-bybit-hack",
+            "is_exit_hop": false,
+            "rank": null,
+            "in_graph": false
+          },
+          {
+            "address": "0x83Ef5E80faD88288F770152875Ab0bb16641a09E",
+            "what": "one of the FBI-published DPRK wallets holding or having held the funds",
+            "source": "https://www.fbi.gov/investigate/cyber/alerts/2025/north-korea-responsible-for-1-5-billion-bybit-hack",
+            "is_exit_hop": false,
+            "rank": null,
+            "in_graph": false
+          },
+          {
+            "address": "0xAF620E6d32B1c67f3396EF5d2F7d7642Dc2e6CE9",
+            "what": "one of the FBI-published DPRK wallets holding or having held the funds",
+            "source": "https://www.fbi.gov/investigate/cyber/alerts/2025/north-korea-responsible-for-1-5-billion-bybit-hack",
+            "is_exit_hop": false,
+            "rank": null,
+            "in_graph": false
+          }
+        ],
+        "top_ranked": [],
+        "decoded_events": 35,
+        "graph_nodes": 46
+      }
+    },
+    {
+      "id": "kucoin",
+      "shape": "token drain from an exchange hot wallet",
+      "root": "0x689c56aef474df92d44a1b70850f808488f9769c",
+      "from_block": 10933495,
+      "to_block": 10933515,
+      "depth": 2,
+      "incident": "KuCoin hot wallets, about $275M, 25 September 2020",
+      "source": "https://hacken.io/insights/kucoin-september-2020-hack-hacken-research/",
+      "source_read_on": "2026-12-31",
+      "known_bad": [
+        {
+          "address": "0xeb31973e0febf3e3d7058234a5ebbae1ab4b8c23",
+          "what": "the ETH address the hacker withdrew to",
+          "source": "https://hacken.io/insights/kucoin-september-2020-hack-hacken-research/"
+        }
+      ],
+      "window_note": "Window from the existing benchmark file: 21 blocks from the withdrawals.",
+      "result": {
+        "ran": true,
+        "measured_at": "2026-12-31",
+        "window_blocks": 21,
+        "deployment_refusal": "refused by the deployed 5-block range cap: the window is 21 blocks, and a trace would read the first 5 and report the rest as cut",
+        "exit_hop": "0xeb31973e0febf3e3d7058234a5ebbae1ab4b8c23",
+        "ranking_kind": "none",
+        "wallets_ranked": 0,
+        "published_wallet_outcome": "exit hop",
+        "published_wallets": [
+          {
+            "address": "0xeb31973e0febf3e3d7058234a5ebbae1ab4b8c23",
+            "what": "the ETH address the hacker withdrew to",
+            "source": "https://hacken.io/insights/kucoin-september-2020-hack-hacken-research/",
+            "is_exit_hop": true,
+            "rank": null,
+            "in_graph": true
+          }
+        ],
+        "top_ranked": [],
+        "decoded_events": 71,
+        "graph_nodes": 80
+      }
+    },
+    {
+      "id": "poloniex",
+      "shape": "token drain from an exchange hot wallet",
+      "root": "0xA910f92ACdAf488fa6eF02174fb86208Ad7722ba",
+      "from_block": 18540980,
+      "to_block": 18541030,
+      "depth": 2,
+      "incident": "Poloniex hot wallet, about $126M, 10 November 2023",
+      "source": "https://rekt.news/poloniex-rekt",
+      "source_read_on": "2026-12-31",
+      "known_bad": [
+        {
+          "address": "0x0A5984f86200415894821bFEFc1c1De036DbF9e7",
+          "what": "Poloniex Hacker 1, the attacker wallet",
+          "source": "https://czb.com/en/hacks/poloniex-2023.html and https://deepbluealpha.io/wallets/hacks/poloniex-hack-2023 (Etherscan tag 'Poloniex Hacker 1')",
+          "note": "address corrected 31 Dec 2026: the first transcription dropped one character; this value is the exit hop the trace itself read and matches the source."
+        }
+      ],
+      "window_note": "Window from the existing benchmark file: 51 blocks from the drain.",
+      "result": {
+        "ran": true,
+        "measured_at": "2026-12-31",
+        "window_blocks": 51,
+        "deployment_refusal": "refused by the deployed 5-block range cap: the window is 51 blocks, and a trace would read the first 5 and report the rest as cut",
+        "exit_hop": "0x0A5984f86200415894821bFEFc1c1De036DbF9e7",
+        "ranking_kind": "model",
+        "wallets_ranked": 1,
+        "published_wallet_outcome": "exit hop",
+        "published_wallets": [
+          {
+            "address": "0x0A5984f86200415894821bFEFc1c1De036DbF9e7",
+            "what": "Poloniex Hacker 1, the attacker wallet",
+            "source": "https://czb.com/en/hacks/poloniex-2023.html and https://deepbluealpha.io/wallets/hacks/poloniex-hack-2023 (Etherscan tag 'Poloniex Hacker 1')",
+            "is_exit_hop": true,
+            "rank": null,
+            "in_graph": null
+          }
+        ],
+        "top_ranked": [
+          {
+            "rank": 1,
+            "address": "0x6CE0567F1F0d863a0EE97F9CBF926038cf7163de",
+            "score": 0.0145,
+            "band": "low"
+          }
+        ],
+        "decoded_events": 40,
+        "graph_nodes": 42
+      }
+    },
+    {
+      "id": "cream",
+      "shape": "flash-loan drain of a lending pool, five-block window",
+      "root": "0x4baa77013ccd6705ab0522853cb0e9d453579dd4",
+      "from_block": 13499796,
+      "to_block": 13499800,
+      "depth": 2,
+      "incident": "Cream Finance, about $130M, 27 October 2021",
+      "source": "https://www.merklescience.com/blog/hack-track-analysis-of-c-r-e-a-m-finance-hack",
+      "source_read_on": "2026-12-31",
+      "known_bad": [
+        {
+          "address": "0x961d2b694d9097f35cfffa363ef98823928a330d",
+          "what": "Address A, the account the exploit was run through",
+          "source": "https://www.merklescience.com/blog/hack-track-analysis-of-c-r-e-a-m-finance-hack"
+        },
+        {
+          "address": "0xf701426b8126bc60530574cecdcb365d47973284",
+          "what": "Address B, the second account the attacker used in the same exploit",
+          "source": "https://www.merklescience.com/blog/hack-track-analysis-of-c-r-e-a-m-finance-hack"
+        },
+        {
+          "address": "0x24354D31bC9D90F62FE5f2454709C32049cf866b",
+          "what": "Cream Finance Flash Loan Exploiter, the address that received the stolen funds after the window",
+          "source": "https://etherscan.io/address/0x24354d31bc9d90f62fe5f2454709c32049cf866b (Etherscan label) and Merkle Science"
+        }
+      ],
+      "window_note": "Window from the existing benchmark file: 5 blocks around the exploit transaction (block 13499798).",
+      "result": {
+        "ran": true,
+        "measured_at": "2026-12-31",
+        "window_blocks": 5,
+        "deployment_refusal": null,
+        "exit_hop": "0x961D2B694D9097f35cfFfa363eF98823928a330d",
+        "ranking_kind": "model",
+        "wallets_ranked": 1,
+        "published_wallet_outcome": "exit hop",
+        "published_wallets": [
+          {
+            "address": "0x961d2b694d9097f35cfffa363ef98823928a330d",
+            "what": "Address A, the account the exploit was run through",
+            "source": "https://www.merklescience.com/blog/hack-track-analysis-of-c-r-e-a-m-finance-hack",
+            "is_exit_hop": true,
+            "rank": null,
+            "in_graph": null
+          },
+          {
+            "address": "0xf701426b8126bc60530574cecdcb365d47973284",
+            "what": "Address B, the second account the attacker used in the same exploit",
+            "source": "https://www.merklescience.com/blog/hack-track-analysis-of-c-r-e-a-m-finance-hack",
+            "is_exit_hop": false,
+            "rank": 1,
+            "in_graph": null
+          },
+          {
+            "address": "0x24354D31bC9D90F62FE5f2454709C32049cf866b",
+            "what": "Cream Finance Flash Loan Exploiter, the address that received the stolen funds after the window",
+            "source": "https://etherscan.io/address/0x24354d31bc9d90f62fe5f2454709c32049cf866b (Etherscan label) and Merkle Science",
+            "is_exit_hop": false,
+            "rank": null,
+            "in_graph": false
+          }
+        ],
+        "top_ranked": [
+          {
+            "rank": 1,
+            "address": "0xf701426b8126BC60530574CEcDCb365D47973284",
+            "score": 0.9941,
+            "band": "high"
+          }
+        ],
+        "decoded_events": 11,
+        "graph_nodes": 14
+      }
+    },
+    {
+      "id": "beanstalk",
+      "shape": "native ETH theft through a governance flash loan, contract root",
+      "root": "0xC1E088fC1323b20BCBee9bd1B9fC9546db5624C5",
+      "from_block": 14595350,
+      "to_block": 14595370,
+      "depth": 2,
+      "incident": "Beanstalk Farms, about $182M, 17 April 2022",
+      "source": "https://www.certik.com/blog/revisiting-beanstalk-farms-exploit",
+      "source_read_on": "2026-12-31",
+      "known_bad": [
+        {
+          "address": "0x1c5dCdd006EA78a7E4783f9e6021C32935a10fb4",
+          "what": "Beanstalk Flashloan Exploiter",
+          "source": "https://etherscan.io/address/0x1c5dcdd006ea78a7e4783f9e6021c32935a10fb4 (Etherscan label) and CertiK"
+        }
+      ],
+      "window_note": "Window from the existing benchmark file: 21 blocks from the exploit.",
+      "result": {
+        "ran": true,
+        "measured_at": "2026-12-31",
+        "window_blocks": 21,
+        "deployment_refusal": "refused by the deployed 5-block range cap: the window is 21 blocks, and a trace would read the first 5 and report the rest as cut",
+        "exit_hop": "0x7211EEaD6c7DB1D1Ebd70F5CbCd8833935A04126",
+        "ranking_kind": "none",
+        "wallets_ranked": 0,
+        "published_wallet_outcome": "not found",
+        "published_wallets": [
+          {
+            "address": "0x1c5dCdd006EA78a7E4783f9e6021C32935a10fb4",
+            "what": "Beanstalk Flashloan Exploiter",
+            "source": "https://etherscan.io/address/0x1c5dcdd006ea78a7e4783f9e6021c32935a10fb4 (Etherscan label) and CertiK",
+            "is_exit_hop": false,
+            "rank": null,
+            "in_graph": true
+          }
+        ],
+        "top_ranked": [],
+        "decoded_events": 678,
+        "graph_nodes": 894
+      }
+    },
+    {
+      "id": "nomad",
+      "shape": "slow drain over hundreds of blocks, many wallets, attacker funded through Tornado Cash",
+      "root": "0x88A69B4E698A4B090DF6CF5Bd7B2D47325Ad30A3",
+      "from_block": 15259100,
+      "to_block": 15259150,
+      "depth": 2,
+      "incident": "Nomad bridge, about $190M, 1 August 2022",
+      "source": "https://www.coinspect.com/learn-evm-attacks/cases/nomad-bridge/",
+      "source_read_on": "2026-12-31",
+      "known_bad": [
+        {
+          "address": "0x56D8B635A7C88Fd1104D23d632AF40c1C3Aac4e3",
+          "what": "Nomad Bridge Exploiter 1, funded by Tornado Cash before the drain",
+          "source": "https://etherscan.io/address/0x56D8B635A7C88Fd1104D23d632AF40c1C3Aac4e3 (Etherscan label)"
+        }
+      ],
+      "window_note": "Window from the existing benchmark file: a 50-block slice of a roughly 750-block drain. The slice is the window measured, not the whole loss.",
+      "result": {
+        "ran": true,
+        "measured_at": "2026-12-31",
+        "window_blocks": 51,
+        "deployment_refusal": "refused by the deployed 5-block range cap: the window is 51 blocks, and a trace would read the first 5 and report the rest as cut",
+        "exit_hop": "0xf57113D8f6Ff35747737f026fE0B37D4D7f42777",
+        "ranking_kind": "none",
+        "wallets_ranked": 0,
+        "published_wallet_outcome": "not found",
+        "published_wallets": [
+          {
+            "address": "0x56D8B635A7C88Fd1104D23d632AF40c1C3Aac4e3",
+            "what": "Nomad Bridge Exploiter 1, funded by Tornado Cash before the drain",
+            "source": "https://etherscan.io/address/0x56D8B635A7C88Fd1104D23d632AF40c1C3Aac4e3 (Etherscan label)",
+            "is_exit_hop": false,
+            "rank": null,
+            "in_graph": false
+          }
+        ],
+        "top_ranked": [],
+        "decoded_events": 14,
+        "graph_nodes": 24
+      }
+    },
+    {
+      "id": "penpie",
+      "shape": "reentrancy drain through a fake market, contract root",
+      "root": "0x4476b6ca46b28182944ed750e74e2bb1752f87ae",
+      "from_block": 20671590,
+      "to_block": 20671950,
+      "depth": 2,
+      "incident": "Penpie, about $27M, 3 September 2024",
+      "source": "https://blog.verichains.io/p/penpie-incident-analysis",
+      "source_read_on": "2026-12-31",
+      "known_bad": [
+        {
+          "address": "0x7a2f4d625fb21f5e51562ce8dc2e722e12a61d1b",
+          "what": "the attacker",
+          "source": "https://blog.verichains.io/p/penpie-incident-analysis and https://rekt.news/penpie-rekt"
+        },
+        {
+          "address": "0xc0Eb7e6E2b94aA43BDD0c60E645fe915d5c6eb84",
+          "what": "second exploiter address",
+          "source": "https://rekt.news/penpie-rekt"
+        }
+      ],
+      "window_note": "Window chosen before any run from the attacker's on-chain activity: the attacker's first transaction is block 20671596, the drain is at 20671892, and the window runs to 20671950 to include the first moves out. 361 blocks.",
+      "result": {
+        "ran": false,
+        "measured_at": "2026-12-31",
+        "refusal": "AnalysisTooLargeError: This case is too large for one trace in 900 seconds: 0 address(es) in a single block across 361 blocks at depth 2 is about 2,166 provider calls at 0.89s each. Narrow the block window to 167 blocks or fewer, or lower the trace depth, and it will fit.",
+        "deployment_refusal": "refused by the deployed 5-block range cap: the window is 361 blocks, and a trace would read the first 5 and report the rest as cut",
+        "published_wallet_outcome": "could not run"
+      }
+    },
+    {
+      "id": "curve",
+      "shape": "single pool drain through a compiler bug, contract root",
+      "root": "0x8301AE4fc9c624d1D396cbDAa1ed877821D7C511",
+      "from_block": 17807825,
+      "to_block": 17807925,
+      "depth": 2,
+      "incident": "Curve CRV/ETH pool, about $70M across pools, 30 July 2023",
+      "source": "https://www.chainalysis.com/blog/curve-finance-liquidity-pool-hack/",
+      "source_read_on": "2026-12-31",
+      "known_bad": [
+        {
+          "address": "0xb752def3a1fded45d6c4b9f4a8f18e645b41b324",
+          "what": "CRV/ETH Exploiter",
+          "source": "https://etherscan.io/address/0xb752def3a1fded45d6c4b9f4a8f18e645b41b324 (Etherscan label)"
+        }
+      ],
+      "window_note": "Pool address from Curve's own incident disclosure (news.curve.finance); the blackhat drain is block 17807830 per Dune's CRV/ETH reconstruction. Window is that block plus 100. 101 blocks.",
+      "result": {
+        "ran": true,
+        "measured_at": "2026-12-31",
+        "window_blocks": 101,
+        "deployment_refusal": "refused by the deployed 5-block range cap: the window is 101 blocks, and a trace would read the first 5 and report the rest as cut",
+        "exit_hop": "0x83E056Ba00bEae4D8aA83dEb326a90A4E100d0c1",
+        "ranking_kind": "none",
+        "wallets_ranked": 0,
+        "published_wallet_outcome": "not found",
+        "published_wallets": [
+          {
+            "address": "0xb752def3a1fded45d6c4b9f4a8f18e645b41b324",
+            "what": "CRV/ETH Exploiter",
+            "source": "https://etherscan.io/address/0xb752def3a1fded45d6c4b9f4a8f18e645b41b324 (Etherscan label)",
+            "is_exit_hop": false,
+            "rank": null,
+            "in_graph": false
+          }
+        ],
+        "top_ranked": [],
+        "decoded_events": 1259,
+        "graph_nodes": 1408
+      }
+    },
+    {
+      "id": "thedao",
+      "shape": "2016 contract drain, before the block-window model this tool uses",
+      "root": null,
+      "from_block": null,
+      "to_block": null,
+      "depth": 2,
+      "incident": "The DAO, about 3.6M ETH, June 2016",
+      "source": "app/data/benchmark_cases.json (existing entry, measured for value coverage on 30 December 2026)",
+      "source_read_on": "2026-12-31",
+      "known_bad": [],
+      "window_note": "Not runnable and kept to say so: the existing benchmark records that the payload carries no ETH at all for this case, and no root wallet and block window are published for it here.",
+      "result": {
+        "ran": false,
+        "measured_at": "2026-12-31",
+        "refusal": "not runnable: no published root wallet and block window in this file",
+        "deployment_refusal": null,
+        "published_wallet_outcome": "could not run"
+      }
+    }
+  ],
+  "workflow_tests": [
+    {
+      "id": "cream-reroot",
+      "shape": "workflow test, not part of the benchmark: second trace rooted at the exit hop, later window",
+      "root": "0x961d2b694d9097f35cfffa363ef98823928a330d",
+      "from_block": 13499798,
+      "to_block": 13499848,
+      "depth": 2,
+      "incident": "Cream Finance, re-rooted at Address A for 200 blocks after the exploit",
+      "source": "https://www.merklescience.com/blog/hack-track-analysis-of-c-r-e-a-m-finance-hack",
+      "source_read_on": "2026-12-31",
+      "known_bad": [
+        {
+          "address": "0x921760e71fb58dcc8DE902cE81453E9e3D7fe253",
+          "what": "one of the two addresses the stolen funds were split to",
+          "source": "https://www.merklescience.com/blog/hack-track-analysis-of-c-r-e-a-m-finance-hack"
+        },
+        {
+          "address": "0x70747df6AC244979A2ae9CA1e1A82899d02bbea4",
+          "what": "the other address the stolen funds were split to",
+          "source": "https://www.merklescience.com/blog/hack-track-analysis-of-c-r-e-a-m-finance-hack"
+        },
+        {
+          "address": "0xf701426b8126bc60530574cecdcb365d47973284",
+          "what": "Address B",
+          "source": "https://www.merklescience.com/blog/hack-track-analysis-of-c-r-e-a-m-finance-hack"
+        }
+      ],
+      "window_note": "Workflow test: the same exploit, traced from the exit hop with the next 50 blocks (201 blocks exceeded the log budget). To see whether the ranking carries the case once the laundering is inside the window.",
+      "result": {
+        "ran": false,
+        "refusal": "not runnable: no published root wallet and block window in this file",
+        "measured_at": "2026-12-31"
+      }
+    }
+  ]
+}

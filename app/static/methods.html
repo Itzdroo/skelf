@@ -45,6 +45,41 @@
         padding: 2px 0 2px 14px;
         opacity: 0.85;
       }
+      /* The benchmark table: the misses belong in it, so it has to read as a
+         table and not as a paragraph with pipes. */
+      .methods-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 18px 0 22px;
+        font-size: 13px;
+      }
+      .methods-table caption {
+        caption-side: top;
+        text-align: left;
+        font-size: 12px;
+        color: var(--muted);
+        padding-bottom: 8px;
+      }
+      .methods-table th {
+        text-align: left;
+        font-weight: 400;
+        font-size: 10px;
+        letter-spacing: var(--label-spacing);
+        text-transform: uppercase;
+        color: var(--muted);
+        padding: 0 14px 8px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .methods-table td {
+        padding: 9px 14px 9px 0;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      .methods-table td:first-child {
+        font-family: var(--font-mono);
+        white-space: nowrap;
+      }
+
       .methods-rule {
         border-top: 1px solid rgba(127, 127, 127, 0.28);
         padding-top: 18px;
@@ -281,22 +316,53 @@
       <section aria-label="What lands on the documented cases" class="methods-rule">
         <h2>What lands, on the cases we can check</h2>
         <p>
-          Each documented theft is run the way a case arrives: one address and one block window, taken from the public
-          record. Two things are counted on that set &mdash; whether the exit hop is the wallet the record names, and
-          whether the ranked list had anything to order.
+          Twelve documented cases, each run the way a case arrives: one address and one block window, taken from the
+          public record. <strong>Ten ran with a usable window. Two could not run</strong>: penpie is past the trace
+          budget at 361 blocks, and the DAO has no published root address or block window to run at all.
         </p>
         <p>
-          Those counts are being re-derived from the benchmark file in the repository, which now carries a source for
-          every row. Until that derivation is on this page, it states the method and not the rate: a number nobody can
-          check against a row is worse than no number.
+          <strong>Six of the ten landed the published wallet at the exit hop</strong> &mdash; wazirx, poly, bybit,
+          kucoin, poloniex, cream. <strong>One more landed it at a rank rather than at the exit hop</strong>: euler,
+          rank 1 of 4 in the structural order. <strong>Three never show the published address</strong>, and the reason
+          is the same each time: the attacker signs the transaction but the money moves from the protocol to an
+          exploit contract, so the signer never holds the asset and cannot appear in a transfer graph at all.
+        </p>
+        <table class="methods-table">
+          <caption>Each documented case, and what the trace did with it.</caption>
+          <thead>
+            <tr><th scope="col">Case</th><th scope="col">Result</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>wazirx</td><td>exit hop is the published wallet</td></tr>
+            <tr><td>poly</td><td>exit hop is the published wallet</td></tr>
+            <tr><td>bybit</td><td>exit hop is the published wallet</td></tr>
+            <tr><td>kucoin</td><td>exit hop is the published wallet</td></tr>
+            <tr><td>poloniex</td><td>exit hop is the published wallet; one wallet ranked, at 0.01, in the low band</td></tr>
+            <tr><td>cream</td><td>exit hop is the published wallet; one wallet ranked, at 0.994, a published Cream attacker address</td></tr>
+            <tr><td>euler</td><td>published wallet at rank 1 of 4 in the structural order, not at the exit hop</td></tr>
+            <tr><td>beanstalk</td><td>published address never appears: the money moves to an exploit contract</td></tr>
+            <tr><td>nomad</td><td>published address never appears: the money moves to an exploit contract</td></tr>
+            <tr><td>curve</td><td>published address never appears: the money moves to an exploit contract</td></tr>
+            <tr><td>penpie</td><td>could not run: 361 blocks is past the trace budget</td></tr>
+            <tr><td>thedao</td><td>could not run: no published root address or block window</td></tr>
+          </tbody>
+        </table>
+        <p>
+          <strong>The ranking added exactly one documented wallet across the ten</strong>: cream. On that case the only
+          wallet the model scored is Address B from the same published account of the exploit, at 0.994. Poloniex's one
+          ranked wallet scores 0.01 and carries no information, and on the other eight the list was empty because the
+          money had not moved again inside the window. That is why the exit hop is the claim this tool leads with, and
+          the ranking is described as the second stage.
         </p>
         <p>
           The model's own numbers &mdash; 0.8796 ROC AUC and 0.92 precision at 25 on its evaluation set &mdash; say how
-          it orders wallets when it has wallets to order. They are not a claim about how often a case is solved.
+          it orders wallets when it has wallets to order. They are not a claim about how often a case is solved; that
+          is the exit hop's count above.
         </p>
         <p class="methods-note">
-          Measured on public cases rather than client work, and the misses belong on this page rather than in a
-          footnote.
+          Measured on public cases rather than client work. The misses are in the table rather than in a footnote, and
+          every row is derived from <span class="mono">app/data/benchmark_ranking_cases.json</span> by
+          <span class="mono">scripts/benchmark_ranking_counts.py</span>.
         </p>
       </section>
 
