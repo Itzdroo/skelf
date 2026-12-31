@@ -257,26 +257,14 @@ class IngestionEngine:
             )
             return
         result.warnings.extend(warnings)
-        if status == HISTORY_READ_ERROR:
-            result.warnings.append(
-                "No token transfers in this window, and the native ETH read could not be completed: the "
-                "provider refused it. An empty trace here may be a read that failed rather than a quiet window."
+        result.warnings.append(
+            native_warning(
+                status=status,
+                raw_logs=result.raw_logs,
+                requested_from=requested_from,
+                native_to=native_to,
             )
-        elif result.raw_logs:
-            # The token read found transfers, so this window is not empty and the
-            # "nothing here" sentence was a lie printed under a full case: it told
-            # a buyer their trace had found nothing while the page above it showed
-            # 46 nodes and a ranked list. What is true is narrower - the native
-            # pass added nothing to a case that is made of tokens.
-            result.warnings.append(
-                f"The native ETH read found no movements of the chain's own coin in blocks "
-                f"{requested_from}-{native_to}; the token transfers above are the case."
-            )
-        else:
-            result.warnings.append(
-                f"No token transfers and no native ETH movements involving this address in blocks "
-                f"{requested_from}-{native_to}."
-            )
+        )
 
     def _trace_native(
         self,
@@ -764,3 +752,40 @@ def extract_transfer_neighbors(log: dict[str, Any]) -> list[str]:
         if len(normalized) == 64:
             neighbors.append("0x" + normalized[-40:])
     return neighbors
+
+def native_warning(*, status: str, raw_logs: int, requested_from: int, native_to: int) -> str:
+    """What to say when the native read added nothing to this case.
+
+    The first version led with "No token transfers in this window" whenever the
+    provider refused the native read, whatever the token read had found. On the
+    Swerve corpus case that sentence was printed under a graph built from 88
+    decoded transfers, and the corpus scorer then recorded the miss as "the token
+    read returned nothing", which is the opposite of what happened. A case that
+    already has transfers says which read failed, and says only that.
+    """
+
+    if status == HISTORY_READ_ERROR:
+        if raw_logs:
+            return (
+                f"The chain's own coin could not be read in blocks {requested_from}-{native_to}: the provider "
+                "refused that read. The token transfers above are the case, and any value total here is a "
+                "floor rather than a whole."
+            )
+        return (
+            "No token transfers in this window, and the native ETH read could not be completed: the "
+            "provider refused it. An empty trace here may be a read that failed rather than a quiet window."
+        )
+    if raw_logs:
+        # The token read found transfers, so this window is not empty and the
+        # "nothing here" sentence was a lie printed under a full case: it told a
+        # buyer their trace had found nothing while the page above it showed 46
+        # nodes and a ranked list. What is true is narrower - the native pass
+        # added nothing to a case that is made of tokens.
+        return (
+            f"The native ETH read found no movements of the chain's own coin in blocks "
+            f"{requested_from}-{native_to}; the token transfers above are the case."
+        )
+    return (
+        f"No token transfers and no native ETH movements involving this address in blocks "
+        f"{requested_from}-{native_to}."
+    )
