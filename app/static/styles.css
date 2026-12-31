@@ -149,9 +149,11 @@ html[data-theme="dense"] .brand h1 {
 
 html[data-theme="editorial"] .app-shell {
   /* The left column holds the address field, and a 42-character address at the
-     field's own 12px mono needs about 303px: at 300px the last characters were
-     outside the box on a desktop, the same clipping the phone had. */
-  grid-template-columns: 340px minmax(0, 1fr) 420px;
+     field's own 12px mono needs about 303px. The field sits inside the column's
+     own padding, so the column has to clear the address plus that padding: at
+     300px the last characters were outside the box on a desktop, the same
+     clipping the phone had, and 340px still left the field at 288. */
+  grid-template-columns: 370px minmax(0, 1fr) 420px;
   padding: 30px 44px 60px;
 }
 
