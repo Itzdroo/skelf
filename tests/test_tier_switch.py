@@ -183,3 +183,31 @@ def test_the_pages_carry_the_approved_words_and_nothing_stronger() -> None:
     assert CONSENT.split(".")[0] in squashed(subscription)
     assert "Do not paste a real client's confidential details yet, there is no signed agreement in place." in squashed(subscription)
     assert "Free during beta" in squashed(pricing)
+
+
+def test_the_page_reads_back_the_tier_the_account_holds(monkeypatch, tmp_path, store) -> None:
+    """A person who submits and then reads "Free" concludes it did not work."""
+
+    monkeypatch.setattr(routes, "user_for_token", lambda settings, token: {"email": "someone@example.com"})
+    app = _app_with(monkeypatch, tmp_path, store)
+    routes._lifted_accounts.clear()
+
+    with TestClient(app) as http:
+        http.cookies.set("skelf_session", "refresh-token-value")
+        assert http.get("/api/tier-switch/me").json()["tier"] is None
+        assert http.post("/api/tier-switch", json=_body(tier="investigator")).status_code == 201
+        held = http.get("/api/tier-switch/me").json()
+        assert held["tier"] == "investigator"
+        assert held["cap_lifted"] is True
+
+        removed = http.delete("/api/tier-switch/me").json()
+        assert removed["deleted"] is True
+        assert http.get("/api/tier-switch/me").json()["tier"] is None
+
+    assert store.tier_switch_summary()["count"] == 0
+    key = "account:" + __import__("hashlib").sha256(b"refresh-token-value").hexdigest()[:16]
+    routes._daily_traces.clear()
+    assert [routes.daily_trace_limited(key) for _ in range(3)] == [False, False, False]
+    assert routes.daily_trace_limited(key) is True, "deleting the switch did not put the cap back"
+    routes._daily_traces.clear()
+    routes._lifted_accounts.clear()

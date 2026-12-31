@@ -442,6 +442,48 @@ async def request_tier_switch(
     }
 
 
+@router.get("/tier-switch/me")
+async def my_tier_switch(
+    request: Request,
+    analytics: AnalyticsStore = Depends(get_analytics),
+) -> dict[str, object]:
+    """What this account holds, so the page can read back what it stored."""
+
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        raise HTTPException(status_code=401, detail={"message": "Not signed in", "details": {"sign_in": True}})
+    account_key = "account:" + hashlib.sha256(token.encode()).hexdigest()[:16]
+    switch = await run_in_threadpool(analytics.tier_switch_for, account_key)
+    if switch is None:
+        return {"signed_in": True, "tier": None, "cap_lifted": False}
+    return {
+        "signed_in": True,
+        "tier": switch["tier"],
+        "email": switch["email"],
+        "created_at": switch["created_at"],
+        "cap_lifted": True,
+    }
+
+
+@router.delete("/tier-switch/me")
+async def delete_my_tier_switch(
+    request: Request,
+    analytics: AnalyticsStore = Depends(get_analytics),
+) -> dict[str, object]:
+    """Delete this account's switch, which is what the consent line promises."""
+
+    global _lifted_loaded
+
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        raise HTTPException(status_code=401, detail={"message": "Not signed in", "details": {"sign_in": True}})
+    account_key = "account:" + hashlib.sha256(token.encode()).hexdigest()[:16]
+    deleted = await run_in_threadpool(analytics.delete_tier_switch, account_key)
+    _lifted_accounts.discard(account_key)
+    _lifted_loaded = True
+    return {"deleted": deleted, "tier": None, "cap_lifted": False}
+
+
 @router.get("/tier-switch")
 async def tier_switch_report(
     request: Request,

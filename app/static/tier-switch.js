@@ -32,6 +32,37 @@ document.querySelectorAll("[data-request-tier]").forEach((button) => {
   button.addEventListener("click", () => chooseTier(button.dataset.requestTier));
 });
 
+
+// What the account holds has to be readable on the page, not only in the
+// response: a person who submits and then reads "Your tier: Free" concludes the
+// request did not work, whatever the response said.
+function applyStanding(tier) {
+  const standing = document.getElementById("standing-tier");
+  const name = document.getElementById("standing-tier-name");
+  const note = document.getElementById("standing-note");
+  if (!tier) return;
+  if (standing) standing.hidden = false;
+  if (name) name.textContent = `${TIER_NAMES[tier] || tier} (beta)`;
+  if (note) {
+    note.hidden = false;
+    note.textContent =
+      `Beta access: ${TIER_NAMES[tier] || tier}, free while Skelf is early, with no daily cap. ` +
+      "Deeper passes, the signer read, exports and saved cases are still being built.";
+  }
+}
+
+async function readStanding() {
+  try {
+    const response = await fetch("/api/tier-switch/me", { credentials: "same-origin" });
+    if (!response.ok) return null;
+    const body = await response.json();
+    if (body && body.tier) applyStanding(body.tier);
+    return body;
+  } catch (error) {
+    return null;
+  }
+}
+
 async function whoAmI() {
   try {
     const response = await fetch("/api/auth/me", { credentials: "same-origin" });
@@ -54,6 +85,7 @@ async function start() {
   if (signIn) signIn.hidden = true;
   if (emailInput) emailInput.value = me.email || "";
   if (form) form.hidden = false;
+  await readStanding();
   const params = new URLSearchParams(window.location.search);
   chooseTier(params.get("tier"));
 }
@@ -81,6 +113,7 @@ if (form) {
       if (result) {
         result.hidden = false;
         if (response.ok) {
+          applyStanding(body.tier);
           result.textContent =
             `Requested. ${TIER_NAMES[body.tier] || body.tier} beta access is on this account, and the three-a-day ` +
             `cap is lifted. It does not unlock deeper passes, the signer read, exports or saved cases yet, because ` +

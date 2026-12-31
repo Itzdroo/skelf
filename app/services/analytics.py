@@ -370,6 +370,67 @@ class AnalyticsStore:
             "latest": switches[0]["created_at"] if switches else None,
         }
 
+    def tier_switch_for(self, account_key: str) -> dict[str, object] | None:
+        """The switch this account holds, or None.
+
+        The page has to be able to read back the tier it just stored: a person
+        who submits and then sees "Free" concludes the request did not work,
+        whatever the response said.
+        """
+
+        columns = "id, email, name, organisation, tier, case_note, created_at"
+        if self.database_url:
+            import psycopg
+
+            with psycopg.connect(self.database_url) as connection:
+                row = connection.execute(
+                    f"select {columns} from tier_switches where account_key = %s", (account_key,)
+                ).fetchone()
+                if row is None:
+                    return None
+                return {
+                    "id": row[0],
+                    "email": row[1],
+                    "name": row[2],
+                    "organisation": row[3],
+                    "tier": row[4],
+                    "case_note": row[5],
+                    "created_at": row[6].isoformat(),
+                }
+        with self._sqlite() as connection:
+            row = connection.execute(
+                f"select {columns} from tier_switches where account_key = ?", (account_key,)
+            ).fetchone()
+            if row is None:
+                return None
+            return {
+                "id": row[0],
+                "email": row[1],
+                "name": row[2],
+                "organisation": row[3],
+                "tier": row[4],
+                "case_note": row[5],
+                "created_at": row[6],
+            }
+
+    def delete_tier_switch(self, account_key: str) -> bool:
+        """Remove this account's switch, and with it the lifted cap.
+
+        The consent line promises that replying to the email gets the record
+        deleted, so there is a real delete behind that promise and not a note to
+        remember to do it by hand.
+        """
+
+        if self.database_url:
+            import psycopg
+
+            with psycopg.connect(self.database_url) as connection:
+                cursor = connection.execute("delete from tier_switches where account_key = %s", (account_key,))
+                return (cursor.rowcount or 0) > 0
+        with self._sqlite() as connection:
+            cursor = connection.execute("delete from tier_switches where account_key = ?", (account_key,))
+            return (cursor.rowcount or 0) > 0
+
     def lifted_account_keys(self) -> list[str]:
         """Every account a switch has already lifted the daily cap for."""
 
