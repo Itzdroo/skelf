@@ -1024,6 +1024,19 @@ function provenanceLines(payload) {
     }
   }
 
+  // What the trace reads at all. Every wallet in a case was found by a transfer
+  // this trace read, so a wallet that only signed a transaction is absent from
+  // it. Left unsaid, that absence reads as a finding - "we looked at the way out
+  // and there was nothing there" - when it is a limit of the read. The sentence
+  // is unconditional for the same reason: a case with nothing else to declare
+  // still has to say which question it did not ask.
+  const signerRead = Boolean(payload?.metadata?.signer_read);
+  lines.push(
+    signerRead
+      ? "This case was read from transfers and from the signatures on them, so a wallet that only signed is here when it signed a transfer this trace read."
+      : "This case was read from transfers only. A wallet that only signed a transaction, and neither sent nor received a transfer of its own, is not in it: a way out of the wallet that leaves as a signature alone does not appear here.",
+  );
+
   if (conservation) {
     const token = tokenLabel(conservation.token_symbol);
     const needing = Number(conservation.wallets_needing_opening_balance) || 0;
