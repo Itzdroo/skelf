@@ -401,7 +401,13 @@ def value_read_rows(events) -> list[ValueReadRow]:
 class FlowAnalyzer:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        self.cache = AnalysisCache(settings.persistence_path, ttl_seconds=settings.cache_ttl_seconds)
+        # The cache follows the deployment: with a database it lives there and
+        # survives a restart, which is what makes a warm case worth warming.
+        self.cache = AnalysisCache(
+            settings.persistence_path,
+            ttl_seconds=settings.cache_ttl_seconds,
+            database_url=settings.database_url,
+        )
         self.cases = CaseStore(settings.persistence_path)
         self.watchlist = WatchlistStore(settings.persistence_path)
         self.exchange_registry = ExchangeRegistry(

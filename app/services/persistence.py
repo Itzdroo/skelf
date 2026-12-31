@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -14,19 +15,63 @@ SCHEMA_VERSION = "tool-b-cache-v2-feature-store-v1"
 
 
 class AnalysisCache:
-    def __init__(self, db_path: Path, *, ttl_seconds: int) -> None:
+    """The analysis cache, in Postgres when the deployment has a database.
+
+    On Render the container disk is ephemeral, so a cache in a SQLite file dies
+    with the container: every restart paid the full trace again, and the warm
+    case the keep-warm job maintains was gone before the next visitor arrived.
+    With DATABASE_URL set the rows live in the database and survive a restart;
+    without one this is the same SQLite file as before, which is what tests and a
+    local run use.
+    """
+
+    def __init__(self, db_path: Path, *, ttl_seconds: int, database_url: str | None = None) -> None:
         self.db_path = db_path
         self.ttl_seconds = ttl_seconds
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.database_url = self._normalize_url(database_url)
+        if self.database_url is None:
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        # One connection, kept. Opening one per cache operation put a handshake
+        # in front of every visitor: a read measured 2.9s from a machine an ocean
+        # away from the database, against 0.02s of actual query.
+        self._connection: Any = None
+        self._lock = threading.Lock()
         self._initialize()
+
+    @staticmethod
+    def _normalize_url(url: str | None) -> str | None:
+        if not url:
+            return None
+        if url.startswith("postgres://"):
+            return "postgresql://" + url[len("postgres://"):]
+        return url
+
+    @property
+    def backend(self) -> str:
+        return "postgres" if self.database_url else "sqlite"
+
+    def _run(self, statement: str, params: tuple = (), *, fetch: bool = False):
+        """One statement, on whichever backend this cache was given."""
+
+        if self.database_url:
+            with self._lock:
+                connection = self._postgres()
+                with connection.cursor() as cursor:
+                    cursor.execute(statement.replace("?", "%s"), params)
+                    return cursor.fetchone() if fetch else None
+        with self._connect() as connection:
+            cursor = connection.execute(statement, params)
+            row = cursor.fetchone() if fetch else None
+            connection.commit()
+            return row
 
     def get(self, request: AnalyzeRequest, *, provider_fingerprint: str) -> SankeyPayload | None:
         cache_key = self.cache_key(request, provider_fingerprint=provider_fingerprint)
-        with self._connect() as connection:
-            row = connection.execute(
-                "select created_at, payload_json from analysis_cache where cache_key = ?",
-                (cache_key,),
-            ).fetchone()
+        row = self._run(
+            "select created_at, payload_json from analysis_cache where cache_key = ?",
+            (cache_key,),
+            fetch=True,
+        )
         if row is None:
             return None
         created_at, payload_json = row
@@ -45,29 +90,38 @@ class AnalysisCache:
         payload_json = payload.model_dump_json()
         request_json = json.dumps(self._request_fingerprint(request), sort_keys=True, separators=(",", ":"))
         now = int(time.time())
-        with self._connect() as connection:
-            if self.ttl_seconds > 0:
-                connection.execute(
-                    "delete from analysis_cache where created_at < ?",
-                    (now - self.ttl_seconds,),
-                )
-            connection.execute(
-                """
-                insert into analysis_cache(cache_key, created_at, request_json, payload_json)
-                values (?, ?, ?, ?)
-                on conflict(cache_key) do update set
-                    created_at = excluded.created_at,
-                    request_json = excluded.request_json,
-                    payload_json = excluded.payload_json
-                """,
-                (cache_key, now, request_json, payload_json),
+        if self.ttl_seconds > 0:
+            self._run(
+                "delete from analysis_cache where created_at < ?",
+                (now - self.ttl_seconds,),
             )
-            connection.commit()
+        self._run(
+            """
+            insert into analysis_cache(cache_key, created_at, request_json, payload_json)
+            values (?, ?, ?, ?)
+            on conflict(cache_key) do update set
+                created_at = excluded.created_at,
+                request_json = excluded.request_json,
+                payload_json = excluded.payload_json
+            """,
+            (cache_key, now, request_json, payload_json),
+        )
+
+    def _postgres(self):
+        import psycopg
+
+        if self._connection is None or self._connection.closed:
+            self._connection = psycopg.connect(self.database_url, autocommit=True)
+        return self._connection
+
+    def close(self) -> None:
+        with self._lock:
+            if self._connection is not None and not self._connection.closed:
+                self._connection.close()
+            self._connection = None
 
     def delete(self, cache_key: str) -> None:
-        with self._connect() as connection:
-            connection.execute("delete from analysis_cache where cache_key = ?", (cache_key,))
-            connection.commit()
+        self._run("delete from analysis_cache where cache_key = ?", (cache_key,))
 
     def cache_key(self, request: AnalyzeRequest, *, provider_fingerprint: str) -> str:
         payload: dict[str, Any] = {
@@ -79,6 +133,19 @@ class AnalysisCache:
         return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
     def _initialize(self) -> None:
+        if self.database_url:
+            self._run(
+                """
+                create table if not exists analysis_cache (
+                    cache_key text primary key,
+                    created_at bigint not null,
+                    request_json text not null,
+                    payload_json text not null
+                )
+                """
+            )
+            self._run("create index if not exists idx_analysis_cache_created_at on analysis_cache(created_at)")
+            return
         with self._connect() as connection:
             connection.execute("pragma journal_mode = WAL")
             connection.execute(

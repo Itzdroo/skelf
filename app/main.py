@@ -22,7 +22,7 @@ from app.core.config import STATIC_DIR, Settings
 from app.core.logging_config import configure_structured_logging, request_id_context
 from app.services.alchemy_reread_probe import start_reread_probe
 from app.services.analytics import EVENT_VISIT, AnalyticsStore
-from app.services.pipeline import FlowAnalyzer
+from app.services.pipeline import AnalysisBudget, FlowAnalyzer
 from app.services.token_check import TokenChecker
 
 
@@ -115,6 +115,46 @@ def _start_history_probe(url: str) -> None:
     thread.start()
 
 
+# The case the landing page and the outreach point at. Warming it at boot is what
+# turns the first visitor's wait from a full trace into a cache hit, and the cache
+# is in the database now, so a restart no longer throws the warmth away.
+DOCUMENTED_CASE = {
+    "target": "0x30dadfcbcf672a3be8fb67aacf001d56929ff7ea",
+    "chain": "ethereum",
+    "from_block": 16905890,
+    "to_block": 16905894,
+    "max_depth": 2,
+    "analysis_profile": "incident_response",
+}
+
+
+def _warm_documented_case(analyzer, settings) -> None:
+    """Run the documented case once, off the boot path, and say how it went."""
+
+    if os.getenv("WARM_DOCUMENTED_CASE", "true").lower() not in {"1", "true", "yes", "on"}:
+        logger.info("documented_case_warm skipped=disabled")
+        return
+
+    def warm() -> None:
+        started = time.monotonic()
+        try:
+            from app.models.schemas import AnalyzeRequest
+
+            request = AnalyzeRequest(**DOCUMENTED_CASE)
+            payload = analyzer.analyze(request, AnalysisBudget(float(settings.analysis_timeout_seconds)))
+            logger.info(
+                "documented_case_warm ok=1 seconds=%.1f cache=%s nodes=%s",
+                time.monotonic() - started,
+                payload.metadata.cache_status,
+                payload.metadata.graph_node_count,
+            )
+        except Exception as exc:  # noqa: BLE001 - a warm that fails must not stop the app
+            logger.warning("documented_case_warm ok=0 error=%s", type(exc).__name__)
+
+    thread = threading.Thread(target=warm, name="documented-case-warm", daemon=True)
+    thread.start()
+
+
 def create_app() -> FastAPI:
     configure_structured_logging()
     settings = Settings.from_env()
@@ -126,6 +166,7 @@ def create_app() -> FastAPI:
         app = FastAPI(title="Skelf", version="0.1.0")
     app.state.settings = settings
     app.state.analyzer = FlowAnalyzer(settings)
+    _warm_documented_case(app.state.analyzer, settings)
     if os.getenv("ALCHEMY_HISTORY_PROBE", "false").lower() in {"1", "true", "yes", "on"}:
         _start_history_probe(settings.ethereum_rpc_url)
     start_reread_probe(settings.ethereum_rpc_url)
