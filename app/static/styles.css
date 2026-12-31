@@ -141,7 +141,7 @@ html[data-theme="dense"] .brand h1 {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 330px minmax(0, 1fr) 430px;
+  grid-template-columns: 370px minmax(0, 1fr) 430px;
   align-items: stretch;
   gap: var(--gap);
   padding: 0 28px 40px;
