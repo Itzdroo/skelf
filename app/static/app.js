@@ -656,6 +656,17 @@ function renderMlRisk(ml, metadata = {}) {
   caveat.hidden = !ml.window_only_note;
 
   list.replaceChildren(...(ml.ranking || []).map(renderRankRow));
+  // The band is a false-positive budget, not a severity grade: five rows can all
+  // read "high risk" and still be in an order. The line says where the order
+  // comes from, and it uses the share the caveat already prints rather than a
+  // second copy of the number.
+  const bandShare = /(\d+(?:\.\d+)?)% land in the high band/.exec(PROVISIONAL_SENTENCE);
+  if ((ml.ranking || []).length > 1 && bandShare) {
+    const orderNote = document.createElement("li");
+    orderNote.className = "rank-heading rank-order-note";
+    orderNote.textContent = `Ordered by score, highest first. High risk marks the threshold where ${bandShare[1]}% of ordinary wallets land, so read the order rather than the label.`;
+    list.prepend(orderNote);
+  }
   // A ranking whose top rows are inside the fourth decimal is not ordering
   // anything a reader can act on. Two rows printing the same score under a list
   // that claims to rank them is the contradiction; the sentence states the spread.
@@ -2745,6 +2756,17 @@ function buildReportHtml(payload) {
       ? `<p class="muted">No transfers from this wallet appeared in the blocks read (${escapeHtml(String(metadata.from_block))} - ${escapeHtml(String(metadata.to_block))}), so there is no exit hop to report.</p>`
       : `<p class="muted">No exit hop: every transfer out of the traced wallet landed on an exchange or a contract.</p>`;
 
+  // The freeze fact belongs in the document. The page states it in the freeze
+  // block and the action list carries only the offer, so without this line the
+  // exported file - the copy a buyer keeps and forwards - would offer a letter
+  // without ever saying there is nowhere to send one on this case.
+  const exchangeRolesInCase = (report.protocol_roles || []).filter(
+    (role) => String(role.role || "") === "exchange_candidate",
+  );
+  const freezeLine = exchangeRolesInCase.length
+    ? `<p class="freeze-line">${escapeHtml(countText(exchangeRolesInCase.length, "exchange"))} received funds in this trace, so a freeze request can be addressed to ${agreeText(exchangeRolesInCase.length, "it", "them")}.</p>`
+    : '<p class="freeze-line">No exchange or custodian wallet was identified in this trace, so a freeze request has nowhere to go.</p>';
+
   // A case file that prints a Score / Band / Why it ranked table over an empty
   // list tells the reader to look at a ranking that was never produced. On a
   // chain the model does not rank, the table is replaced by the note that says
@@ -3006,6 +3028,7 @@ function buildReportHtml(payload) {
       .rule-row { padding: 5px 0; border-bottom: 1px solid #e6e0d5;
         .cut-notice { border-left: 3px solid #b45309; padding: 8px 12px; margin: 12px 0; background: #fffbeb; }
         break-inside: avoid; page-break-inside: avoid; }
+      .freeze-line { margin: 8px 0 0; font-size: 10.5px; color: #2b2620; }
       @media print { body { background: #fff; padding: 0; } }
     </style>
   </head>
@@ -3028,6 +3051,7 @@ function buildReportHtml(payload) {
 
     <h2>Where the money went</h2>
     ${hopBlock}
+    ${freezeLine}
     ${rankingSection}
 
     <h2>Dispersal candidates</h2>

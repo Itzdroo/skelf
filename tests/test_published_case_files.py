@@ -49,8 +49,8 @@ CASES = (
         ROOT / "docs" / "case-files" / "euler-case-2026-12.json",
     ),
     PublishedCase(
-        "euler-v4",
-        ROOT / "site" / "assets" / "euler-case-file-2026-12-v4.pdf",
+        "euler-v5",
+        ROOT / "site" / "assets" / "euler-case-file-2026-12-v5.pdf",
         ROOT / "docs" / "case-files" / "euler-case-2026-12.json",
     ),
     PublishedCase(
@@ -241,3 +241,30 @@ def test_the_site_quotes_the_window_the_euler_file_covers() -> None:
     assert "16817993" not in page, (
         "the page still quotes the 110-block window the tool cannot read in one trace"
     )
+
+
+@pytest.mark.parametrize("case", [c for c in CASES if c.payload], ids=[c.name for c in CASES if c.payload])
+def test_the_document_says_where_a_freeze_request_can_go(case: PublishedCase, texts: dict[str, str]) -> None:
+    """The exported file is the copy a buyer keeps, so the fact lives in it.
+
+    The page states it in the freeze block and the action list carries only the
+    offer; when the sentence was removed from the action the document offered a
+    letter without ever saying there was nowhere to send one.
+    """
+
+    assert case.payload is not None
+    payload = json.loads(case.payload.read_text())
+    exchanges = [
+        role
+        for role in payload["report"].get("protocol_roles") or []
+        if str(role.get("role") or "") == "exchange_candidate"
+    ]
+    text = texts[case.name]
+    if exchanges:
+        assert squash("freeze request can be addressed to") in text, (
+            f"the {case.name} document names exchange touchpoints but never says a freeze request can go to them"
+        )
+    else:
+        assert squash("so a freeze request has nowhere to go") in text, (
+            f"the {case.name} document has no exchange touchpoint and never says so"
+        )
