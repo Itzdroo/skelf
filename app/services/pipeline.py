@@ -591,7 +591,14 @@ class FlowAnalyzer:
             # refused. A published case is a block range someone else chose; a
             # trace that reads the first part of it and says where it stopped is
             # an answer, and the refusal it replaced was not.
-            if fits is not None and 0 < fits < (readable_to - resolved_from + 1):
+            # The batched walk does not need the window to fit: it reads it in
+            # batches across runs, so narrowing here would defeat the point and
+            # leave the cursor nothing to continue into.
+            if (
+                fits is not None
+                and 0 < fits < (readable_to - resolved_from + 1)
+                and not bool(getattr(self.settings, "batched_walk", False))
+            ):
                 cut_to = resolved_from + int(fits) - 1
                 window_cut_note = (
                     f"This window is {readable_to - resolved_from + 1} blocks and one trace reads "
