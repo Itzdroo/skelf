@@ -91,7 +91,7 @@ def _window_cut(result: Any) -> dict[str, Any]:
     requested = int(getattr(result, "blocks_requested", 0) or 0)
     read = int(getattr(result, "blocks_read_for_tokens", 0) or 0)
     reason = str(getattr(result, "blocks_not_read_reason", "none") or "none")
-    if reason not in {"cap", "provider", "none"}:
+    if reason not in {"cap", "provider", "budget", "none"}:
         reason = "cap"
     if requested <= 0 or read >= requested:
         return {
@@ -111,6 +111,16 @@ def _window_cut(result: Any) -> dict[str, Any]:
             f"Tokens were read for {read} of the {requested} blocks requested; the other {missing} were not "
             f"read because this deployment caps a trace at {cap_text}, so any token total here is a floor "
             "rather than a whole."
+        )
+    elif reason == "budget":
+        # A third admission, and it is ours: the window was larger than one
+        # trace's log, address or time budget, so the part that fit was read and
+        # the rest was not. It is not a cap on the deployment and not a provider
+        # refusing - the reader can act on it by asking for a narrower window.
+        note = (
+            f"Tokens were read for {read} of the {requested} blocks requested; the other {missing} were not "
+            "read because the window is larger than one trace's budget, so the first part of it was read and "
+            "any token total here is a floor rather than a whole."
         )
     else:
         note = (

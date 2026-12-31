@@ -176,9 +176,11 @@ class AnalysisBudget:
         if self.stopped_reason:
             # The walk already stopped itself and kept what it read. Raising now
             # would throw that away and hand the reader the nothing this guard
-            # exists to avoid, so the rest of the report is allowed a grace
-            # period to be built from the partial trace - and no more.
-            if self.elapsed <= self.seconds * 1.25:
+            # exists to avoid, so the rest of the report is built from the partial
+            # trace. The grace is a fixed slice rather than a fraction, because a
+            # short budget multiplied by a quarter is no time at all: a 30-second
+            # case with a partial in hand had 7 seconds to finish the report.
+            if self.elapsed <= self.seconds + 45:
                 return
         raise AnalysisTimeoutError(
             f"The trace passed its {int(self.seconds)}-second budget at {stage} and was stopped. "
@@ -240,17 +242,11 @@ def estimate_root_load(
         except AnalyzerError:
             is_contract_root = False
         if is_contract_root and blocks > contract_root_max_blocks:
-            raise AnalysisTooLargeError(
-                f"This root is a contract, and a contract's activity grows with the window: {blocks} blocks "
-                f"is past the {contract_root_max_blocks} a single trace can read. Narrow the block window to "
-                f"{contract_root_max_blocks} blocks or fewer, or start from the wallet that received the funds.",
-                details={
-                    "chain": chain,
-                    "target": target,
-                    "blocks": blocks,
-                    "contract_root_max_blocks": contract_root_max_blocks,
-                },
-            )
+            # A contract root's window is bounded, and the bound used to be a
+            # refusal: the reader was told to narrow it themselves and given
+            # nothing. The window it can read is knowable, so it is read and the
+            # cut is stated.
+            return contract_root_max_blocks
     # One block is a sample of a window, and a quiet block is a lie: the first
     # WETH window looked empty because the block sampled happened to carry
     # nothing for it, while the walk behind it still took minutes. Read both
@@ -334,22 +330,16 @@ def estimate_root_load(
         "budget_logs": budget_logs,
         "budget_addresses": budget_addresses,
     }
-    if estimated_seconds > seconds_budget:
-        raise AnalysisTooLargeError(
-            f"This case is too large for one trace in {seconds_budget:.0f} seconds: "
-            f"{len(counterparties)} address(es) in a single block across {blocks} blocks at depth {hops} "
-            f"is about {estimated_calls:,} provider calls at {per_call:.2f}s each. Narrow the block window "
-            f"to {blocks_that_fit} blocks or fewer, or lower the trace depth, and it will fit.",
-            details=details,
-        )
-    raise AnalysisTooLargeError(
-        f"This root is too large for one trace: one block of the window holds {probe} transfer(s) "
-        f"across {len(counterparties)} address(es), so the {blocks}-block window is about {estimate:,} "
-        f"transfer(s) and {estimate_addresses:,} address reads against a budget of {budget_logs:,} "
-        f"and {budget_addresses:,}. Narrow the block window, lower the trace depth, or start from the "
-        "wallet that received the funds.",
-        details=details,
-    )
+    # Nothing above fits, so the question changes from "does this window fit" to
+    # "how much of it does". The window that fits is returned and the caller reads
+    # that much and says where it stopped: a case that returns the part it could
+    # read is worth more than a refusal that returns nothing, and the estimate is
+    # still what stops a busy contract from holding the instance.
+    by_logs = budget_logs // max(1, probe)
+    by_addresses = budget_addresses // max(1, len(counterparties))
+    by_seconds = int(seconds_budget / max(per_block_seconds, 0.001))
+    fits = max(1, min(blocks, by_logs, by_addresses, by_seconds))
+    return fits if fits < blocks else None
 
 
 def _neighbors(log: dict[str, Any]) -> list[str]:
@@ -561,9 +551,19 @@ class FlowAnalyzer:
         refuse_contract_root(request.chain, client, request.target)
 
         resolver = getattr(client, "resolve_block_range", None)
+        window_cut_note = ""
+        # The user's own count, before any narrowing: coverage reports what was
+        # asked for as well as what was read, and a narrowed request must not be
+        # allowed to redefine the question.
+        requested_blocks = (
+            int(request.to_block) - int(request.from_block) + 1
+            if isinstance(request.to_block, int)
+            else 0
+        )
         if resolver is not None:
             resolved_from, resolved_to = resolver(request.from_block, request.to_block)
-            estimate_root_load(
+            readable_to = min(resolved_to, resolved_from + client.max_block_range - 1)
+            fits = estimate_root_load(
                 request.chain,
                 client,
                 request.target,
@@ -584,6 +584,19 @@ class FlowAnalyzer:
                     )
                 ),
             )
+            # The window that fits is read, and the rest is stated rather than
+            # refused. A published case is a block range someone else chose; a
+            # trace that reads the first part of it and says where it stopped is
+            # an answer, and the refusal it replaced was not.
+            if fits is not None and 0 < fits < (readable_to - resolved_from + 1):
+                cut_to = resolved_from + int(fits) - 1
+                window_cut_note = (
+                    f"This window is {readable_to - resolved_from + 1} blocks and one trace reads "
+                    f"{int(fits)} of them at depth {min(int(request.max_depth), 4)}: blocks "
+                    f"{resolved_from}-{cut_to} were read and blocks {cut_to + 1}-{readable_to} were not. "
+                    "The ranking, the rules and every total below cover the blocks that were read."
+                )
+                request = request.model_copy(update={"to_block": cut_to})
         if budget is not None:
             budget.check("before the walk")
             # The walk reads through the client, and the client retries on a
@@ -604,6 +617,14 @@ class FlowAnalyzer:
             budget.check("after the transfer fetch")
         decoded_events: list[DecodedTransferEvent] = []
         warnings = list(ingestion_result.warnings)
+        if window_cut_note:
+            warnings.insert(0, window_cut_note)
+            # Coverage has to say the cut was a budget cut, and keep the window
+            # the caller asked for rather than the one that was read.
+            ingestion_result.blocks_requested = max(
+                int(getattr(ingestion_result, "blocks_requested", 0) or 0), requested_blocks
+            )
+            ingestion_result.blocks_not_read_reason = "budget"
         if not ingestion_result.raw_logs and get_chain_config(request.chain).family == "tron":
             warnings.append(
                 "No TRC-20 transfers involving this address in the block window. TRON traces start from a "

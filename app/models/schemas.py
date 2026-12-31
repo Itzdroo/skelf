@@ -561,7 +561,7 @@ class TraceCoverage(BaseModel):
     blocks_requested: int = Field(default=0, ge=0)
     blocks_read_for_tokens: int = Field(default=0, ge=0)
     blocks_not_read: int = Field(default=0, ge=0)
-    blocks_not_read_reason: Literal["cap", "provider", "none"] = "none"
+    blocks_not_read_reason: Literal["cap", "provider", "budget", "none"] = "none"
     window_cut_note: str | None = None
     wallets_discovered: int = Field(default=0, ge=0)
     wallets_queried: int = Field(default=0, ge=0)
