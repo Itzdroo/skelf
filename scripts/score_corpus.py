@@ -88,12 +88,15 @@ def _miss_reason(outcome: dict, warnings: list[str]) -> str:
         return "the window read came back empty: no transfers, no nodes"
     if "no token transfers in this window" in text:
         return "the token read returned nothing for this window"
-    if "could not be completed" in text or "provider refused" in text:
-        return "a provider refused a read the case needed"
     if "address cap" in text:
         return "the address budget ran out before the wallet was reached"
-    if "is a contract" in text:
+    # A contract stop is checked before a provider refusal: a trace that ended at
+    # a contract ended there whether or not the native read also failed, and the
+    # contract is the answer an investigator can act on.
+    if "is a contract" in text or "not walked as a wallet" in text:
         return "the trail stopped at a contract that was not followed"
+    if "could not be completed" in text or "provider refused" in text or "could not be read" in text:
+        return "a provider refused a read the case needed"
     if "not fetched" in text:
         return "a hop below the traced depth was not fetched"
     return "not reached, and the run does not say why"

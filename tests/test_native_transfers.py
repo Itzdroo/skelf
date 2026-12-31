@@ -852,3 +852,30 @@ def test_a_cut_list_makes_the_row_say_its_totals_are_partial(tmp_path, monkeypat
     assert "partial" in cut_pool.partial_note.lower()
     # A wallet whose list was not cut carries no partial claim.
     assert order[holder].partial is False and order[holder].partial_note is None
+
+
+def test_a_refused_native_read_does_not_deny_the_transfers_it_found() -> None:
+    """The Swerve corpus case, in one sentence.
+
+    The token read decoded 88 transfers, the provider refused the native read,
+    and the warning opened with "No token transfers in this window" over a graph
+    built from those transfers. The corpus scorer read that sentence and recorded
+    the miss as an empty token read, which is the opposite of what happened.
+    """
+
+    from app.services.ingestion import native_warning
+
+    refused_with_transfers = native_warning(
+        status=HISTORY_READ_ERROR, raw_logs=88, requested_from=26728078, native_to=26728078
+    )
+    assert "No token transfers" not in refused_with_transfers
+    assert "could not be read" in refused_with_transfers and "refused" in refused_with_transfers
+
+    refused_and_empty = native_warning(status=HISTORY_READ_ERROR, raw_logs=0, requested_from=1, native_to=5)
+    assert "No token transfers in this window" in refused_and_empty
+
+    quiet_native_with_transfers = native_warning(status="ok", raw_logs=88, requested_from=1, native_to=5)
+    assert "token transfers above are the case" in quiet_native_with_transfers
+
+    quiet_both = native_warning(status="ok", raw_logs=0, requested_from=1, native_to=5)
+    assert "No token transfers and no native ETH movements" in quiet_both
