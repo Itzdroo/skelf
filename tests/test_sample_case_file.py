@@ -260,15 +260,16 @@ def test_every_published_sample_link_serves_the_same_document() -> None:
     wrong once should not stay wrong for whoever holds the old link.
     """
 
-    current = ROOT / "app" / "static" / "skelf-sample-case-file-v3.pdf"
+    current = ROOT / "app" / "static" / "skelf-sample-case-file-v4.pdf"
     for name in (
         "skelf-sample-case-file.pdf",
         "skelf-sample-case-file-v2.pdf",
         "skelf-sample-case-file-v3.pdf",
+        "skelf-sample-case-file-v4.pdf",
     ):
         assert (ROOT / "app" / "static" / name).read_bytes() == current.read_bytes(), name
     page = (ROOT / "app" / "static" / "index.html").read_text()
-    assert "/static/skelf-sample-case-file-v3.pdf" in page
+    assert "/static/skelf-sample-case-file-v4.pdf" in page
 
 
 def test_the_sample_payload_is_a_defaulted_run() -> None:
