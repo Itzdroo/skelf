@@ -41,6 +41,14 @@ function applyStanding(tier) {
   const name = document.getElementById("standing-tier-name");
   const note = document.getElementById("standing-note");
   if (!tier) return;
+  // The "you are here" marker belongs on the tier the account holds, not on
+  // Free: two markers on one page contradict each other.
+  document.querySelectorAll(".tier-row").forEach((row) => {
+    row.classList.toggle("tier-row-current", row.dataset.tier === tier);
+  });
+  document.querySelectorAll("[data-here-for]").forEach((mark) => {
+    mark.hidden = mark.dataset.hereFor !== tier;
+  });
   if (standing) standing.hidden = false;
   if (name) name.textContent = `${TIER_NAMES[tier] || tier} (beta)`;
   if (note) {
