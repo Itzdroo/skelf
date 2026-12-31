@@ -91,11 +91,10 @@ def one_case(case: dict, *, variant: str, rpc_url: str, slot: int, runs: int, ba
         if payload.ml_risk and payload.ml_risk.exit_hop:
             exit_hop = payload.ml_risk.exit_hop.address
         if batched:
-            job = flow.walk_jobs.load_or_create(
-                chain=request.chain, target=request.target, from_block=request.from_block,
-                to_block=int(request.to_block), depth=min(int(request.max_depth), 4),
-            )
-            if job.status == "complete":
+            # The payload's own coverage decides whether another run is worth
+            # asking for: the cursor is a record, and a finished job resets to the
+            # top when it is loaded again, which is not what this loop is asking.
+            if read_blocks >= window:
                 break
     row["seconds"] = round(time.time() - started, 1)
     row["ran"] = last is not None
