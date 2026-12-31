@@ -208,3 +208,35 @@ def test_the_site_links_every_case_file_it_publishes() -> None:
         # a cache that predates the correction.
         newest = max(names, key=lambda name: int(re.search(r"-v(\d+)\.pdf$", name).group(1)) if re.search(r"-v(\d+)\.pdf$", name) else 1)
         assert newest in page, f"site/index.html still points at an older revision of {family}"
+
+
+def test_the_site_quotes_the_window_the_euler_file_covers() -> None:
+    """A number printed twice on one page is the same drift problem as a sentence.
+
+    The proof panel said 100 blocks and the case-study card below it said 110, on
+    the same screen. Both now come from the payload the file was built from, so a
+    new capture with a different window fails here until the page follows it.
+    """
+
+    import re
+
+    payload = json.loads((ROOT / "docs" / "case-files" / "euler-case-2026-12.json").read_text())
+    metadata = payload["metadata"]
+    span = metadata["to_block"] - metadata["from_block"] + 1
+    page = (ROOT / "site" / "index.html").read_text()
+
+    claims = {int(count) for count in re.findall(r"(\d+)-block window", page)}
+    assert claims == {span}, (
+        f"the page quotes {sorted(claims)} blocks for a window the file covers in {span}; "
+        "every block count on the page has to be the one the published file was built from"
+    )
+    assert f'>{span}</span><span class="proof-l">blocks of the Euler exploit window' in page, (
+        "the proof panel no longer states the block count the file covers"
+    )
+    assert f'<span class="mono">{metadata["from_block"]}</span>' in page, (
+        "the page does not quote the window the Euler file starts at"
+    )
+    assert f'<span class="mono">{metadata["to_block"]}</span>' in page
+    assert "16817993" not in page, (
+        "the page still quotes the 110-block window the tool cannot read in one trace"
+    )
