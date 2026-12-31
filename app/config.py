@@ -35,7 +35,11 @@ class Settings(BaseModel):
     # refused in a second rather than after the instance is already stuck.
     analysis_log_budget: int = Field(default=5_000, ge=100, le=100_000)
     analysis_address_budget: int = Field(default=400, ge=10, le=10_000)
-    contract_root_max_blocks: int = Field(default=200, ge=10, le=5_000)
+    # A contract root is read over a window too, and the guard that refused a
+    # contract root past 200 blocks refused the WazirX exploit window (368).
+    # It now sits at the same width as the general cap; the rate limit is what
+    # protects the allowance.
+    contract_root_max_blocks: int = Field(default=400, ge=10, le=5_000)
     analysis_probe_seconds: int = Field(default=15, ge=1, le=120)
     # A real incident does not fit in five blocks: the WazirX window is 368.
     # The cap now sits at a width that reads one case in one run, and the
@@ -122,7 +126,7 @@ class Settings(BaseModel):
             analysis_timeout_seconds=int(os.getenv("ANALYSIS_TIMEOUT_SECONDS", "120")),
             analysis_log_budget=int(os.getenv("ANALYSIS_LOG_BUDGET", "5000")),
             analysis_address_budget=int(os.getenv("ANALYSIS_ADDRESS_BUDGET", "400")),
-            contract_root_max_blocks=int(os.getenv("CONTRACT_ROOT_MAX_BLOCKS", "200")),
+            contract_root_max_blocks=int(os.getenv("CONTRACT_ROOT_MAX_BLOCKS", "400")),
             analysis_probe_seconds=int(os.getenv("ANALYSIS_PROBE_SECONDS", "15")),
             tron_api_url=os.getenv("TRON_API_URL", "https://api.trongrid.io"),
             tron_api_key=os.getenv("TRON_API_KEY") or None,
