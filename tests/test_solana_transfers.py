@@ -152,3 +152,30 @@ def test_a_solana_case_produces_a_graph_and_a_report(tmp_path, monkeypatch) -> N
     }
     assert payload.report.plain_summary, "the report has to say something about the case"
     assert any(event.asset_standard == "SPL" for event in payload.value_read) or payload.value_read
+
+
+def test_a_counterparty_the_walk_never_fetched_is_counted_not_zero(tmp_path, monkeypatch) -> None:
+    """The Solana run printed "100.0% of the root's inflow comes from 0 wallets
+    that were never fetched": the share knew the money came from an address the
+    trace had not read, and the count did not know that address existed."""
+
+    from types import SimpleNamespace
+
+    from app.services.coverage import build_coverage
+
+    event = SimpleNamespace(
+        from_address="HsK7nknVVv6E9PEuovdQG1orUKvzZnWZfSpXkLpMCy9U",
+        to_address="GnaWoHUKfLo5o44MP6BDYVnTEKPQ9hP4HnhQWH8YQTVD",
+        amount=0.500194,
+        contract_address="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    )
+    result = SimpleNamespace(
+        queried_addresses={"GnaWoHUKfLo5o44MP6BDYVnTEKPQ9hP4HnhQWH8YQTVD"},
+        discovered_addresses={"GnaWoHUKfLo5o44MP6BDYVnTEKPQ9hP4HnhQWH8YQTVD"},
+        truncations=[],
+    )
+
+    coverage = build_coverage(result, [event], root="GnaWoHUKfLo5o44MP6BDYVnTEKPQ9hP4HnhQWH8YQTVD")
+
+    assert coverage.wallets_not_queried == 1
+    assert coverage.inflow_from_unqueried_share == 1.0

@@ -35,6 +35,13 @@ def build_coverage(
     events = list(events)
     queried = {str(address).lower() for address in getattr(result, "queried_addresses", set())}
     discovered = {str(address).lower() for address in getattr(result, "discovered_addresses", set())}
+    # Every address a transfer names was seen, whether or not the walk queued it.
+    # Without this a shallow trace reported "100.0% of the root's inflow comes
+    # from 0 wallets that were never fetched": the share knew the money came from
+    # somewhere nobody read, and the count did not know about that somewhere.
+    for event in events:
+        discovered.add(event.from_address.lower())
+        discovered.add(event.to_address.lower())
     root_key = root.lower()
 
     root_inflow = 0.0
