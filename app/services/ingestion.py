@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.chains import get_chain_config
+from app.core.exceptions import AnalyzerError
 from app.models.schemas import AnalyzeRequest, DecodedTransferEvent
 from app.services.wallet_history import HISTORY_PAGE_CAP, HISTORY_READ_ERROR
 from app.services.web3_client import EthereumClient
@@ -503,10 +505,28 @@ class IngestionEngine:
                 "were read by an earlier run and are not in this payload"
             )
         start = started_at
+        per_block = 0.0
         while start <= int(to_block):
             if clock is not None and getattr(clock, "expired", False):
                 break
-            end = min(start + batch_blocks - 1, int(to_block))
+            # The batch is sized from the time left, not from a fixed count: a
+            # 50-block batch that takes 28 seconds against a 20-second slot is a
+            # batch that was never going to fit, and the budget was only read
+            # before it started. The last batch is smaller, not late.
+            blocks_this_batch = int(batch_blocks)
+            remaining = None
+            if clock is not None and hasattr(clock, "remaining"):
+                try:
+                    remaining = float(clock.remaining())
+                except Exception:  # noqa: BLE001 - a clock without a number is no clock
+                    remaining = None
+            if remaining is not None and per_block > 0:
+                affordable = int(max(0.0, remaining - 1.0) / per_block)
+                blocks_this_batch = max(1, min(blocks_this_batch, affordable))
+            if remaining is not None and remaining <= 0.5:
+                break
+            end = min(start + blocks_this_batch - 1, int(to_block))
+            batch_started = time.monotonic()
             part = self._trace_address(
                 client=client,
                 chain=chain,
@@ -528,6 +548,11 @@ class IngestionEngine:
             depth_reached = max(depth_reached, part.depth_reached)
             last_read = end
             batches += 1
+            spent = time.monotonic() - batch_started
+            if end >= start:
+                # A running estimate of what a block costs this case, so the next
+                # batch is sized from this case's own speed rather than a guess.
+                per_block = spent / max(1, end - start + 1)
             job = job_store.advance(job, end + 1)
             if part.stopped_reason:
                 break
@@ -589,12 +614,33 @@ class IngestionEngine:
         warnings: list[str] = []
         depth_reached = 0
 
+        contract_check = getattr(client, "is_contract", None)
         contract_logs = client.get_transfer_logs_for_contract(root, from_block, to_block)
+        # A contract root is read two ways, because the two queries answer
+        # different questions and a case needs both. Scoped to the contract, the
+        # answer is every transfer of the token it issues - right for a token,
+        # empty for anything else. Scoped to the participant, the answer is the
+        # transfers the contract itself sent or received - empty for a token,
+        # and the whole case for a pool, a bridge or a protocol.
+        #
+        # Only the first was read, so a protocol root came back with nothing:
+        # beanstalk and penpie each read 100% of their window and produced zero
+        # nodes on 31 December 2026, because the money left through BEAN and PNP
+        # transfers the contract took part in and nothing was asked about them.
+        if contract_check is not None:
+            try:
+                if contract_check(root):
+                    contract_logs = list(contract_logs) + list(
+                        client.get_transfer_logs_for_participant(root, from_block, to_block)
+                    )
+            except AnalyzerError:
+                # A code read that fails leaves the case as it was rather than
+                # stopping it; the walk below reports what it could read.
+                pass
         for log in contract_logs:
             log["analysisDepth"] = 0
             remember_log(seen_logs, client.log_tx_hash(log), int(log["logIndex"]), log)
 
-        contract_check = getattr(client, "is_contract", None)
         if clock is not None:
             clock.check("before the walk")
         frontier: list[tuple[str, int]] = [(root, 0)]
