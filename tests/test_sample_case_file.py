@@ -252,11 +252,35 @@ def test_the_ranking_column_says_the_contributions_are_log_odds(served_text: str
     assert "log-odds,notacountoranamount" in squashed
 
 
-def test_the_old_sample_link_serves_the_same_document() -> None:
-    """A pinned link keeps working, and it keeps working correctly."""
+def test_every_published_sample_link_serves_the_same_document() -> None:
+    """A pinned link keeps working, and it keeps working correctly.
 
-    old = PDF
-    new = ROOT / "app" / "static" / "skelf-sample-case-file-v2.pdf"
-    assert new.read_bytes() == old.read_bytes()
+    Each revision is published under a new name because the assets are served
+    immutable, and the older names carry the current bytes: a document that was
+    wrong once should not stay wrong for whoever holds the old link.
+    """
+
+    current = ROOT / "app" / "static" / "skelf-sample-case-file-v3.pdf"
+    for name in (
+        "skelf-sample-case-file.pdf",
+        "skelf-sample-case-file-v2.pdf",
+        "skelf-sample-case-file-v3.pdf",
+    ):
+        assert (ROOT / "app" / "static" / name).read_bytes() == current.read_bytes(), name
     page = (ROOT / "app" / "static" / "index.html").read_text()
-    assert "/static/skelf-sample-case-file-v2.pdf" in page
+    assert "/static/skelf-sample-case-file-v3.pdf" in page
+
+
+def test_the_sample_payload_is_a_defaulted_run() -> None:
+    """The front page's sample is what a stranger gets, not a labelled profile.
+
+    The document is the one people read to decide whether the tool is honest, so
+    it has to be the output of the default run: a neutral title, and the neutral
+    summary rather than the incident-response sales line.
+    """
+
+    payload = json.loads(PAYLOAD.read_text())
+    assert payload["report"]["title"] == "Wallet trace"
+    assert "Rapidly reconstruct" not in payload["report"]["summary"]
+    assert payload["metadata"].get("analysis_profile") == "incident_response"
+    assert not payload.get("metadata", {}).get("profile_chosen")
