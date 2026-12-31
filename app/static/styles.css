@@ -252,14 +252,23 @@ html[data-theme="dense"] .query-panel {
   color: var(--accent);
 }
 
+/* The chosen card inverts against the page. The text colour has to invert with
+   it, and it has to be a token: a hardcoded near-black was right only while the
+   ink token was near-white, so on the light theme the chosen card went
+   black-on-black. */
 .feature-card.active {
   background: var(--ink);
-  color: #0a0a0a;
+  color: var(--bg);
 }
 
 .feature-card.active span {
-  color: #0a0a0a;
-  opacity: 0.66;
+  color: var(--bg);
+  opacity: 0.72;
+}
+
+html[data-theme="daylight"] .feature-card.active .profile-tag {
+  color: var(--bg);
+  opacity: 0.8;
 }
 
 html[data-theme="editorial"] .feature-card {

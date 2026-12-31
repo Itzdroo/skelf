@@ -249,3 +249,24 @@ def test_an_exchange_hot_wallet_never_reaches_the_lists_the_page_renders() -> No
     # so the exclusion above is the registry doing work and not the fixture.
     without = engine.assess(graph, events, [], target=victim, exchange_addresses=frozenset())
     assert binance in [row.address.lower() for row in without.recipients]
+
+
+def test_the_label_travels_in_the_json_the_page_reads(
+    registry: ExchangeRegistry, registry_file: dict
+) -> None:
+    """The chip on the page comes from the payload, so the field must serialize.
+
+    The ranking rows carry `entity`, and the page reads exactly that key. A row
+    that carries attribution in memory but drops it from the dump would show a
+    chip the JSON export does not contain, which is the same case described two
+    different ways.
+    """
+
+    address, _entry = first_address(registry_file, "ethereum", "mixer")
+    assessment = assessment_for(address)
+    annotate_assessment(assessment, registry, "ethereum")
+    dumped = assessment.model_dump(mode="json")
+    row = dumped["ranking"][0]
+    assert "entity" in row
+    assert row["entity"] is not None
+    assert row["entity"]["kind"] == "mixer"

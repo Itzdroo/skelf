@@ -2273,7 +2273,7 @@ function renderSankey(graph, visible, animate) {
   // The amount on the band, not only in its tooltip: the legend promised "exact
   // amount on hover", and on a phone there is no hover at all. This belongs in
   // the sankey renderer, which is the only place a laid-out link exists.
-  viewport
+  const linkLabels = viewport
     .append("g")
     .attr("class", "graph-link-labels")
     .selectAll("text")
@@ -2288,6 +2288,7 @@ function renderSankey(graph, visible, animate) {
       const token = item.token ? `${item.token} ` : "";
       return `${token}${formatAmount(item.amount ?? item.value)}`;
     });
+  placeLinkLabels(linkLabels);
 
   node.on("click", (event, item) => {
     event.stopPropagation();
@@ -2308,6 +2309,33 @@ function renderSankey(graph, visible, animate) {
 
     link.attr("stroke-opacity", 0).transition().duration(520).ease(d3.easeCubicOut).attr("stroke-opacity", (item) => opacityScale(item.value));
   }
+}
+
+// Three amounts printed on one line are three amounts nobody reads. The bands
+// between the same two nodes are thin and adjacent, so their labels land within
+// a few pixels of each other. Keep the labels that fit and drop the rest: every
+// band still carries its exact amount in its tooltip, and the legend says so.
+function placeLinkLabels(selection) {
+  const MIN_GAP = 11;
+  const placed = [];
+  selection
+    .nodes()
+    .map((node) => ({
+      node,
+      y: Number(node.getAttribute("y")) || 0,
+      width: Number(node.getComputedTextLength ? node.getComputedTextLength() : 0),
+    }))
+    .sort((a, b) => a.y - b.y)
+    .forEach((label) => {
+      const collides = placed.some(
+        (other) => Math.abs(other.y - label.y) < MIN_GAP && Math.abs(other.x - (Number(label.node.getAttribute("x")) || 0)) < (other.width + label.width) / 2 + 4,
+      );
+      if (collides) {
+        label.node.style.display = "none";
+        return;
+      }
+      placed.push({ y: label.y, x: Number(label.node.getAttribute("x")) || 0, width: label.width });
+    });
 }
 
 // Sankey labels sit beside their bar, so they only collide vertically: keep the
