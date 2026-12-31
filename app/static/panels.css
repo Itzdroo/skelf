@@ -1135,6 +1135,20 @@ html[data-theme="editorial"] .rank-row {
   font-size: 13.5px;
   break-inside: avoid;
 }
+/* The contents list is the only place on this page whose links are not in the
+   topbar, so they fell back to the browser's blue underline: the one element on
+   a cream page that read as unstyled HTML. They take the page's own link
+   treatment - ink, a hairline under it, the accent on hover. */
+.methods-contents a {
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line-strong);
+  padding-bottom: 1px;
+}
+.methods-contents a:hover,
+.methods-contents a:focus-visible {
+  border-bottom-color: var(--accent);
+}
 @media (max-width: 560px) {
   .methods-contents ol { columns: 1; }
 }

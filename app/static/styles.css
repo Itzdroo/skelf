@@ -731,7 +731,10 @@ html[data-theme="editorial"] .owner-panel {
      so the halo is the canvas colour and it is thick enough to break the line. */
   fill: var(--ink);
   paint-order: stroke;
-  stroke: var(--card);
+  /* --card is a gradient, so it is not a colour an SVG stroke can take: the
+     declaration was invalid and the halo never applied. --card-flat is the
+     same surface as a solid, which is what a halo needs to be. */
+  stroke: var(--card-flat);
   stroke-width: 4px;
   stroke-linejoin: round;
   pointer-events: none;
@@ -842,10 +845,14 @@ html[data-theme="editorial"] .owner-panel {
 .graph-edge-amount {
   font-size: 10px;
   font-weight: 600;
-  fill: var(--muted, #9aa4b2);
+  /* The same treatment as the band labels. This class kept the muted fill and a
+     black halo, so on a coloured band the number and its outline were both dark:
+     a block of ink with the edge running through it. */
+  fill: var(--ink);
   paint-order: stroke;
-  stroke: rgba(0, 0, 0, 0.6);
-  stroke-width: 3px;
+  stroke: var(--card-flat);
+  stroke-width: 4px;
+  stroke-linejoin: round;
   pointer-events: none;
 }
 
