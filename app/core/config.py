@@ -47,6 +47,11 @@ class Settings(BaseModel):
     supabase_url: str = ""
     supabase_anon_key: str = ""
     max_block_range: int = Field(default=5, ge=1, le=100_000)
+    # Solana reads through one JSON-RPC endpoint. HELIUS_API_KEY builds the URL
+    # when a deployment sets only the key, which is how Render is configured.
+    solana_rpc_url: str = Field(default="")
+    solana_max_slot_range: int = Field(default=500_000, ge=1, le=5_000_000)
+    solana_max_trace_addresses: int = Field(default=40, ge=1, le=400)
     tron_api_url: str = Field(default="https://api.trongrid.io")
     tron_api_key: str | None = None
     tron_max_block_range: int = Field(default=50_000, ge=1, le=1_000_000)
@@ -170,6 +175,16 @@ class Settings(BaseModel):
             analysis_call_seconds=float(os.getenv("ANALYSIS_CALL_SECONDS", "0.15")),
             supabase_url=os.getenv("SUPABASE_URL", ""),
             supabase_anon_key=os.getenv("SUPABASE_ANON_KEY", ""),
+            solana_rpc_url=(
+                os.getenv("SOLANA_RPC_URL")
+                or (
+                    f"https://mainnet.helius-rpc.com/?api-key={os.getenv('HELIUS_API_KEY')}"
+                    if os.getenv("HELIUS_API_KEY")
+                    else ""
+                )
+            ),
+            solana_max_slot_range=int(os.getenv("SOLANA_MAX_SLOT_RANGE", "500000")),
+            solana_max_trace_addresses=int(os.getenv("SOLANA_MAX_TRACE_ADDRESSES", "40")),
             tron_api_url=os.getenv("TRON_API_URL", "https://api.trongrid.io"),
             tron_api_key=os.getenv("TRON_API_KEY") or None,
             tron_max_block_range=int(os.getenv("TRON_MAX_BLOCK_RANGE", "50000")),

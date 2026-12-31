@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
 from app.core.addressing import is_tron_address
+from app.core.addressing import SOLANA_CODEC
 from app.core.chains import CHAIN_REGISTRY, get_chain_config
 
 
@@ -66,8 +67,11 @@ class AnalyzeRequest(BaseModel):
             return candidate
         if is_tron_address(candidate):
             return candidate
+        if SOLANA_CODEC.is_valid(candidate):
+            return candidate
         raise ValueError(
-            "target must be a 20-byte EVM address, a TRON address (T...), or a 32-byte transaction hash"
+            "target must be a 20-byte EVM address, a TRON address (T...), a base58 Solana address, "
+            "or a 32-byte transaction hash"
         )
 
     @model_validator(mode="after")
@@ -76,6 +80,12 @@ class AnalyzeRequest(BaseModel):
         if family == "tron":
             if not (is_tron_address(self.target) or TRON_TX_HASH_RE.match(self.target)):
                 raise ValueError("target must be a TRON address (T...) or a 32-byte TRON transaction hash")
+        elif family == "solana":
+            # A Solana address and a Solana signature are both base58 and both 32
+            # bytes, so the shape alone cannot tell a wallet from a transaction.
+            # Either is accepted as a root; the tracer reads what it finds.
+            if not SOLANA_CODEC.is_valid(self.target):
+                raise ValueError("target must be a base58 Solana address or transaction signature")
         elif not (ADDRESS_RE.match(self.target) or TX_HASH_RE.match(self.target)):
             raise ValueError(
                 f"target must be a 20-byte address or 32-byte transaction hash on {self.chain}"

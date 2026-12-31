@@ -29,6 +29,16 @@ class TransferDecoder:
         explicit_abi: list[dict[str, Any]] | None = None,
         codec: AddressCodec = EVM_CODEC,
     ) -> DecodedTransferEvent:
+        if codec.family == "solana":
+            # Solana has no Transfer event to decode: the row the client built
+            # already names both ends, the mint and the amount it read from the
+            # transaction's balance deltas.
+            return self._decode_solana(
+                raw_log,
+                token_metadata=token_metadata,
+                block_timestamp=block_timestamp,
+                codec=codec,
+            )
         topics = [normalize_hex(topic) for topic in raw_log.get("topics", [])]
         if not topics or topics[0].lower() != TRANSFER_TOPIC:
             raise DecodeError("Log is not a Transfer event")
@@ -134,6 +144,38 @@ class TransferDecoder:
             "token_id": None,
         }
 
+
+    def _decode_solana(
+        self,
+        raw_log: dict[str, Any],
+        *,
+        token_metadata: TokenMetadata,
+        block_timestamp: int,
+        codec: AddressCodec,
+    ) -> DecodedTransferEvent:
+        row = raw_log.get("solana") or {}
+        if not row.get("from") or not row.get("to"):
+            raise DecodeError("Solana row does not name both ends of the transfer")
+        raw = int(row.get("raw") or 0)
+        decimals = int(row.get("decimals") if row.get("decimals") is not None else token_metadata.decimals)
+        native = bool(row.get("native"))
+        return DecodedTransferEvent(
+            contract_address=codec.contract_display(str(row.get("mint") or raw_log.get("address") or "")),
+            event_type="native_transfer" if native else codec.fungible_event_type,
+            asset_standard="NATIVE" if native else codec.fungible_standard,
+            from_address=codec.normalize(str(row["from"])),
+            to_address=codec.normalize(str(row["to"])),
+            value_raw=raw,
+            amount=float(Decimal(raw) / (Decimal(10) ** decimals)),
+            token_symbol=token_metadata.symbol,
+            decimals=decimals,
+            token_id=None,
+            block_number=int(raw_log["blockNumber"]),
+            block_timestamp=block_timestamp,
+            tx_hash=str(raw_log["transactionHash"]),
+            log_index=int(raw_log["logIndex"]),
+            depth=int(raw_log.get("analysisDepth", 0)),
+        )
 
 def topic_to_address(topic: str) -> str:
     normalized = normalize_hex(topic).removeprefix("0x")

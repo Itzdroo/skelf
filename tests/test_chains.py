@@ -27,7 +27,14 @@ def test_configured_chain_resolves():
 
 def test_unknown_chain_raises():
     with pytest.raises(ChainUnavailableError):
-        get_chain_config("solana")
+        get_chain_config("solana-devnet")
+
+
+def test_solana_is_a_known_chain_with_its_own_family():
+    config = get_chain_config("solana")
+    assert config.family == "solana"
+    assert config.block_seconds == 0.4
+    assert config.rpc_env_var == "SOLANA_RPC_URL"
 
 
 def test_describe_chains_lists_registry():

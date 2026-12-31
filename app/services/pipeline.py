@@ -45,6 +45,7 @@ from app.services.ingestion import IngestionEngine
 from app.services.persistence import AnalysisCache, provider_fingerprint
 from app.services.reporting import UseCaseReportBuilder, point_away_from_a_missing_ranking
 from app.services.serializer import D3PayloadSerializer
+from app.services.solana_client import SolanaClient
 from app.services.tron_client import TronClient, credits_spent, reset_credits_spent
 from app.services.web3_client import EthereumClient, provider_label
 from app.services.plain_text import agree, count
@@ -487,6 +488,8 @@ class FlowAnalyzer:
             fallback_url = resolve_fallback_rpc_url(chain)
             if config.family == "tron":
                 self._clients[chain] = TronClient(self.settings, api_url=rpc_url)
+            elif config.family == "solana":
+                self._clients[chain] = SolanaClient(self.settings, rpc_url=rpc_url)
             else:
                 self._clients[chain] = EthereumClient(
                     self.settings,

@@ -37,6 +37,22 @@ class ChainConfig:
 
 
 CHAIN_REGISTRY: dict[str, ChainConfig] = {
+    "solana": ChainConfig(
+        key="solana",
+        chain_id=None,
+        display_name="Solana",
+        rpc_env_var="SOLANA_RPC_URL",
+        default_rpc_url=None,
+        explorer_api_url="https://api.solscan.io",
+        native_symbol="SOL",
+        family="solana",
+        address_hint="base58 address",
+        # A slot is Solana's block: 400ms, and the unit the RPC answers in, so the
+        # same 24-second window is 60 slots here rather than 2 blocks.
+        default_window_seconds=24.0,
+        default_block_window=60,
+        block_seconds=0.4,
+    ),
     "ethereum": ChainConfig(
         key="ethereum",
         chain_id=1,
@@ -154,6 +170,11 @@ def resolve_rpc_url(chain_key: str, environ: dict[str, str] | None = None) -> st
     config = get_chain_config(chain_key)
     env = os.environ if environ is None else environ
     url = env.get(config.rpc_env_var) or config.default_rpc_url
+    if not url and config.family == "solana" and env.get("HELIUS_API_KEY"):
+        # Render holds the Helius key rather than a full URL, and the endpoint is
+        # that key's own host: one place to change, and the key never has to be
+        # written into a second variable.
+        url = f"https://mainnet.helius-rpc.com/?api-key={env['HELIUS_API_KEY']}"
     if not url:
         raise ChainUnavailableError(
             f"No RPC URL configured for {config.display_name}",

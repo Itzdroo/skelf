@@ -32,6 +32,11 @@ def test_to_block_accepts_latest_and_numeric_string():
 def test_chain_normalization_and_validation():
     assert AnalyzeRequest(target=ADDR, from_block=0, chain="POLYGON").chain == "polygon"
     with pytest.raises(ValidationError):
+        AnalyzeRequest(target=ADDR, from_block=0, chain="solana-devnet")
+    # A base58 pubkey is a Solana root; an EVM address is not.
+    wrapped_sol = "So11111111111111111111111111111111111111112"
+    assert AnalyzeRequest(target=wrapped_sol, from_block=0, chain="solana").chain == "solana"
+    with pytest.raises(ValidationError):
         AnalyzeRequest(target=ADDR, from_block=0, chain="solana")
 
 
