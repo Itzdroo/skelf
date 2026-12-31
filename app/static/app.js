@@ -2469,8 +2469,11 @@ function placeLinkLabels(selection) {
   // so it is the last resort, not the first.
   const run = () => {
     const PAD = 5;
-    const PERP = [0, 7, -7, 12, -12, 17, -17, 22, -22];
-    const ALONG = [0, 0.1, -0.1, 0.2, -0.2, 0.28, -0.28];
+    const PERP = [0, 7, -7, 12, -12, 17, -17, 22, -22, 27, -27];
+    // Along the edge is the move that clears a node: the circle sits at one end
+    // of a line that may be 200px long, so the search has to reach past a
+    // quarter of the way before it gives up and rings the edge.
+    const ALONG = [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4, 0.5, -0.5, 0.6, -0.6, 0.7, -0.7];
     // A crowded phone canvas fits more numbers at 8px than at 10, and a small
     // number in the right place beats a dot that promises one nobody can collect.
     const SIZES = [10, 8, 7];
@@ -2506,14 +2509,18 @@ function placeLinkLabels(selection) {
         const gy = match ? Number(match[2]) : 0;
         // The dot itself, not only its label: a number drawn through a node reads
         // as a node with a smudge on it, and the dot is 19px wide on the root.
-        const circle = group.querySelector("circle");
-        const radius = circle ? Number(circle.getAttribute("r")) || 0 : 0;
+        // The drawn radius, not the attribute: the dot animates up from r=0, so a
+        // box measured a frame after the chart appears is a box of nothing. The
+        // datum is what the dot is on its way to being.
+        const datum = group.__data__ || {};
+        const radius = Number(datum.r) || 0;
         if (radius > 0) {
+          const clear = radius + 2;
           placed.push({
-            x: gx - radius - PAD,
-            y: gy - radius - PAD,
-            right: gx + radius + PAD,
-            bottom: gy + radius + PAD,
+            x: gx - clear,
+            y: gy - clear,
+            right: gx + clear,
+            bottom: gy + clear,
           });
         }
         const label = group.querySelector(".node-label");
