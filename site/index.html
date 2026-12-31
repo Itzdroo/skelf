@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skelf — trace stolen crypto, and get a report you can hand to someone</title>
-<meta name="description" content="Give Skelf a wallet address and a block range. It follows the transfers out, ranks the wallets worth reading first, and writes a case file an investigator can hand to a client, a court or an exchange. Ethereum and TRON.">
+<meta name="description" content="Give Skelf a wallet address and a block range. It names the wallet the money went to, follows the transfers out, checks the rules, and writes a case file an investigator can hand to a client, a court or an exchange. Ethereum and TRON.">
 <meta name="theme-color" content="#080808">
 <meta property="og:title" content="Skelf — trace stolen crypto">
-<meta property="og:description" content="One wallet and a block range in. A case file with the exit hop, ranked wallets and draft freeze letters out.">
+<meta property="og:description" content="One wallet and a block range in. A case file with the wallet the money went to, the flow behind it, and draft freeze letters out.">
 <meta property="og:type" content="website">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/assets/favicon-512.png" type="image/png" sizes="512x512">
@@ -53,11 +53,18 @@
   <section class="wrap hero">
     <div class="hero-copy">
       <p class="label" data-reveal>Skelf · Crypto flow analysis</p>
-      <h1 data-reveal style="--d:.06s">Where did the money go, and which wallet do I read first?</h1>
+      <h1 data-reveal style="--d:.06s">One address, one block window: the wallet the money went to.</h1>
       <p class="lede" data-reveal style="--d:.12s">
-        Give Skelf one wallet address and one block range. It pulls every transfer out of it,
-        draws where the money went, ranks the wallets downstream of the first hop, and writes a
+        Give Skelf one wallet address and one block range. It reads every transfer in that window
+        and names the exit hop: the first wallet the money left for that is not an exchange, a
+        contract or a burn address. From there it draws the flow, runs the rule checks, and writes a
         case file you can hand to a client, a court or an exchange.
+      </p>
+      <p class="lede" data-reveal style="--d:.15s">
+        When the money has already moved again, a ranked list of the wallets downstream of the exit
+        hop is there as a second-stage tool: every wallet scored, every score carrying the features
+        that moved it. When it has not moved again inside the window, that list is empty, and the
+        report says so rather than filling it.
       </p>
       <p class="lede-sub" data-reveal style="--d:.18s">Ethereum and TRON. Free to run without an account: paste a wallet, read the trace in a minute. Sign in with Google or GitHub to keep the case on your account.</p>
       <div class="cta-row" data-reveal style="--d:.24s">
@@ -158,12 +165,12 @@
         <p>The complaint is filed, the client wants an answer, and the money moved on a public chain two months ago. Nobody is going to give you a month to learn a new tool.</p>
       </div>
       <div data-reveal style="--d:.08s">
-        <h3>Your tools are browser tabs and a spreadsheet</h3>
-        <p>A block explorer shows you one transaction at a time. Ten of them and you are copying hashes into a sheet, hoping you did not miss the hop that matters.</p>
+        <h3>The answer is one wallet, and you have to name it</h3>
+        <p>A complaint gives you an address and a date. What the file has to say next is where the money went: the first address it left for that was not an exchange or a contract. The rest of the case is read from there, and until that wallet is named you have a graph and no argument.</p>
       </div>
       <div data-reveal style="--d:.16s">
-        <h3>What a court needs is a method</h3>
-        <p>Not a screenshot. A document that says where the money went, which wallet to read first, why, and what the trace does not prove.</p>
+        <h3>What a court needs is a method, including on the quiet cases</h3>
+        <p>Not a screenshot. A document that says where the money went, which wallet to read first, why, and what the trace does not prove. When the money had not moved again, it says that instead of dressing up an empty list.</p>
       </div>
     </div>
   </section>
@@ -183,7 +190,7 @@
       </div>
       <div class="vs-row">
         <p>You pick the wallet that matters by eye, and hope you can defend why.</p>
-        <p>The exit hop is named when the trail has one, and every score carries the features that produced it.</p>
+        <p>The exit hop is named when the trail has one. Past it, every score carries the features that produced it.</p>
       </div>
       <div class="vs-row">
         <p>A memo the other side cannot check.</p>
