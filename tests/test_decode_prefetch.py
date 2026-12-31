@@ -83,3 +83,61 @@ def test_a_token_whose_symbol_cannot_be_read_keeps_its_placeholder(monkeypatch) 
         "an unreadable symbol must go back through the serial path, which names the token by address, "
         "rather than being cached under an invented name"
     )
+
+
+def test_the_batch_runs_against_a_recorded_real_response(monkeypatch) -> None:
+    """The stub is what let a NameError reach production.
+
+    The unit tests above replace _batch_post wholesale, so they proved the parser
+    matched my guess and nothing more: the deployed failure was a missing import
+    inside _batch_post itself, which no stubbed test could see. This one runs the
+    real body against a response recorded from a public endpoint, so the request
+    is built, encoded and parsed for real.
+    """
+
+    import json
+    import pathlib
+    import urllib.request
+
+    from app.services.web3_client import EthereumClient
+
+    fixture = json.loads((pathlib.Path(__file__).parent / "fixtures" / "rpc_batch_responses.json").read_text())
+
+    class _Response:
+        def __init__(self, payload):
+            self._body = json.dumps(payload).encode()
+
+        def read(self):
+            return self._body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def fake_urlopen(request, timeout=None):
+        body = json.loads(request.data.decode())
+        if body and body[0]["method"] == "eth_getBlockByNumber":
+            return _Response(fixture["blocks"])
+        return _Response(fixture["token_calls"])
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+
+    client = EthereumClient.__new__(EthereumClient)
+    client._timestamp_cache = {}
+    client._token_cache = {}
+    client.settings = type("S", (), {"rpc_timeout_seconds": 20})()
+    fake_w3 = type("W", (), {"provider": type("P", (), {"endpoint_uri": "https://example.invalid", "get_request_headers": lambda self: {}})()})()
+    client._providers = [("fake", fake_w3)]
+    client._active_provider = 0
+    client._noted_providers = set()
+
+    client.prefetch_block_timestamps([16905890, 16905891])
+    assert client._timestamp_cache == {16905890: 0x641EEF23, 16905891: 0x641EEF2F}
+
+    client.checksum_address = lambda address: fixture["usdt"]
+    client.prefetch_token_metadata([fixture["usdt"]])
+    token = client._token_cache[fixture["usdt"].lower()]
+    assert token.symbol == "USDT", "the recorded eth_call answer should decode to USDT"
+    assert token.decimals == 6
