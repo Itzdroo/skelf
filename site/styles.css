@@ -398,6 +398,13 @@ textarea { resize: vertical; min-height: 96px; }
 }
 
 
+/* Case-study links, in prose, in the accent the rest of the page uses for the
+   thing that matters. At rest they are rust so they read as links; hover takes
+   them to ink, the same way the header nav and footer links behave. No underline:
+   the body text around them stays quiet. */
+#cases .limit dd a { color: var(--accent); }
+#cases .limit dd a:hover { color: var(--ink); }
+
 /* ---------------------------------------------------------------- glass
 
    Frosted panels, used twice and nowhere else: the proof strip in the hero and
