@@ -232,6 +232,39 @@ _daily_lock = threading.Lock()
 # back under three a day.
 _lifted_accounts: set[str] = set()
 _lifted_loaded = False
+# Accounts the limiter skips because they are on TRACE_EXEMPT_EMAILS, and the
+# email each account key resolved to, so a trace does not pay a session lookup
+# every time it is asked. Only ever holds signed-in accounts.
+_exempt_accounts: set[str] = set()
+_account_emails: dict[str, str] = {}
+
+
+def trace_exempt(account_key: str, token: str | None, settings: Any) -> bool:
+    """True when this signed-in account is on the exemption list.
+
+    A connection is never exempt: the exemption is for a person who has to
+    measure the deployed app, and a client key is not a person. An empty or
+    unset list means nobody is exempt, which is the default.
+    """
+
+    if not account_key.startswith("account:") or not token:
+        return False
+    if account_key in _exempt_accounts:
+        return True
+    exempt = getattr(settings, "trace_exempt_emails", frozenset()) or frozenset()
+    if not exempt:
+        return False
+    email = _account_emails.get(account_key)
+    if email is None:
+        user = user_for_token(settings, token)
+        if not user:
+            return False
+        email = str(user.get("email") or "").strip().lower()
+        _account_emails[account_key] = email
+    if email in exempt:
+        _exempt_accounts.add(account_key)
+        return True
+    return False
 
 
 def daily_trace_key(request: Request | None) -> str:
@@ -864,14 +897,18 @@ async def _run_analysis(
     # a refusal here costs no provider call, which is the whole point of it.
     if http_request is not None:
         daily_key = daily_trace_key(http_request)
-        if daily_key.startswith("account:") and daily_key not in _lifted_accounts:
+        if daily_key.startswith("account:") and trace_exempt(
+            daily_key, http_request.cookies.get(COOKIE_NAME), settings
+        ):
+            daily_key = ""
+        if daily_key and daily_key.startswith("account:") and daily_key not in _lifted_accounts:
             global _lifted_loaded
             if not _lifted_loaded:
                 store = getattr(http_request.app.state, "analytics", None)
                 if store is not None:
                     _lifted_accounts.update(store.lifted_account_keys())
                     _lifted_loaded = True
-        if daily_trace_limited(daily_key):
+        if daily_key and daily_trace_limited(daily_key):
             raise HTTPException(
                 status_code=429,
                 detail={

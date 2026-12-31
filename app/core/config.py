@@ -135,6 +135,13 @@ class Settings(BaseModel):
     # shipped behaviour until the two are compared on the benchmark.
     batched_walk: bool = False
     walk_batch_blocks: int = Field(default=50, ge=1, le=100_000)
+    # Accounts the free-trace limiter skips, by email, from a comma-separated
+    # environment variable. It exists so the people who have to measure the
+    # deployed app are not blocked by the cap they are measuring, without
+    # inventing a tier for them: a switch is a person who asked for beta access
+    # and the count of those has to stay honest. Empty or unset means nobody is
+    # exempt, and a connection is never exempt, only an account.
+    trace_exempt_emails: frozenset[str] = frozenset()
     native_read_root_when_tokens: bool = True
     native_max_blocks: int = Field(default=2000, ge=1, le=100_000)
     # Every address in the native walk is up to two account-API calls per page, so
@@ -209,6 +216,11 @@ class Settings(BaseModel):
             native_transfers_enabled=os.getenv("NATIVE_TRANSFERS_ENABLED", "true").lower() in {"1", "true", "yes", "on"},
             native_read_root_when_tokens=os.getenv("NATIVE_READ_ROOT_WHEN_TOKENS", "true").lower() in {"1", "true", "yes", "on"},
             batched_walk=os.getenv("BATCHED_WALK", "false").lower() in {"1", "true", "yes", "on"},
+            trace_exempt_emails=frozenset(
+                email.strip().lower()
+                for email in (os.getenv("TRACE_EXEMPT_EMAILS") or "").split(",")
+                if email.strip()
+            ),
             walk_batch_blocks=int(os.getenv("WALK_BATCH_BLOCKS", "50")),
             native_max_blocks=int(os.getenv("NATIVE_MAX_BLOCKS", "2000")),
             native_max_addresses=int(os.getenv("NATIVE_MAX_ADDRESSES", "25")),
