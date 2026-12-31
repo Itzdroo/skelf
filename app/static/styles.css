@@ -888,3 +888,40 @@ html[data-theme="editorial"] .owner-panel {
 }
 .chart-empty-action:hover { border-color: var(--accent); color: var(--accent); }
 .chart-empty-note { margin: 12px 0 0; font-size: 12px; color: var(--muted); max-width: 52ch; }
+
+/* The account pages: settings and subscription.
+   Same shell as the rest of the app - hairline rules, no cards floating on a
+   shadow - because these are two more rooms in the same building. */
+.account-shell { max-width: 760px; margin: 40px auto 80px; padding: 0 20px; }
+.account-title { font-family: var(--font-display); font-size: 34px; margin: 0 0 10px; }
+.account-lede { color: var(--muted); font-size: 15px; line-height: 1.6; margin: 0 0 30px; max-width: 62ch; }
+.account-panel { border-top: 1px solid var(--line); padding: 22px 0 26px; }
+.account-panel h3, .account-section-heading { font-size: 13px; letter-spacing: var(--label-spacing); text-transform: uppercase; color: var(--muted); margin: 0 0 14px; }
+.account-note { font-size: 14px; line-height: 1.6; color: var(--ink); margin: 0 0 14px; max-width: 60ch; }
+.account-fineprint { font-size: 12px; line-height: 1.6; color: var(--muted); margin: 12px 0 0; max-width: 62ch; }
+.account-signed-out { font-size: 14px; line-height: 1.6; margin: 0 0 8px; }
+.account-facts { margin: 0 0 6px; }
+.account-fact { display: flex; gap: 18px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.account-fact dt { width: 190px; flex: none; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.account-fact dd { margin: 0; font-size: 14px; word-break: break-word; }
+.account-actions { margin: 18px 0 0; }
+.account-button { display: inline-block; font-size: 13px; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--ink); text-decoration: none; }
+.account-button:hover { border-color: var(--accent); color: var(--accent); }
+.theme-toggle { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 999px; overflow: hidden; }
+.theme-option { font: inherit; font-size: 13px; padding: 8px 18px; background: transparent; color: var(--ink); border: 0; cursor: pointer; }
+.theme-option + .theme-option { border-left: 1px solid var(--line-strong); }
+.theme-option.is-chosen { background: var(--accent); color: var(--accent-ink); }
+.account-standing { display: flex; align-items: baseline; gap: 12px; margin: 0 0 6px; }
+.standing-label { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.account-standing strong { font-family: var(--font-display); font-size: 26px; }
+.tier-ladder { list-style: none; margin: 0; padding: 0; }
+.tier-row { border-top: 1px solid var(--line); padding: 16px 0 18px; }
+.tier-row-lead { border-left: 2px solid var(--accent); padding-left: 14px; }
+.tier-row-current .tier-name { color: var(--accent); }
+.tier-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.tier-name { font-size: 16px; }
+.tier-price { font-family: var(--font-mono); font-size: 13px; color: var(--ink); }
+.tier-unit { color: var(--muted); }
+.tier-terms { font-size: 14px; color: var(--ink); margin: 6px 0 0; }
+.tier-pay { font-size: 12px; color: var(--muted); margin: 6px 0 0; max-width: 62ch; }
+.tier-here { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin: 8px 0 0; }

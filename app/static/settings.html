@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" data-theme="editorial">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings - Skelf</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/styles.css" />
+    <link rel="stylesheet" href="/static/panels.css" />
+    <link rel="stylesheet" href="/static/themes.css" />
+    <script src="/static/theme.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <h1>Skelf</h1>
+      </div>
+      <div class="topbar-right">
+        <a class="topbar-link" href="/">Trace a wallet</a>
+        <a class="topbar-link" href="/methods">Methods</a>
+        <a class="topbar-link" href="/check">Check a token contract</a>
+        <a class="topbar-link" href="/settings">Settings</a>
+        <a class="topbar-link" href="/subscription">Subscription</a>
+        <a class="topbar-link" href="https://skelf.vercel.app/pricing">Pricing</a>
+        <a class="topbar-link" id="account-link" href="/login">Sign in</a>
+      </div>
+    </header>
+
+    <main class="account-shell">
+      <h2 class="account-title">Settings</h2>
+      <p class="account-lede">
+        The account you are signed in as, and how the app looks on this device. The app sets one cookie, the one
+        that keeps you signed in; nothing here changes it.
+      </p>
+
+      <section class="account-panel" aria-labelledby="account-heading">
+        <h3 id="account-heading">Account</h3>
+        <p class="account-note" id="account-status">Reading your session…</p>
+        <dl class="account-facts" id="account-facts" hidden>
+          <div class="account-fact">
+            <dt>Email</dt>
+            <dd id="account-email">&mdash;</dd>
+          </div>
+          <div class="account-fact">
+            <dt>Identity created with</dt>
+            <dd id="account-provider">&mdash;</dd>
+          </div>
+        </dl>
+        <p class="account-fineprint" id="account-provider-note" hidden>
+          This is the provider that created the identity, not whichever one was used most recently.
+        </p>
+        <p class="account-signed-out" id="account-signed-out" hidden>
+          You are not signed in. <a href="/login">Sign in</a> to see the account this page describes. Tracing works
+          without an account; signing in is what keeps a case.
+        </p>
+        <p class="account-actions">
+          <a class="account-button" id="account-signout" href="/login" hidden>Sign out</a>
+        </p>
+      </section>
+
+      <section class="account-panel" aria-labelledby="appearance-heading">
+        <h3 id="appearance-heading">Appearance</h3>
+        <p class="account-note">The choice is kept in this browser and applies to every page of the app here.</p>
+        <div class="theme-toggle" role="radiogroup" aria-label="Theme">
+          <button type="button" class="theme-option" role="radio" aria-checked="true" data-theme-choice="editorial">
+            Dark
+          </button>
+          <button type="button" class="theme-option" role="radio" aria-checked="false" data-theme-choice="daylight">
+            Light
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="/static/account.js"></script>
+    <script type="module" src="/static/settings.js"></script>
+  </body>
+</html>

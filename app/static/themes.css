@@ -39,3 +39,44 @@ html[data-theme="editorial"] {
   --edge-arrow: #8a8378;
   --label: #d2cec6;
 }
+
+/* Daylight: the same page in a light room.
+ *
+ * Not an inverted copy: the hairline rules stay hairlines and go darker than the
+ * paper rather than lighter, the rust accent keeps its hue but loses lightness
+ * so it still passes as ink on white, and the graph ramp flips ends. The one
+ * thing that does not change is the accent's job: the exit hop, and nothing
+ * else on the canvas.
+ */
+html[data-theme="daylight"] {
+  color-scheme: light;
+  --bg: #f7f5f1;
+  --card: linear-gradient(180deg, #ffffff 0%, #fbfaf7 100%);
+  --card-flat: #ffffff;
+  --card-raised: #ffffff;
+  --ink: #17150f;
+  --muted: #6b655b;
+  --line: #e2ddd4;
+  --line-strong: #c9c2b6;
+  --accent: #a8501f;
+  --accent-ink: #fffaf5;
+  --radius-lg: 12px;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 2px rgba(23, 21, 15, 0.05);
+  --gap: 34px;
+  --font-body: "Inter", "Helvetica Neue", system-ui, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --label-spacing: 0.22em;
+
+  --node-root: #17150f;
+  --node-exit: #a8501f;
+  --node-finding: #4a453c;
+  --node-venue: #6b655b;
+  --node-plain: #928b7f;
+  --edge: #b3ab9d;
+  --edge-hot: #6b655b;
+  --edge-arrow: #8a8378;
+  --label: #3a352d;
+}

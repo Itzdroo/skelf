@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en" data-theme="editorial">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Subscription - Skelf</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/styles.css" />
+    <link rel="stylesheet" href="/static/panels.css" />
+    <link rel="stylesheet" href="/static/themes.css" />
+    <script src="/static/theme.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <h1>Skelf</h1>
+      </div>
+      <div class="topbar-right">
+        <a class="topbar-link" href="/">Trace a wallet</a>
+        <a class="topbar-link" href="/methods">Methods</a>
+        <a class="topbar-link" href="/check">Check a token contract</a>
+        <a class="topbar-link" href="/settings">Settings</a>
+        <a class="topbar-link" href="/subscription">Subscription</a>
+        <a class="topbar-link" href="https://skelf.vercel.app/pricing">Pricing</a>
+        <a class="topbar-link" id="account-link" href="/login">Sign in</a>
+      </div>
+    </header>
+
+    <main class="account-shell">
+      <h2 class="account-title">Subscription</h2>
+      <p class="account-lede">
+        Which tier this account is on, and what the tiers are. Nothing on this page charges anything, and no feature
+        in the app is held back by tier: the free trace is the whole trace.
+      </p>
+
+      <section class="account-panel" aria-labelledby="standing-heading">
+        <h3 id="standing-heading">Where you stand</h3>
+        <p class="account-note" id="standing-status">Reading your session…</p>
+        <p class="account-standing" id="standing-tier" hidden>
+          <span class="standing-label">Your tier</span>
+          <strong id="standing-tier-name">Free</strong>
+        </p>
+        <p class="account-fineprint" id="standing-note" hidden>
+          No paid tier is attached to this account. Paid tiers are arranged by email, and there is no card checkout in
+          the app.
+        </p>
+        <p class="account-signed-out" id="standing-signed-out" hidden>
+          You are not signed in, so there is no account tier to show. <a href="/login">Sign in</a> and this page will
+          name the tier your account is on.
+        </p>
+      </section>
+
+      <section aria-labelledby="ladder-heading">
+        <h3 id="ladder-heading" class="account-section-heading">The tiers</h3>
+        <p class="account-note">The same ladder the site publishes, with the prices it publishes.</p>
+        <ol class="tier-ladder">
+          <li class="tier-row" data-tier="free">
+            <div class="tier-head">
+              <span class="tier-name">Free</span>
+              <span class="tier-price">No card, no account</span>
+            </div>
+            <p class="tier-terms">Trace without signing in. Sign in only to keep the case.</p>
+            <p class="tier-here" data-here-for="free" hidden>You are here</p>
+          </li>
+          <li class="tier-row" data-tier="report">
+            <div class="tier-head">
+              <span class="tier-name">Report</span>
+              <span class="tier-price">₹2,500 <span class="tier-unit">per case</span></span>
+            </div>
+            <p class="tier-terms">One case, exported as a PDF.</p>
+            <p class="tier-pay">Payment is arranged by email. We send the invoice, and the UPI ID to pay it, with the case.</p>
+          </li>
+          <li class="tier-row" data-tier="case">
+            <div class="tier-head">
+              <span class="tier-name">Case</span>
+              <span class="tier-price">₹25,000 <span class="tier-unit">for one case</span></span>
+            </div>
+            <p class="tier-terms">History and a watchlist across a case.</p>
+            <p class="tier-pay">Payment is arranged by email. We send the invoice, and the UPI ID to pay it, with the case.</p>
+          </li>
+          <li class="tier-row tier-row-lead" data-tier="practice">
+            <div class="tier-head">
+              <span class="tier-name">Practice</span>
+              <span class="tier-price">₹50,000 <span class="tier-unit">per month</span></span>
+            </div>
+            <p class="tier-terms">For a team running cases continuously.</p>
+            <p class="tier-pay">Payment is arranged by email. We send the invoice, and the UPI ID to pay it, with the case.</p>
+          </li>
+          <li class="tier-row" data-tier="retainer">
+            <div class="tier-head">
+              <span class="tier-name">Retainer</span>
+              <span class="tier-price">₹1,25,000 <span class="tier-unit">per month</span></span>
+            </div>
+            <p class="tier-terms">Available on request.</p>
+            <p class="tier-pay">Payment is arranged by email. We send the invoice, and the UPI ID to pay it, with the case.</p>
+          </li>
+        </ol>
+        <p class="account-fineprint">
+          The prices above are the site's published prices. This page does not take a payment: a tier is arranged by
+          email at <a href="mailto:dhruv.rajagopalan1306@gmail.com?subject=Skelf%20tier">dhruv.rajagopalan1306@gmail.com</a>.
+        </p>
+      </section>
+    </main>
+
+    <script type="module" src="/static/account.js"></script>
+    <script type="module" src="/static/subscription.js"></script>
+  </body>
+</html>

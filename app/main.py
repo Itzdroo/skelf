@@ -248,6 +248,18 @@ def create_app() -> FastAPI:
         # reason the others are: it is prose and a button, not an app view.
         return FileResponse(STATIC_DIR / "login.html")
 
+    @app.get("/settings", include_in_schema=False)
+    def settings_page() -> FileResponse:
+        # The account page: who you are signed in as, and how the app looks. A
+        # file, like the others, because it is a form and a paragraph.
+        return FileResponse(STATIC_DIR / "settings.html")
+
+    @app.get("/subscription", include_in_schema=False)
+    def subscription_page() -> FileResponse:
+        # The tier ladder, and which tier this account is on. It takes no money
+        # and gates nothing: the paid tiers are arranged by email.
+        return FileResponse(STATIC_DIR / "subscription.html")
+
     @app.get("/methods", include_in_schema=False)
     def methods_page() -> FileResponse:
         # The page that says how each part decides, and what it does not do. It
