@@ -107,6 +107,24 @@ class AnalyticsStore:
                     """
                 )
                 connection.execute("create index if not exists enquiries_created on enquiries (created_at)")
+                connection.execute(
+                    """
+                    create table if not exists tier_switches (
+                        id bigserial primary key,
+                        account_key text not null,
+                        email text not null,
+                        name text not null,
+                        organisation text not null,
+                        tier text not null,
+                        case_note text not null,
+                        created_at timestamptz not null default now()
+                    )
+                    """
+                )
+                connection.execute(
+                    "create unique index if not exists tier_switches_account_unique on tier_switches (account_key)"
+                )
+                connection.execute("create index if not exists tier_switches_created on tier_switches (created_at)")
         else:
             with self._sqlite() as connection:
                 connection.execute(
@@ -143,6 +161,24 @@ class AnalyticsStore:
                     """
                 )
                 connection.execute("create index if not exists enquiries_created on enquiries (created_at)")
+                connection.execute(
+                    """
+                    create table if not exists tier_switches (
+                        id integer primary key autoincrement,
+                        account_key text not null,
+                        email text not null,
+                        name text not null,
+                        organisation text not null,
+                        tier text not null,
+                        case_note text not null,
+                        created_at text not null
+                    )
+                    """
+                )
+                connection.execute(
+                    "create unique index if not exists tier_switches_account_unique on tier_switches (account_key)"
+                )
+                connection.execute("create index if not exists tier_switches_created on tier_switches (created_at)")
 
     # -- events ---------------------------------------------------------------
 
@@ -224,6 +260,128 @@ class AnalyticsStore:
         for row in self.list_signups():
             writer.writerow([row["id"], row["email"], row["consent"], row["created_at"]])
         return buffer.getvalue()
+
+    # -- tier switches -------------------------------------------------------------
+
+    def add_tier_switch(
+        self,
+        *,
+        account_key: str,
+        email: str,
+        name: str,
+        organisation: str,
+        tier: str,
+        case_note: str,
+    ) -> dict[str, object]:
+        """A request to move onto a paid tier during beta.
+
+        Free during beta in exchange for telling us who you are and what you are
+        working on, so the row is the whole record: who, when, which tier, what
+        they wrote. One row per account, because a person switching twice is a
+        person who changed their mind, not two switches to count.
+        """
+
+        if self.database_url:
+            import psycopg
+
+            with psycopg.connect(self.database_url) as connection:
+                row = connection.execute(
+                    """
+                    insert into tier_switches(account_key, email, name, organisation, tier, case_note)
+                    values (%s, %s, %s, %s, %s, %s)
+                    on conflict (account_key) do update set
+                        email = excluded.email,
+                        name = excluded.name,
+                        organisation = excluded.organisation,
+                        tier = excluded.tier,
+                        case_note = excluded.case_note
+                    returning id, created_at
+                    """,
+                    (account_key, email, name, organisation, tier, case_note),
+                ).fetchone()
+                return {"id": row[0], "created_at": row[1].isoformat(), "tier": tier, "email": email}
+        with self._sqlite() as connection:
+            connection.execute(
+                """
+                insert into tier_switches(account_key, email, name, organisation, tier, case_note, created_at)
+                values (?, ?, ?, ?, ?, ?, ?)
+                on conflict (account_key) do update set
+                    email = excluded.email,
+                    name = excluded.name,
+                    organisation = excluded.organisation,
+                    tier = excluded.tier,
+                    case_note = excluded.case_note
+                """,
+                (account_key, email, name, organisation, tier, case_note, datetime.now(timezone.utc).isoformat()),
+            )
+            row = connection.execute(
+                "select id, created_at from tier_switches where account_key = ?", (account_key,)
+            ).fetchone()
+            return {"id": row[0], "created_at": row[1], "tier": tier, "email": email}
+
+    def list_tier_switches(self, limit: int = 200) -> list[dict[str, object]]:
+        columns = "id, email, name, organisation, tier, case_note, created_at"
+        if self.database_url:
+            import psycopg
+
+            with psycopg.connect(self.database_url) as connection:
+                rows = connection.execute(
+                    f"select {columns} from tier_switches order by created_at desc limit %s", (limit,)
+                ).fetchall()
+                return [
+                    {
+                        "id": row[0],
+                        "email": row[1],
+                        "name": row[2],
+                        "organisation": row[3],
+                        "tier": row[4],
+                        "case_note": row[5],
+                        "created_at": row[6].isoformat(),
+                    }
+                    for row in rows
+                ]
+        with self._sqlite() as connection:
+            rows = connection.execute(
+                f"select {columns} from tier_switches order by created_at desc limit ?", (limit,)
+            ).fetchall()
+            return [
+                {
+                    "id": row[0],
+                    "email": row[1],
+                    "name": row[2],
+                    "organisation": row[3],
+                    "tier": row[4],
+                    "case_note": row[5],
+                    "created_at": row[6],
+                }
+                for row in rows
+            ]
+
+    def tier_switch_summary(self) -> dict[str, object]:
+        """How many switched, and to what. This count is the point of the switch."""
+
+        switches = self.list_tier_switches(limit=1000)
+        by_tier: dict[str, int] = {}
+        for row in switches:
+            by_tier[str(row["tier"])] = by_tier.get(str(row["tier"]), 0) + 1
+        return {
+            "count": len(switches),
+            "by_tier": by_tier,
+            "latest": switches[0]["created_at"] if switches else None,
+        }
+
+    def lifted_account_keys(self) -> list[str]:
+        """Every account a switch has already lifted the daily cap for."""
+
+        if self.database_url:
+            import psycopg
+
+            with psycopg.connect(self.database_url) as connection:
+                rows = connection.execute("select distinct account_key from tier_switches").fetchall()
+                return [row[0] for row in rows]
+        with self._sqlite() as connection:
+            rows = connection.execute("select distinct account_key from tier_switches").fetchall()
+            return [row[0] for row in rows]
 
     # -- enquiries ----------------------------------------------------------------
 

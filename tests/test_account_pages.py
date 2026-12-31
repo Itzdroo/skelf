@@ -90,6 +90,14 @@ def test_the_app_ladder_is_the_site_ladder():
 
 
 def test_the_page_says_it_takes_no_payment():
-    text = (STATIC / "subscription.html").read_text().lower()
+    """The page has to say how a paid tier is got, and that nothing is charged.
+
+    During beta a paid tier is requested rather than bought, so the sentence
+    names the request and the fact that it is free, and still says plainly that
+    this page takes no payment.
+    """
+
+    text = " ".join((STATIC / "subscription.html").read_text().lower().split())
     assert "does not take a payment" in text
-    assert "arranged by email" in text
+    assert "free during beta" in text
+    assert "requested" in text

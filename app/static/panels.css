@@ -1019,3 +1019,34 @@ html[data-theme="editorial"] .rank-row {
   margin: 0.2rem 0 0.9rem;
   max-width: 68ch;
 }
+
+/* The beta switch form. The account pages set their labels in small capitals,
+   which is right for a field name and unreadable for the consent sentence a
+   person has to actually read before agreeing to it. */
+.tier-switch-form label {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.tier-switch-consent {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 14px 0 6px;
+}
+.tier-switch-consent input {
+  margin: 3px 0 0;
+  width: 16px;
+  height: 16px;
+}
+.tier-switch-tier {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin: 0 0 10px;
+}
+.tier-request {
+  margin-top: 10px;
+}

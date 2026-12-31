@@ -15,7 +15,7 @@ from fastapi.responses import PlainTextResponse, Response
 from pydantic import BaseModel, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from app.api.auth import COOKIE_NAME
+from app.api.auth import COOKIE_NAME, user_for_token
 from app.core.chains import describe_chains
 
 logger = logging.getLogger(__name__)
@@ -90,6 +90,27 @@ def require_admin(request: Request, key: str | None) -> None:
 class SignupRequest(BaseModel):
     email: str
     consent: bool = True
+
+
+TIER_SWITCH_TIERS = ("case-pass", "investigator", "firm")
+MAX_SWITCH_NAME = 120
+MAX_SWITCH_ORGANISATION = 160
+MAX_SWITCH_NOTE = 800
+
+
+class TierSwitchRequest(BaseModel):
+    """A request to move onto a paid tier during beta.
+
+    No wallet address and no phone number: a case is a wallet and a window, and
+    we do not want one before there is a signed agreement. The email is taken
+    from the session, never from the body.
+    """
+
+    tier: str
+    name: str
+    organisation: str = ""
+    case_note: str = ""
+    consent: bool = False
 
 
 class EnquiryRequest(BaseModel):
@@ -206,6 +227,11 @@ DAILY_WINDOW_SECONDS = 24 * 60 * 60
 FREE_TRACES_PER_DAY = 3
 _daily_traces: dict[str, list[float]] = {}
 _daily_lock = threading.Lock()
+# Accounts a beta switch has lifted the cap for. Loaded from the store the
+# first time the limiter is asked, so a restart does not put a switched account
+# back under three a day.
+_lifted_accounts: set[str] = set()
+_lifted_loaded = False
 
 
 def daily_trace_key(request: Request | None) -> str:
@@ -221,6 +247,8 @@ def daily_trace_key(request: Request | None) -> str:
 def daily_trace_limited(key: str) -> bool:
     """True when this account or connection has already spent its day."""
 
+    if key.startswith("account:") and key in _lifted_accounts:
+        return False
     now = time.monotonic()
     with _daily_lock:
         hits = [stamp for stamp in _daily_traces.get(key, []) if now - stamp < DAILY_WINDOW_SECONDS]
@@ -343,6 +371,89 @@ async def list_enquiries(
         return PlainTextResponse(csv_text, media_type="text/csv")
     enquiries = await run_in_threadpool(analytics.list_enquiries)
     return {"enquiries": enquiries, "count": len(enquiries)}
+
+
+@router.post("/tier-switch", status_code=201)
+async def request_tier_switch(
+    payload: TierSwitchRequest,
+    request: Request,
+    analytics: AnalyticsStore = Depends(get_analytics),
+) -> dict[str, object]:
+    """Switch an account onto a paid tier for the beta.
+
+    Free during beta in exchange for telling us who you are and what case you
+    are on. What it unlocks today is the daily cap and a direct line to us:
+    passes two and three, the signer read, exports and saved cases are not built
+    yet, and this endpoint does not pretend otherwise.
+    """
+
+    global _lifted_loaded
+
+    tier = (payload.tier or "").strip().lower()
+    if tier not in TIER_SWITCH_TIERS:
+        raise HTTPException(
+            status_code=422,
+            detail={"message": "That is not one of the tiers.", "details": {"tiers": list(TIER_SWITCH_TIERS)}},
+        )
+    name = (payload.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=422, detail={"message": "A name is needed so we know who we are replying to."})
+    if not payload.consent:
+        raise HTTPException(
+            status_code=422,
+            detail={"message": "The consent line has to be agreed to before the request is stored."},
+        )
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "message": "Sign in first: beta access is attached to an account, not to an email address.",
+                "details": {"sign_in": True},
+            },
+        )
+    user = await run_in_threadpool(user_for_token, request.app.state.settings, token)
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail={"message": "That session has expired. Sign in again and the request will go through.",
+                    "details": {"sign_in": True}},
+        )
+    account_key = "account:" + hashlib.sha256(token.encode()).hexdigest()[:16]
+    record = await run_in_threadpool(
+        analytics.add_tier_switch,
+        account_key=account_key,
+        email=user["email"],
+        name=name[:MAX_SWITCH_NAME],
+        organisation=(payload.organisation or "").strip()[:MAX_SWITCH_ORGANISATION],
+        tier=tier,
+        case_note=(payload.case_note or "").strip()[:MAX_SWITCH_NOTE],
+    )
+    _lifted_accounts.add(account_key)
+    _lifted_loaded = True
+    analytics.safe_record_event("tier_switch")
+    return {
+        "ok": True,
+        "tier": tier,
+        "email": user["email"],
+        "created_at": record.get("created_at"),
+        "cap_lifted": True,
+        "unlocks": "No daily cap, and a direct line to the founders. Passes two and three, the signer read, exports and saved cases are not built yet.",
+    }
+
+
+@router.get("/tier-switch")
+async def tier_switch_report(
+    request: Request,
+    key: str | None = Query(None),
+    analytics: AnalyticsStore = Depends(get_analytics),
+) -> dict[str, object]:
+    """Owner view: how many switched, to what, and who wrote what."""
+
+    require_admin(request, key)
+    summary = await run_in_threadpool(analytics.tier_switch_summary)
+    switches = await run_in_threadpool(analytics.list_tier_switches)
+    return {"summary": summary, "switches": switches}
 
 
 @router.get("/analytics/summary")
@@ -711,6 +822,13 @@ async def _run_analysis(
     # a refusal here costs no provider call, which is the whole point of it.
     if http_request is not None:
         daily_key = daily_trace_key(http_request)
+        if daily_key.startswith("account:") and daily_key not in _lifted_accounts:
+            global _lifted_loaded
+            if not _lifted_loaded:
+                store = getattr(http_request.app.state, "analytics", None)
+                if store is not None:
+                    _lifted_accounts.update(store.lifted_account_keys())
+                    _lifted_loaded = True
         if daily_trace_limited(daily_key):
             raise HTTPException(
                 status_code=429,

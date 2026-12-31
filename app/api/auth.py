@@ -81,6 +81,13 @@ SETTINGS_TTL_SECONDS = 60
 _settings_cache: dict[str, Any] = {"at": None, "providers": []}
 
 
+def user_for_token(settings: Any, token: str) -> dict[str, Any] | None:
+    """The account behind a session cookie, or None when the cookie is spent."""
+
+    url, key = _supabase(settings)
+    return _user_for_refresh_token(url, key, token)
+
+
 def enabled_providers(url: str, key: str) -> list[str]:
     """The third-party providers this project has switched on, cached for a minute.
 

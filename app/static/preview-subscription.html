@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en" data-theme="editorial">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Subscription - Skelf</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/styles.css" />
+    <link rel="stylesheet" href="/static/panels.css" />
+    <link rel="stylesheet" href="/static/themes.css" />
+    <script src="/static/theme.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <h1>Skelf</h1>
+      </div>
+      <div class="topbar-right">
+        <a class="topbar-link" href="/">Trace a wallet</a>
+        <a class="topbar-link" href="/methods">Methods</a>
+        <a class="topbar-link" href="/check">Check a token contract</a>
+        <a class="topbar-link" href="/settings">Settings</a>
+        <a class="topbar-link" href="/subscription">Subscription</a>
+        <a class="topbar-link" href="https://skelf.vercel.app/pricing">Pricing</a>
+        <a class="topbar-link" id="account-link" href="/login">Sign in</a>
+      </div>
+    </header>
+
+    <main class="account-shell">
+      <h2 class="account-title">Subscription</h2>
+      <p class="account-lede">
+        Which tier this account is on, and what the tiers are. Nothing on this page charges anything, and there is no
+        card checkout in the app: a paid tier is free during beta and requested, not bought. The free trace is the
+        whole free product, and it is read once at any case size.
+      </p>
+
+      <section class="account-panel" aria-labelledby="standing-heading">
+        <h3 id="standing-heading">Where you stand</h3>
+        <p class="account-note" id="standing-status">Reading your session…</p>
+        <p class="account-standing" id="standing-tier" hidden>
+          <span class="standing-label">Your tier</span>
+          <strong id="standing-tier-name">Free</strong>
+        </p>
+        <p class="account-fineprint" id="standing-note" hidden>
+          No paid tier is attached to this account. A paid tier is free during beta: request one below, and there is
+          no card checkout in the app.
+        </p>
+        <p class="account-signed-out" id="standing-signed-out" hidden>
+          You are not signed in, so there is no account tier to show. <a href="/login">Sign in</a> and this page will
+          name the tier your account is on.
+        </p>
+      </section>
+
+      <section aria-labelledby="ladder-heading">
+        <h3 id="ladder-heading" class="account-section-heading">The tiers</h3>
+        <p class="account-note">The same ladder the site publishes, with the prices it publishes.</p>
+        <ol class="tier-ladder">
+          <li class="tier-row" data-tier="free">
+            <div class="tier-head">
+              <span class="tier-name">Free</span>
+              <span class="tier-price">₹0</span>
+            </div>
+            <p class="tier-terms">Pass one at any case size: the exit hop, the flow it can see, and a plain sentence naming what was not read and why. Three traces a day per account.</p>
+            <p class="tier-terms">No card, no account needed, no invoice. Sign in only to keep the case.</p>
+            <p class="tier-here" data-here-for="free" hidden>You are here</p>
+          </li>
+          <li class="tier-row tier-row-lead" data-tier="case-pass">
+            <div class="tier-head">
+              <span class="tier-name">Case Pass</span>
+              <span class="tier-price">₹1,999 <span class="tier-unit">per deep case, or ₹4,999 for three</span></span>
+            </div>
+            <p class="tier-terms">Passes one, two and three, the signer and deployer read, PDF and JSON export, the case saved for 90 days, one user. Plus GST.</p>
+            <p class="tier-pay">Free during beta: requested rather than bought, and no card is needed.</p>
+            <button type="button" class="btn btn-ghost tier-request" data-request-tier="case-pass">Request beta access</button>
+
+
+
+          </li>
+          <li class="tier-row" data-tier="investigator">
+            <div class="tier-head">
+              <span class="tier-name">Investigator</span>
+              <span class="tier-price">₹5,999 <span class="tier-unit">per month, or ₹59,990 a year</span></span>
+            </div>
+            <p class="tier-terms">Everything in Case Pass, eight deep cases a month, unlimited free-tier traces, unlimited saved cases, twelve months of history, ten watched wallets. Plus GST.</p>
+            <p class="tier-pay">Free during beta: requested rather than bought, and no card is needed.</p>
+            <button type="button" class="btn btn-ghost tier-request" data-request-tier="investigator">Request beta access</button>
+          </li>
+          <li class="tier-row" data-tier="firm">
+            <div class="tier-head">
+              <span class="tier-name">Firm</span>
+              <span class="tier-price">₹14,999 <span class="tier-unit">per month, or ₹1,49,990 a year</span></span>
+            </div>
+            <p class="tier-terms">Three seats, twenty-five deep cases a month, a shared workspace, fifty watched wallets, a priority queue, a GST invoice, and payment by PO or bank transfer. Plus GST.</p>
+            <p class="tier-pay">Free during beta: requested rather than bought, and no card is needed.</p>
+            <button type="button" class="btn btn-ghost tier-request" data-request-tier="firm">Request beta access</button>
+          </li>
+        </ol>
+        <p class="account-fineprint">
+          The prices above are the site's published prices, word for word, and all of them are plus GST. A paid tier is free during beta: it is requested in the form above, and it costs nothing and takes no card. This page does not take a payment.
+        </p>
+      </section>
+
+      <section class="account-panel" id="request-beta" aria-labelledby="request-heading">
+        <h3 id="request-heading">Request beta access</h3>
+        <p class="account-note">
+          A paid tier is free while Skelf is in beta: instead of paying, tell us who you are and what case you are
+          working on. Beta access is free while Skelf is early. When it comes out of beta, beta accounts move onto
+          the paid ladder and start paying.
+        </p>
+        <p class="account-note" id="request-status" style="display:none">Reading your session…</p>
+        <form id="tier-switch-form" class="tier-switch-form">
+          <p class="tier-switch-tier">Requesting: <strong id="request-tier-name">Case Pass</strong></p>
+          <input type="hidden" id="request-tier" name="tier" value="case-pass" />
+          <label for="request-name">Your name</label>
+          <input id="request-name" name="name" type="text" maxlength="120" required autocomplete="name" />
+          <label for="request-email">Email</label>
+          <input id="request-email" name="email" type="email" readonly value="dhruv@example.com" />
+          <label for="request-organisation">Organisation</label>
+          <input id="request-organisation" name="organisation" type="text" maxlength="160" autocomplete="organization" />
+          <label for="request-case">What case are you working on?</label>
+          <textarea id="request-case" name="case_note" rows="3" maxlength="800"
+            placeholder="A sentence is enough. Do not paste a real client's confidential details yet, there is no signed agreement in place."></textarea>
+          <div class="tier-switch-consent">
+            <input id="request-consent" name="consent" type="checkbox" required />
+            <span id="request-consent-text">I agree that Skelf may email me about Skelf. What you type here, your name, email, organisation and the note about your case, is stored so we can reply to you. Your case description is not shared with anyone outside Skelf. Reply to that email to have it deleted and we will.</span>
+          </div>
+          <button type="submit" class="btn">Request beta access</button>
+          <p class="account-fineprint" id="request-result" hidden></p>
+        </form>
+        <p class="account-signed-out" id="request-signin" style="display:none">
+          <a href="/login">Sign in</a> and this form will appear: beta access is attached to an account.
+        </p>
+      </section>
+
+    </main>
+
+    <script type="module" src="/static/account.js"></script>
+    <script type="module" src="/static/subscription.js"></script>
+    
+  </body>
+</html>
