@@ -26,6 +26,7 @@ def test_the_panel_states_the_fact_and_offers_the_letter_once() -> None:
     assert "there is no touchpoint to address a freeze request to" in text
     assert "so there is no freeze request to send" not in text
     assert text.count("Give us a case with a confirmed exchange touchpoint") <= 1
+    assert "we will send you one" not in text
 
 
 def test_the_report_action_offers_the_letter_instead_of_denying_it() -> None:
@@ -43,5 +44,8 @@ def test_the_report_action_offers_the_letter_instead_of_denying_it() -> None:
     )
     joined = " ".join(actions)
     assert "no touchpoint to address a freeze request to" in joined
-    assert "Give us a case with a confirmed exchange touchpoint and we will send you one." in joined
+    assert "A case with a confirmed touchpoint carries the freeze letter with the report." in joined
+    assert "we will send you one" not in joined, (
+        "a published report promises a follow-up that nothing in the product tracks"
+    )
     assert "no freeze request can be drafted" not in joined
