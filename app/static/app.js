@@ -1475,18 +1475,29 @@ function buildFlowGraph(payload) {
     const sourceIsTx = source.kind === "transaction";
     const targetIsTx = target.kind === "transaction";
     if (targetIsTx && !sourceIsTx) {
-      inbound.set(target.id, { wallet: String(source.id).toLowerCase(), link });
+      // A transaction can have several legs: one payment splitting between two
+      // wallets, or several senders feeding one. Keeping only the last leg left
+      // every other wallet in that transaction drawn with no line, which reads
+      // as a broken graph rather than a partial one.
+      const legs = inbound.get(target.id) || [];
+      legs.push({ wallet: String(source.id).toLowerCase(), link });
+      inbound.set(target.id, legs);
     } else if (sourceIsTx && !targetIsTx) {
-      outbound.set(source.id, { wallet: String(target.id).toLowerCase(), link });
+      const legs = outbound.get(source.id) || [];
+      legs.push({ wallet: String(target.id).toLowerCase(), link });
+      outbound.set(source.id, legs);
     } else if (!sourceIsTx && !targetIsTx) {
       addEdge(String(source.id).toLowerCase(), String(target.id).toLowerCase(), link.value, link);
     }
   });
 
-  inbound.forEach((entry, txId) => {
-    const out = outbound.get(txId);
-    if (!out) return;
-    addEdge(entry.wallet, out.wallet, out.link.value ?? entry.link.value, out.link);
+  inbound.forEach((entries, txId) => {
+    const outs = outbound.get(txId) || [];
+    entries.forEach((entry) => {
+      outs.forEach((out) => {
+        addEdge(entry.wallet, out.wallet, out.link.value ?? entry.link.value, out.link);
+      });
+    });
   });
 
   const adjacency = new Map();
@@ -1881,25 +1892,42 @@ function renderNodeLink(graph, visible, animate) {
   link.append("title").text(linkTooltip);
 
   const labelled = labelledEdges(edges);
-  viewport
+  const labelledEdgesList = edges.filter((edge) => labelled.has(`${edge.source}|${edge.target}`));
+  // Where along its own line each label sits. Two transfers between the same
+  // two rows used to land on the same midpoint and print over each other.
+  const stagger = [0.5, 0.64, 0.36, 0.76, 0.24, 0.88];
+  const fractions = new Map();
+  const bySource = d3.group(labelledEdgesList, (edge) => edge.source);
+  bySource.forEach((group) => {
+    group
+      .slice()
+      .sort((a, b) => Number(b.amount ?? b.value ?? 0) - Number(a.amount ?? a.value ?? 0))
+      .forEach((edge, index) => {
+        fractions.set(`${edge.source}|${edge.target}`, stagger[index % stagger.length]);
+      });
+  });
+  const edgeAmounts = viewport
     .append("g")
     .attr("class", "graph-edge-amounts")
     .selectAll("text")
-    .data(edges.filter((edge) => labelled.has(`${edge.source}|${edge.target}`)))
+    .data(labelledEdgesList)
     .join("text")
     .attr("class", "graph-edge-amount")
     .attr("text-anchor", "middle")
     .attr("x", (edge) => {
       const from = position.get(edge.source);
       const to = position.get(edge.target);
-      return (from.x + to.x) / 2;
+      const f = fractions.get(`${edge.source}|${edge.target}`) ?? 0.5;
+      return from.x + (to.x - from.x) * f;
     })
     .attr("y", (edge) => {
       const from = position.get(edge.source);
       const to = position.get(edge.target);
-      return (from.y + to.y) / 2 - 4;
+      const f = fractions.get(`${edge.source}|${edge.target}`) ?? 0.5;
+      return from.y + (to.y - from.y) * f - 4;
     })
     .text(edgeAmountText);
+  placeLinkLabels(edgeAmounts);
 
 
   const node = viewport
