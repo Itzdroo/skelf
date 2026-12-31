@@ -51,6 +51,10 @@ class AnalyzeRequest(BaseModel):
     # TRON blocks, which is the point. Converted per chain in one place.
     narrow_window_seconds: float = Field(default=24.0, ge=0, le=1200)
     analysis_profile: AnalysisProfile = "incident_response"
+    # Whether the caller picked that profile or took the default. A defaulted
+    # run is a wallet trace, not an incident response, and the report says so
+    # rather than labelling a stranger's case with a profile they did not choose.
+    profile_chosen: bool = False
     chain: str = "ethereum"
     max_total_logs: int | None = Field(default=None, ge=1, le=100_000)
     thresholds: HeuristicThresholds | None = None

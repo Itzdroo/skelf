@@ -38,9 +38,7 @@ function runDocumentedCase() {
   from.value = String(DOCUMENTED_CASE.from_block);
   to.value = String(DOCUMENTED_CASE.to_block);
   if (profile) profile.value = DOCUMENTED_CASE.profile;
-  document.querySelectorAll(".feature-card").forEach((card) => {
-    card.classList.toggle("active", card.dataset.profile === DOCUMENTED_CASE.profile);
-  });
+  if (profileChosenInput) profileChosenInput.value = "false";
   form.requestSubmit();
 }
 const statusPill = document.querySelector("#status-pill");
@@ -55,6 +53,7 @@ const resetZoomButton = document.querySelector("#reset-zoom");
 const modeButtons = Array.from(document.querySelectorAll("[data-mode]"));
 const featureCards = Array.from(document.querySelectorAll("[data-profile]"));
 const analysisProfileInput = document.querySelector("#analysis-profile");
+const profileChosenInput = document.querySelector("#profile-chosen");
 const reportPanel = document.querySelector("#report-panel");
 const exportReportButton = document.querySelector("#export-report");
 const exportFormat = document.querySelector("#export-format");
@@ -249,6 +248,10 @@ modeButtons.forEach((button) => {
 featureCards.forEach((button) => {
   button.addEventListener("click", () => {
     analysisProfileInput.value = button.dataset.profile;
+    // Picking a card is what makes the run that profile. Until then the run is
+    // a wallet trace, and the report says so instead of naming a profile the
+    // reader never chose.
+    if (profileChosenInput) profileChosenInput.value = "true";
     featureCards.forEach((item) => item.classList.toggle("active", item === button));
   });
 });
@@ -500,6 +503,27 @@ function renderGraphBanner(payload) {
   const nodeCount = Number(metadata.graph_node_count || 0);
   const linkCount = Number(metadata.graph_link_count || 0);
   const drawnNow = sankeySummary ? sankeySummary.drawn : shownWallets;
+  // A drawn wallet whose only transfer has its other end outside the blocks read
+  // has no line to anywhere, and on the canvas that reads as a broken graph
+  // rather than a partial one. The sentence says which it is and how many.
+  const unconnected = (() => {
+    if (!graph) return 0;
+    const drawn = visibleWalletIds(graph);
+    const touched = new Set();
+    graph.edges.forEach((edge) => {
+      if (!drawn.has(edge.source) || !drawn.has(edge.target)) return;
+      touched.add(edge.source);
+      touched.add(edge.target);
+    });
+    let count = 0;
+    drawn.forEach((id) => {
+      if (!touched.has(id)) count += 1;
+    });
+    return count;
+  })();
+  const unconnectedText = unconnected
+    ? ` ${countText(unconnected, "wallet")} in this view ${agreeText(unconnected, "has", "have")} no line: the other end of ${agreeText(unconnected, "its", "their")} only transfer is outside the blocks read.`
+    : "";
   const reconciliation =
     nodeCount > 0 && drawnNow < nodeCount
       ? ` The counters above count every address and transfer the trace read (${nodeCount} nodes, ${linkCount} links); the canvas draws ${drawnNow} of ${totalWallets} wallets, the ones that carry the case.`
@@ -507,7 +531,14 @@ function renderGraphBanner(payload) {
   // The report panel below carries the profile's own summary line. Printing it
   // here too put the same sentence on one screen twice, so the banner keeps only
   // what this case adds: the timeline, the reading hint and the counters.
-  const bannerText = [timelineText, "Click a wallet to open its neighbours.", openedText, groupingText, reconciliation]
+  const bannerText = [
+    timelineText,
+    "Click a wallet to open its neighbours.",
+    openedText,
+    groupingText,
+    reconciliation,
+    unconnectedText,
+  ]
     .filter(Boolean)
     .join(" ")
     .trim();
@@ -852,17 +883,16 @@ function renderRankRow(row) {
   const drivers = document.createElement("span");
   drivers.className = "rank-drivers";
   const ordered = [...(row.drivers || [])].sort((a, b) => b.contribution - a.contribution);
-  // Label and contribution only, the same as the case file. The driver's value is
-  // the model's own input - a log count, a ratio - and printing it as if it were
-  // the reader's unit claimed "7.3 unique counterparties" for a wallet that had
-  // 1,474. The contribution is the number that can be defended line by line.
-  drivers.textContent = ordered
-    .slice(0, 3)
-    .map(
-      (driver) =>
-        `${driver.label} ${driver.contribution >= 0 ? "+" : "\u2212"}${Math.abs(driver.contribution).toFixed(2)}`,
-    )
-    .join(" \u00b7 ");
+  // What moved the score, in words. The contribution is a log-odds number: in a
+  // row it read as a quantity ("number of transfers -7.15"), which is neither the
+  // count nor anything a reader can act on. The case file prints the numbers for
+  // a charge sheet; this row says which way they pushed.
+  const raised = ordered.filter((driver) => driver.contribution >= 0).map((driver) => driver.label);
+  const lowered = ordered.filter((driver) => driver.contribution < 0).map((driver) => driver.label);
+  const parts = [];
+  if (raised.length) parts.push(`raised by ${raised.slice(0, 2).join(" and ")}`);
+  if (lowered.length) parts.push(`lowered by ${lowered.slice(0, 2).join(" and ")}`);
+  drivers.textContent = parts.length ? `Score ${parts.join("; ")}` : "";
   body.append(address, meta);
   if (row.entity) {
     // Attribution sits beside the score, never instead of it: the row still
@@ -1224,9 +1254,12 @@ function renderReport(payload) {
       // The product does produce a freeze request; this trace has nowhere to
       // address one. Saying "there is no freeze request" told a reader the
       // feature does not exist, when what is missing is a touchpoint.
+      // The recommended action below already offers the case-with-a-touchpoint,
+      // so the paragraph states the fact and leaves the offer to the one place
+      // that is an action. Two copies of the same sentence on one screen read as
+      // a page that is padding.
       freeze.textContent =
-        "No exchange or custodian wallet was identified in this trace, so there is no touchpoint to address a freeze request to. " +
-        "Give us a case with a confirmed exchange touchpoint and we will send you one.";
+        "No exchange or custodian wallet was identified in this trace, so there is no touchpoint to address a freeze request to.";
     }
     if (unnamed.length) {
       freeze.textContent += ` ${countText(unnamed.length, "wallet")} ${agreeText(unnamed.length, "looks", "look")} like an exchange or custodian but ${agreeText(unnamed.length, "is", "are")} not in our list, so no letter is addressed to ${agreeText(unnamed.length, "it", "them")}.`;
@@ -2790,7 +2823,7 @@ function buildReportHtml(payload) {
       <span>Chain <b>${escapeHtml(metadata.chain || "")}</b></span>
       <span>Target <b>${escapeHtml(metadata.target || "")}</b></span>
       <span>Blocks <b>${escapeHtml(String(metadata.from_block))} - ${escapeHtml(String(metadata.to_block))}</b></span>
-      <span>Profile <b>${escapeHtml(titleCase(String(metadata.analysis_profile || "")))}</b></span>
+      <span>Report <b>${escapeHtml(report.title || titleCase(String(metadata.analysis_profile || "")))}</b></span>
     </div>
 
     <h2>Where the money went</h2>

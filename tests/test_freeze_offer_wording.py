@@ -13,11 +13,19 @@ from pathlib import Path
 APP_JS = Path(__file__).resolve().parents[1] / "app" / "static" / "app.js"
 
 
-def test_the_panel_offers_the_letter_instead_of_denying_it() -> None:
+def test_the_panel_states_the_fact_and_offers_the_letter_once() -> None:
+    """The offer belongs in the action list, not in both places at once.
+
+    The panel and the first recommended action carried the same offer sentence
+    one above the other, which read as padding. The panel states the fact; the
+    action carries the offer, and the sentence appears no more than once in the
+    page's script.
+    """
+
     text = APP_JS.read_text()
     assert "there is no touchpoint to address a freeze request to" in text
-    assert "Give us a case with a confirmed exchange touchpoint and we will send you one." in text
     assert "so there is no freeze request to send" not in text
+    assert text.count("Give us a case with a confirmed exchange touchpoint") <= 1
 
 
 def test_the_report_action_offers_the_letter_instead_of_denying_it() -> None:

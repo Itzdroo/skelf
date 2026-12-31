@@ -634,6 +634,13 @@ html[data-theme="editorial"] .provenance p {
   gap: 14px;
 }
 
+/* The panel is hidden until a payload arrives, but a display rule of its own
+   beats the hidden attribute, so the empty state showed the heading over an
+   accent bar with nothing in it. */
+.ml-panel[hidden] {
+  display: none;
+}
+
 .exit-hop {
   display: grid;
   gap: 5px;

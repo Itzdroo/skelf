@@ -344,6 +344,13 @@
           padding: 0 20px 60px;
         }
 
+        /* A 42-character address has to be readable in full on a phone. At 14px
+           mono in a 390px viewport the last character sat outside the field. */
+        .check-field input {
+          font-size: 12px;
+          padding: 12px 10px;
+        }
+
         .check-intro h2 {
           font-size: 26px;
         }

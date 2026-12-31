@@ -721,6 +721,7 @@ class FlowAnalyzer:
             coverage=coverage,
             ranking_available=ranking_supported(request.chain),
             exchange_addresses=frozenset(self.exchange_registry.addresses(request.chain)),
+            profile_chosen=request.profile_chosen,
         )
         metadata = AnalysisMetadata(
             chain=request.chain,

@@ -87,6 +87,7 @@ class UseCaseReportBuilder:
         coverage: Any | None = None,
         ranking_available: bool = True,
         exchange_addresses: frozenset[str] = frozenset(),
+        profile_chosen: bool = True,
     ) -> UseCaseReport:
         # The traced address is an input, not a discovered role. Incident
         # response treats it as the victim, so it is excluded there; the audit
@@ -116,6 +117,7 @@ class UseCaseReportBuilder:
             coverage=coverage,
             ranking_available=ranking_available,
             exchange_addresses=exchange_addresses,
+            profile_chosen=profile_chosen,
         )
 
     @staticmethod
@@ -582,6 +584,7 @@ class UseCaseReportBuilder:
         coverage: Any | None = None,
         ranking_available: bool = True,
         exchange_addresses: frozenset[str] = frozenset(),
+        profile_chosen: bool = True,
     ) -> UseCaseReport:
         dispersal_roles = [role for role in roles if role.role in {"dispersal_hub", "collector_wallet"}]
         exchange_roles = [role for role in roles if role.role == "exchange_candidate"]
@@ -613,10 +616,25 @@ class UseCaseReportBuilder:
             highlights.append(self._exchange_tag_line(exchange_roles, exchange_addresses))
         if bridge_roles:
             highlights.append(f"{len(bridge_roles)} bridge candidate wallets detected in the response path.")
+        # A run that never picked a profile is a wallet trace, not an incident
+        # response: the same content, named for what the reader actually asked
+        # for. The profile's own title is kept for when it is chosen.
+        if profile_chosen:
+            title = "Incident Response"
+            summary = (
+                "Rapidly reconstruct exploit dispersal post-incident so investigators can map the fraudulent "
+                "wallet, follow the money, and act faster."
+            )
+        else:
+            title = "Wallet trace"
+            summary = (
+                "What this wallet sent and received in the blocks read, the wallets it reached, the rules that "
+                "fired, and what the trace does not prove."
+            )
         return UseCaseReport(
             profile="incident_response",
-            title="Incident Response",
-            summary="Rapidly reconstruct exploit dispersal post-incident so investigators can map the fraudulent wallet, follow the money, and act faster.",
+            title=title,
+            summary=summary,
             key_metrics={
                 "recipient_count": len(unique_recipients),
                 "high_severity_findings": len(high_findings),
