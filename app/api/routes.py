@@ -25,7 +25,13 @@ from app.services.analytics import (
     MAX_ENQUIRY_NAME,
     AnalyticsStore,
 )
-from app.core.exceptions import AnalysisTimeoutError, AnalyzerError
+from app.core.exceptions import (
+    QUOTA_SPENT_MESSAGE,
+    AnalysisTimeoutError,
+    AnalyzerError,
+    ProviderQuotaError,
+)
+from app.services import quota_guard
 from app.models.schemas import (
     AnalysisProfile,
     AnalyzeRequest,
@@ -115,6 +121,73 @@ def enquiry_rate_limited(client_ip: str) -> bool:
         return False
 
 
+# One in-process sliding window per client on the analyze endpoint. Every trace
+# costs provider calls, and a cache miss costs about a minute of server time, so
+# one person looping the endpoint can spend the free allowance that everyone
+# else's traces depend on. Process-local, like the demo's trace slot: the app is
+# one instance, and the window is short enough that a restart is not a loophole
+# worth closing here.
+ANALYZE_WINDOW_SECONDS = 60
+ANALYZE_MAX_PER_WINDOW = 6
+_analyze_hits: dict[str, list[float]] = {}
+_analyze_lock = threading.Lock()
+
+
+def client_address(request: Request | None) -> str:
+    """Who is asking, as far as the proxy in front of us says."""
+
+    if request is None:
+        return "unknown"
+    forwarded = request.headers.get("x-forwarded-for") or ""
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+SIGNUP_WINDOW_SECONDS = 600
+SIGNUP_MAX_PER_WINDOW = 5
+_signup_hits: dict[str, list[float]] = {}
+_signup_lock = threading.Lock()
+
+
+def signup_rate_limited(client_ip: str) -> bool:
+    """True when this address has already signed up its allowance.
+
+    The box is open on purpose, but it writes a row per request, so an
+    uncapped endpoint is a table a script can fill.
+    """
+
+    now = time.monotonic()
+    with _signup_lock:
+        hits = [stamp for stamp in _signup_hits.get(client_ip, []) if now - stamp < SIGNUP_WINDOW_SECONDS]
+        if len(hits) >= SIGNUP_MAX_PER_WINDOW:
+            _signup_hits[client_ip] = hits
+            return True
+        hits.append(now)
+        _signup_hits[client_ip] = hits
+        if len(_signup_hits) > 4096:
+            for key in [k for k, v in _signup_hits.items() if not v]:
+                _signup_hits.pop(key, None)
+        return False
+
+
+def analyze_rate_limited(client_ip: str) -> bool:
+    """True when this address has already used its traces for the window."""
+
+    now = time.monotonic()
+    with _analyze_lock:
+        hits = [stamp for stamp in _analyze_hits.get(client_ip, []) if now - stamp < ANALYZE_WINDOW_SECONDS]
+        if len(hits) >= ANALYZE_MAX_PER_WINDOW:
+            _analyze_hits[client_ip] = hits
+            return True
+        hits.append(now)
+        _analyze_hits[client_ip] = hits
+        if len(_analyze_hits) > 4096:
+            for key in [k for k, v in _analyze_hits.items() if not v]:
+                _analyze_hits.pop(key, None)
+        return False
+
+
 def require_not_demo(request: Request) -> None:
     """Block stateful investigation features on public demo instances.
 
@@ -141,6 +214,7 @@ def demo_status(request: Request) -> dict[str, bool]:
 @router.post("/signup", status_code=201)
 async def signup(
     payload: SignupRequest,
+    request: Request,
     analytics: AnalyticsStore = Depends(get_analytics),
 ) -> dict[str, object]:
     """Optional updates-list signup.
@@ -148,6 +222,11 @@ async def signup(
     Intentionally open in demo mode: it is an optional email box for
     visitors who want Skelf updates, not a gate in front of the demo.
     """
+    if signup_rate_limited(client_address(request)):
+        raise HTTPException(
+            status_code=429,
+            detail={"message": "Too many signups from this connection just now. Try again in a few minutes."},
+        )
     try:
         return await run_in_threadpool(analytics.add_signup, email=payload.email, consent=payload.consent)
     except ValueError as exc:
@@ -169,7 +248,7 @@ async def enquiry(
     """
     if payload.company:
         return {"ok": True}
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = client_address(request)
     if enquiry_rate_limited(client_ip):
         raise HTTPException(
             status_code=429,
@@ -558,7 +637,29 @@ async def _run_analysis(
     http_request: Request | None = None,
 ) -> SankeyPayload:
     settings = getattr(analyzer, "settings", None)
+    # A spent allowance is answered before anything is read: the trace cannot
+    # succeed, and every attempt still spends a provider call.
+    spent = quota_guard.spent_provider()
+    if spent:
+        raise HTTPException(
+            status_code=429,
+            detail={"message": QUOTA_SPENT_MESSAGE, "details": {"provider": spent}},
+            headers={"Retry-After": "900"},
+        )
     guarded = bool(getattr(settings, "public_demo", False))
+    if guarded and http_request is not None and analyze_rate_limited(client_address(http_request)):
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "message": (
+                    f"That is {ANALYZE_MAX_PER_WINDOW} traces in a minute from this connection. Each trace "
+                    "spends the app's free provider allowance and a cache miss holds the server for about a "
+                    "minute, so the limit keeps the allowance available to everyone. Try again in a minute."
+                ),
+                "details": {"window_seconds": ANALYZE_WINDOW_SECONDS, "limit": ANALYZE_MAX_PER_WINDOW},
+            },
+            headers={"Retry-After": "60"},
+        )
     held = guarded and _demo_trace_slot.acquire(blocking=False)
     if guarded and not held:
         raise HTTPException(
@@ -583,6 +684,13 @@ async def _run_analysis(
         )
     try:
         payload = await _analyze_with_deadline(analyzer, request, budget_seconds)
+    except ProviderQuotaError as exc:
+        quota_guard.note_spent(exc.provider)
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"message": exc.message, "details": exc.details},
+            headers={"Retry-After": "900"},
+        ) from exc
     except AnalyzerError as exc:
         raise HTTPException(status_code=exc.status_code, detail={"message": exc.message, "details": exc.details}) from exc
     finally:

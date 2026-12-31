@@ -12,10 +12,13 @@ from app.core.config import Settings
 from app.core.exceptions import (
     AnalyzerError,
     InvalidRangeError,
+    ProviderQuotaError,
     RpcConnectionError,
     RpcQueryError,
+    provider_quota_exhausted,
 )
 from app.models.schemas import TokenMetadata
+from app.services import quota_guard
 from app.services.backoff import is_retryable_message, retry_with_backoff
 
 
@@ -198,6 +201,9 @@ class EthereumClient:
                 self._note_fallback(label)
                 self._prefer_fallback_until = time.monotonic() + PRIMARY_REFUSAL_WINDOW_SECONDS
             return
+        if provider_quota_exhausted(str(last_error)):
+            quota_guard.note_spent(self.provider_names[0] if self.provider_names else "")
+            raise ProviderQuotaError(self.provider_names[0] if self.provider_names else "") from last_error
         logger.error(
             "rpc_call_failed",
             extra={
@@ -455,6 +461,12 @@ class EthereumClient:
             return result
         # Every configured provider refused this call. A trace is never handed
         # back half-read: the request fails here, as it did with one provider.
+        # An allowance that is spent is a different answer from a provider that
+        # refused a call: it will refuse the next one too, so it carries its own
+        # sentence and a cooldown rather than a retry loop's leftovers.
+        if provider_quota_exhausted(str(last_error)):
+            quota_guard.note_spent(self.provider_names[0] if self.provider_names else "")
+            raise ProviderQuotaError(self.provider_names[0] if self.provider_names else "") from last_error
         self._prefer_fallback_until = 0.0
         logger.error(
             "rpc_call_failed",

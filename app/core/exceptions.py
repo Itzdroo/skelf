@@ -74,3 +74,54 @@ class UnsupportedTargetError(AnalyzerError):
 
 class ChainUnavailableError(AnalyzerError):
     status_code = 400
+
+
+# The sentence a visitor reads when a provider's free allowance is gone. It says
+# what happened, that nothing was saved from the attempt, and that the app will
+# not spend more provider calls until the allowance comes back: the failure is
+# the provider's, not the case's, and a thinner trace would misrepresent it.
+QUOTA_SPENT_MESSAGE = (
+    "The blockchain data provider's free allowance for this app is spent, so the trace cannot be read "
+    "right now. Nothing from this attempt was saved, and no more provider calls are being made until the "
+    "allowance resets. Try again later."
+)
+
+# Fragments that only appear when a provider is refusing because its allowance is
+# gone, as opposed to a transient 429 that a retry clears.
+QUOTA_MARKERS = (
+    "compute units",
+    "daily limit",
+    "daily request",
+    "monthly capacity",
+    "quota",
+    "allowance",
+    "credits have been used",
+    "capacity limit",
+    "max rate limit reached",
+    "requests/day",
+    "requests per day",
+    "rate limit exceeded for",
+    "exceeded your",
+)
+
+
+def provider_quota_exhausted(text: str) -> bool:
+    """Whether a provider's own words say its allowance is spent."""
+
+    lowered = str(text or "").lower()
+    return any(marker in lowered for marker in QUOTA_MARKERS)
+
+
+class ProviderQuotaError(AnalyzerError):
+    """A provider's free allowance is spent, so the trace cannot be read.
+
+    Raised where the provider says so, and again from the guard while the
+    cooldown runs, so a visitor gets one plain sentence instead of a provider
+    error or a trace quietly built from the reads that happened to work.
+    """
+
+    status_code = 429
+
+    def __init__(self, provider: str = "", *, message: str = QUOTA_SPENT_MESSAGE) -> None:
+        super().__init__(message, details={"provider": provider} if provider else {})
+        self.provider = provider

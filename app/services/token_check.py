@@ -35,6 +35,7 @@ from app.core.config import Settings
 from app.core.exceptions import (
     AnalyzerError,
     ChainUnavailableError,
+    ProviderQuotaError,
     RateLimitError,
     RpcQueryError,
 )
@@ -352,6 +353,8 @@ class TronTokenSource:
     def read(self, address: str) -> TokenFacts:
         try:
             return self._read_contract(address)
+        except ProviderQuotaError:
+            raise
         except AnalyzerError as exc:
             return self._read_index(address, because=exc.message)
 
@@ -501,6 +504,8 @@ class DeployerLookup:
                         reported_scam=bool(data.get("is_scam")),
                     )
                 return DeployerInfo(note="Blockscout has no creator recorded for this address.")
+            except ProviderQuotaError:
+                raise
             except AnalyzerError as exc:
                 return DeployerInfo(note=f"Deployer not retrieved: {exc.message}.")
         if self.etherscan_api_key:
@@ -524,6 +529,8 @@ class DeployerLookup:
                         source=f"{config.display_name} explorer API",
                     )
                 return DeployerInfo(note="The explorer API returned no creator for this address.")
+            except ProviderQuotaError:
+                raise
             except AnalyzerError as exc:
                 return DeployerInfo(note=f"Deployer not retrieved: {exc.message}.")
         return DeployerInfo(

@@ -7,7 +7,13 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-from app.core.exceptions import RateLimitError, RpcQueryError
+from app.core.exceptions import (
+    ProviderQuotaError,
+    RateLimitError,
+    RpcQueryError,
+    provider_quota_exhausted,
+)
+from app.services import quota_guard
 from app.core.exceptions import AnalysisTimeoutError
 from app.services.backoff import CallsPerSecondLimiter, is_retryable_message
 
@@ -86,6 +92,13 @@ class EtherscanClient:
                     payload = response.read().decode("utf-8")
             except urllib.error.HTTPError as exc:
                 last_error = exc
+                try:
+                    refusal = exc.read().decode("utf-8", errors="ignore")
+                except Exception:  # noqa: BLE001 - the body is a nicety, the code is the fact
+                    refusal = ""
+                if provider_quota_exhausted(refusal):
+                    quota_guard.note_spent("Etherscan")
+                    raise ProviderQuotaError("Etherscan") from exc
                 if exc.code == 429:
                     self._sleep(attempt)
                     continue
@@ -111,6 +124,9 @@ class EtherscanClient:
             combined = f"{message} {result}"
             if status == "1":
                 return str(result)
+            if provider_quota_exhausted(combined):
+                quota_guard.note_spent("Etherscan")
+                raise ProviderQuotaError("Etherscan")
             if "no records" in combined.lower() or "not verified" in combined.lower():
                 return None
             if is_retryable_message(combined):
