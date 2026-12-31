@@ -48,3 +48,17 @@ def test_every_local_asset_a_page_points_at_exists() -> None:
             if not (SITE / path.lstrip("/")).exists():
                 missing.append(f"{page.name} -> {path}")
     assert not missing, "the site points at files that are not in the bundle:\n" + "\n".join(missing)
+
+
+def test_the_swerve_case_file_is_the_same_document_on_both_paths() -> None:
+    """The unversioned path is the one people already have.
+
+    The v1 file did not reconcile with its own table, and the card moved to v2.
+    Anyone holding the old link would have kept fetching the wrong number, so the
+    old path carries the corrected bytes: the two files are the same document,
+    and a future edit to one has to reach the other.
+    """
+
+    v1 = SITE / "assets" / "swerve-case-file-2026-12.pdf"
+    v2 = SITE / "assets" / "swerve-case-file-2026-12-v2.pdf"
+    assert v1.read_bytes() == v2.read_bytes(), "the old Swerve link serves a different document from the card's"
