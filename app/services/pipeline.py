@@ -568,6 +568,9 @@ class FlowAnalyzer:
         return self.cache.get(request, provider_fingerprint=self.provider_fingerprint_for(request.chain))
 
     def analyze(self, request: AnalyzeRequest, budget: AnalysisBudget | None = None) -> SankeyPayload:
+        from app.services import call_meter
+
+        call_meter.reset()
         stages = _StageTimer(request.target)
         client = self.client_for(request.chain)
         fingerprint = self.provider_fingerprint_for(request.chain)
@@ -836,6 +839,8 @@ class FlowAnalyzer:
             full_graph_node_count=graph.number_of_nodes(),
             full_graph_link_count=graph.number_of_edges(),
             cache_status="miss" if self.settings.cache_enabled and request.use_cache else "disabled",
+            stage_seconds=dict(stages.stages),
+            provider_calls=call_meter.snapshot(),
             timeline_start_at=request.incident_started_at,
             timeline_end_at=request.complaint_received_at,
             feature_schema_version=feature_result.schema_version,

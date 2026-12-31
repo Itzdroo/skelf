@@ -363,6 +363,11 @@ class AnalysisMetadata(BaseModel):
     visible_graph_node_count: int = 0
     visible_graph_link_count: int = 0
     cache_status: Literal["disabled", "hit", "miss"] = "disabled"
+    # Where the wall clock went, and how many provider calls it took to get
+    # there. A trace's cost is round trips, and a number per phase is what makes
+    # the biggest one obvious instead of arguable.
+    stage_seconds: dict[str, float] = Field(default_factory=dict)
+    provider_calls: dict[str, int] = Field(default_factory=dict)
     timeline_start_at: datetime | None = None
     timeline_end_at: datetime | None = None
     feature_schema_version: str = "cupel.transfer.v1"

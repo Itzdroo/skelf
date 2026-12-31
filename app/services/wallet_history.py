@@ -353,6 +353,9 @@ class WalletHistoryCache:
 def fetch_evm_history(
     address: str, pages: int, *, timeout: float = 20.0, base_url: str = BLOCKSCOUT_BASE
 ) -> list[dict]:
+    from app.services import call_meter
+
+    call_meter.count_call("history")
     """ERC-20 transfers for one address, newest first, up to ``pages`` pages."""
 
     items: list[dict] = []

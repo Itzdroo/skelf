@@ -454,6 +454,9 @@ class EthereumClient:
         self._deadline = deadline
 
     def _rpc_call(self, operation: Any, action: str) -> Any:
+        from app.services import call_meter
+
+        call_meter.count_call("rpc")
         last_error: Exception | None = None
         for index in self._provider_order():
             label, _w3 = self._providers[index]
