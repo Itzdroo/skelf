@@ -74,6 +74,17 @@ def _pages(objects: dict[int, bytes]) -> list[tuple[int, bytes]]:
 def extract_text(path: str | Path) -> str:
     """Every drawn string in the document, in page order."""
 
+    return "".join(extract_pages(path))
+
+
+def extract_pages(path: str | Path) -> list[str]:
+    """The drawn strings of each page, in order, kept apart.
+
+    A test that asks where a paragraph sits needs the page it sits on, and
+    joining the pages first loses that: the sample case file has to open with
+    the plain summary, not merely contain it somewhere.
+    """
+
     data = Path(path).read_bytes()
     objects = _objects(data)
     fonts = {
@@ -83,8 +94,9 @@ def extract_text(path: str | Path) -> str:
         if match
     }
 
-    pieces: list[str] = []
+    pages: list[str] = []
     for _number, body in _pages(objects):
+        pieces: list[str] = []
         font_refs = re.search(rb"/Font <<(.*?)>>", body, re.S)
         names = (
             {
@@ -113,4 +125,6 @@ def extract_text(path: str | Path) -> str:
                 pieces.append(_decode(bytes.fromhex(match.group(2).decode()), table))
             else:
                 pieces.append(_decode(re.sub(rb"\\([()\\])", rb"\1", match.group(3)), table))
-    return "".join(pieces)
+        if pieces:
+            pages.append("".join(pieces))
+    return pages

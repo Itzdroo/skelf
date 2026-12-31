@@ -23,7 +23,7 @@ import pytest
 
 from app.services.ml.caveat import SHIPPED_CAVEAT
 
-from pdf_text import extract_text
+from pdf_text import extract_pages, extract_text
 
 ROOT = Path(__file__).resolve().parents[1]
 PDF = ROOT / "app" / "static" / "skelf-sample-case-file.pdf"
@@ -107,17 +107,91 @@ def test_the_served_file_carries_the_shipped_caveat(served_text: str) -> None:
     )
 
 
-def test_the_served_file_carries_the_plain_summary_the_payload_holds(served_text: str) -> None:
-    """The paragraph a complainant reads first was added to the report and the
-    stored payload was never refreshed, so the file a prospect opens opened
-    without it. The payload is now the live response, and the file has to say
-    what that response says."""
+def _as_objects(value: object) -> object:
+    """The stored JSON read the way the pipeline passes it to the summary builder.
+
+    The payload is JSON; the code takes attribute objects. Turning one into the
+    other here lets the test call the shipped function over the stored case,
+    instead of trusting that the stored paragraph still matches the code.
+    """
+
+    from types import SimpleNamespace
+
+    if isinstance(value, dict):
+        return SimpleNamespace(**{key: _as_objects(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return [_as_objects(item) for item in value]
+    return value
+
+
+def summary_the_build_writes_today(payload: dict) -> str | None:
+    """What the shipped code says about the stored case, computed now.
+
+    This is the check that was missing. The old test compared the payload to the
+    PDF, which passed happily while both were stale: the payload was captured
+    before the non-fungible-token fix and the file printed "Money left the wallet
+    - 1.00 BSIDE" over an ERC-721 transfer long after the build had stopped
+    saying that. Comparing the payload to the code catches a capture that
+    predates a copy change, which is the failure a prospect would see.
+    """
+
+    from app.services.plain_summary import build_plain_summary
+
+    trail = _as_objects(payload["trail"])
+    risk = payload.get("ml_risk") or {}
+    exit_hop = _as_objects(risk["exit_hop"]) if risk.get("exit_hop") else None
+    exit_hop_held = bool(exit_hop) and any(
+        str(node.get("id", "")).lower() == str(exit_hop.address).lower()
+        and float(node.get("total_out") or 0.0) == 0.0
+        for node in payload.get("nodes") or []
+    )
+    roles = payload["report"].get("protocol_roles") or []
+    return build_plain_summary(
+        exit_hop=exit_hop,
+        trail=trail,
+        has_events=bool(payload["metadata"].get("decoded_event_count")),
+        protocol_addresses=frozenset(
+            role["address"]
+            for role in roles
+            if role.get("role") in {"swap_router_candidate", "liquidity_pool_candidate"}
+        ),
+        token_symbol=payload["trail"].get("token_symbol"),
+        exit_hop_held=exit_hop_held,
+    )
+
+
+def test_the_stored_payload_says_what_the_build_says_today() -> None:
+    payload = json.loads(PAYLOAD.read_text())
+    stored = payload["report"]["plain_summary"]
+    expected = summary_the_build_writes_today(payload)
+    assert stored.strip(), "the stored payload has no plain summary to render"
+    assert squash(stored) == squash(expected or ""), (
+        "the stored payload's plain summary is not the one the shipped code writes for this "
+        "case, so it was captured before a copy change; capture the case again and regenerate "
+        "the file with scripts/build_sample_case_file.py"
+    )
+
+
+def test_the_served_file_carries_that_summary(served_text: str) -> None:
+    payload = json.loads(PAYLOAD.read_text())
+    summary = summary_the_build_writes_today(payload) or ""
+    assert summary.strip(), "the build writes no plain summary for the stored case"
+    assert squash(summary) in squash(served_text), (
+        "the served sample case file does not carry the plain summary the build writes; "
+        "regenerate it with scripts/build_sample_case_file.py"
+    )
+
+
+def test_the_served_file_opens_with_that_summary() -> None:
+    """The paragraph a complainant reads first has to be on page one, above the
+    ranking. A file that carries it on page three has hidden it."""
 
     payload = json.loads(PAYLOAD.read_text())
-    summary = payload["report"]["plain_summary"]
-    assert summary.strip(), "the stored payload has no plain summary to render"
-    assert squash(summary) in squash(served_text), (
-        "the served sample case file does not carry the plain summary in the stored payload; "
+    summary = summary_the_build_writes_today(payload) or ""
+    pages = extract_pages(PDF)
+    assert pages, "the served sample case file has no readable pages"
+    assert squash(summary) in squash(pages[0]), (
+        "the served sample case file does not open with the plain summary; "
         "regenerate it with scripts/build_sample_case_file.py"
     )
 
