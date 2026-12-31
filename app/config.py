@@ -37,7 +37,11 @@ class Settings(BaseModel):
     analysis_address_budget: int = Field(default=400, ge=10, le=10_000)
     contract_root_max_blocks: int = Field(default=200, ge=10, le=5_000)
     analysis_probe_seconds: int = Field(default=15, ge=1, le=120)
-    max_block_range: int = Field(default=5, ge=1, le=100_000)
+    # A real incident does not fit in five blocks: the WazirX window is 368.
+    # The cap now sits at a width that reads one case in one run, and the
+    # per-client rate limit is what protects the provider allowance. A
+    # window wider than this is still cut, and the report says by how much.
+    max_block_range: int = Field(default=400, ge=1, le=100_000)
     tron_api_url: str = Field(default="https://api.trongrid.io")
     tron_api_key: str | None = None
     tron_max_block_range: int = Field(default=50_000, ge=1, le=1_000_000)
@@ -114,7 +118,7 @@ class Settings(BaseModel):
             cache_ttl_seconds=int(os.getenv("CACHE_TTL_SECONDS", "900")),
             persistence_path=Path(os.getenv("PERSISTENCE_PATH", str(APP_DIR.parent / "data" / "analyzer_cache.sqlite3"))),
             public_demo=os.getenv("PUBLIC_DEMO", "false").lower() in {"1", "true", "yes", "on"},
-            max_block_range=int(os.getenv("MAX_BLOCK_RANGE", "5")),
+            max_block_range=int(os.getenv("MAX_BLOCK_RANGE", "400")),
             analysis_timeout_seconds=int(os.getenv("ANALYSIS_TIMEOUT_SECONDS", "120")),
             analysis_log_budget=int(os.getenv("ANALYSIS_LOG_BUDGET", "5000")),
             analysis_address_budget=int(os.getenv("ANALYSIS_ADDRESS_BUDGET", "400")),

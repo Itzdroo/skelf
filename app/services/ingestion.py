@@ -36,6 +36,9 @@ class IngestionResult:
     blocks_requested: int = 0
     blocks_read_for_tokens: int = 0
     blocks_not_read_reason: str = "none"
+    # The cap this deployment applies, so the coverage sentence can name the
+    # number instead of saying "a fixed number of blocks".
+    block_range_cap: int | None = None
     # A window that moved the chain's own coin and no tokens. These are read by a
     # second pass, over the window the caller asked for, and they are kept apart
     # from raw_logs so nothing downstream can mistake one for a Transfer log.
@@ -121,6 +124,7 @@ class IngestionEngine:
         result.blocks_requested = blocks_requested
         result.blocks_read_for_tokens = max(0, to_block - from_block + 1)
         result.blocks_not_read_reason = "cap" if blocks_cut_by_cap > 0 else "none"
+        result.block_range_cap = cap
         result.from_block = from_block
         result.to_block = to_block
         result.requested_depth = min(request.max_depth, 4)

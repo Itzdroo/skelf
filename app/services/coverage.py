@@ -103,10 +103,14 @@ def _window_cut(result: Any) -> dict[str, Any]:
         }
     missing = requested - read
     if reason == "cap":
+        # The number, not "a fixed number": a reader told only that something was
+        # capped cannot tell whether they lost ten blocks or three hundred.
+        cap = getattr(result, "block_range_cap", None)
+        cap_text = f"{int(cap):,} blocks" if cap else "a fixed number of blocks"
         note = (
             f"Tokens were read for {read} of the {requested} blocks requested; the other {missing} were not "
-            "read because this deployment caps a trace at a fixed number of blocks, so any token total here is "
-            "a floor rather than a whole."
+            f"read because this deployment caps a trace at {cap_text}, so any token total here is a floor "
+            "rather than a whole."
         )
     else:
         note = (
