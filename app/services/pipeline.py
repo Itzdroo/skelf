@@ -705,25 +705,6 @@ class FlowAnalyzer:
         raw_logs = list(ingestion_result.raw_logs)
         if len(raw_logs) > DECODE_PRIORITY_THRESHOLD:
             raw_logs.sort(key=lambda log: _transfer_value_of(log), reverse=True)
-        # Every log needs its block's timestamp and its token's name and
-        # decimals, and asking for them one at a time inside this loop was 45 of
-        # one trace's 67 seconds. They are fetched once, in batches, before the
-        # loop starts; the loop then reads from the caches it always used, and a
-        # provider that refuses a batch leaves the serial path to do the work.
-        prefetch_blocks = getattr(client, "prefetch_block_timestamps", None)
-        prefetch_tokens = getattr(client, "prefetch_token_metadata", None)
-        if prefetch_blocks is not None:
-            blocks = []
-            for raw_log in raw_logs:
-                try:
-                    blocks.append(int(raw_log["blockNumber"]))
-                except (KeyError, TypeError, ValueError):
-                    continue
-            prefetch_blocks(blocks)
-        if prefetch_tokens is not None:
-            tokens = [raw_log.get("address") for raw_log in raw_logs if raw_log.get("address")]
-            prefetch_tokens(tokens)
-
         decode_stopped_at = 0
         for position, raw_log in enumerate(raw_logs):
             if budget is not None and budget.expired:
@@ -982,12 +963,6 @@ class FlowAnalyzer:
                 extra={"chain": request.chain, "credits": credits_spent()},
             )
         stages.mark("tail")
-        # The payload is built before the report, the export and the scoring are
-        # finished, so a snapshot taken there leaves the last third of the trace
-        # outside every stage and unaccounted for. Written once more here, at the
-        # end, so the numbers add up to the wall clock.
-        payload.metadata.stage_seconds = dict(stages.stages)
-        payload.metadata.provider_calls = call_meter.snapshot()
         stages.log(request.target, request.chain)
         return payload
 
