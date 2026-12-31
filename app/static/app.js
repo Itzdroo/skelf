@@ -2632,6 +2632,34 @@ function buildReportHtml(payload) {
     ? `<p class="cut-notice"><b>Block window cut.</b> The request asked for blocks ${escapeHtml(String(requestedFrom))} - ${escapeHtml(String(requestedTo ?? metadata.to_block))}; this report read blocks ${escapeHtml(String(metadata.from_block))} - ${escapeHtml(String(metadata.to_block))} from the start of that range. Nothing outside the read range was fetched.</p>`
     : "";
 
+  // A trace the budget stopped is not reproducible and is not whole, and the
+  // coverage fields that say so live in a section a reader may never open. The
+  // document says it on page one, with the numbers it actually has: a partial
+  // report is allowed, a partial report that does not say so is not.
+  const coverage = payload.coverage || {};
+  const budgetCut =
+    Boolean(coverage.stopped_early) ||
+    (Number(coverage.blocks_not_read) > 0 && String(coverage.blocks_not_read_reason || "") === "budget");
+  const sentence = (text) => {
+    const clean = String(text || "").trim().replace(/\.?$/, ".");
+    return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : "";
+  };
+  const cutSentence =
+    sentence(coverage.window_cut_note) ||
+    `${Number(coverage.blocks_read_for_tokens) || 0} of the ${Number(coverage.blocks_requested) || 0} blocks requested were read.`;
+  const stopSentence = sentence(coverage.stopped_note);
+  // The floor sentence is added once, and not at all when the note already says
+  // it: the coverage note ends with it, and reading it twice makes the one
+  // sentence a reader must believe look like boilerplate.
+  const floorSentence = /floor/i.test(cutSentence + " " + stopSentence)
+    ? ""
+    : " Any total here is a floor rather than a whole.";
+  const partialNotice = budgetCut
+    ? `<p class="cut-notice"><b>Partial trace.</b> ${escapeHtml(cutSentence)}${
+        stopSentence ? ` ${escapeHtml(stopSentence)}` : ""
+      }${floorSentence}</p>`
+    : "";
+
   const transferCount = Number(metadata.decoded_event_count || 0);
   const hopBlock = ml && ml.exit_hop
     ? `<div class="hop">
@@ -2918,6 +2946,7 @@ function buildReportHtml(payload) {
     ${report.plain_summary ? `<p class="plain-summary">${escapeHtml(report.plain_summary)}</p>` : ""}
     <p class="lede">${escapeHtml(report.summary || "")}</p>
     ${cutNotice}
+    ${partialNotice}
     <div class="meta">
       <span>Chain <b>${escapeHtml(metadata.chain || "")}</b></span>
       <span>Target <b>${escapeHtml(metadata.target || "")}</b></span>
