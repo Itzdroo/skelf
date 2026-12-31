@@ -2606,11 +2606,16 @@ function buildReportHtml(payload) {
   const rankingRows = rankingAvailable
     ? ml.ranking
         .map((row) => {
+          // The contributions are log-odds, not counts. Printed bare beside a
+          // Transfers column, "+20.00" read as "about 20 counterparties" for a
+          // wallet that had 1,470, and "-7.15" read as a count next to 3,923.
+          // The numbers stay - this is the document a charge sheet is built from
+          // - and each one now says what it is.
           const why = (row.drivers || [])
             .slice(0, 3)
             .map(
               (driver) =>
-                `${escapeHtml(driver.label)} ${driver.contribution >= 0 ? "+" : "&minus;"}${Math.abs(driver.contribution).toFixed(2)}`,
+                `${escapeHtml(driver.label)} (${driver.contribution >= 0 ? "+" : "&minus;"}${Math.abs(driver.contribution).toFixed(2)} log-odds)`,
             )
             .join(" &middot; ");
           const transfers = Number.isFinite(row.transfers_used) ? String(row.transfers_used) : "&ndash;";
@@ -2655,6 +2660,13 @@ function buildReportHtml(payload) {
     ? `<p class="muted">${escapeHtml(PROVISIONAL_SENTENCE)}</p>`
     : "";
 
+  // The column header states the unit; the footnote states it again under the
+  // table, because a reader who is scanning the numbers will not look up.
+  const driverFoot = rankingAvailable
+    ? `<p class="muted">Each contribution is the feature's push on the score in log-odds, not a count or an amount: a
+        counterparty feature at +20.00 raised the score by twenty log-odds, and the number of counterparties behind it is
+        in the case's own transfer tables.</p>`
+    : "";
   const tieFoot = rankingAvailable && [...scoreCounts.values()].some((count) => count > 1)
     ? `<p class="muted">Rows that print the same score at four decimals are separated by the model's own
         order, which is the rank shown.</p>`
@@ -2662,9 +2674,9 @@ function buildReportHtml(payload) {
 
   const rankingSection = rankingAvailable
     ? `<table class="rank ranking">
-      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band</th><th>Transfers</th><th>History</th><th>Why it ranked</th></tr></thead>
+      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band</th><th>Transfers</th><th>History</th><th>What moved the score (log-odds)</th></tr></thead>
       <tbody>${rankingRows}</tbody>
-    </table>${tieFoot}${thinNote}${provisionalNote}`
+    </table>${driverFoot}${tieFoot}${thinNote}${provisionalNote}`
     : `<p class="muted">${escapeHtml(
         transferCount === 0
           ? "No ranking: no transfers were read in this window."

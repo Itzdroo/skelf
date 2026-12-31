@@ -236,3 +236,27 @@ def test_the_node_link_view_puts_the_money_on_the_canvas() -> None:
     assert "function labelledEdges(" in script
     assert 'attr("class", "graph-edge-amount")' in script
     assert "graph-edge-amount" in (ROOT / "app" / "static" / "styles.css").read_text()
+
+
+def test_the_ranking_column_says_the_contributions_are_log_odds(served_text: str) -> None:
+    """The numbers in that column are log-odds, not counts.
+
+    The column read "Why it ranked" and printed "+20.00" beside a Transfers
+    column, so a reader took twenty for the wallet's counterparty count when it
+    had about 1,470. The header and the footnote both state the unit now, and a
+    stale file that still prints the old column fails here.
+    """
+
+    squashed = squash(served_text).lower()
+    assert "whatmovedthescore(log-odds)" in squashed
+    assert "log-odds,notacountoranamount" in squashed
+
+
+def test_the_old_sample_link_serves_the_same_document() -> None:
+    """A pinned link keeps working, and it keeps working correctly."""
+
+    old = PDF
+    new = ROOT / "app" / "static" / "skelf-sample-case-file-v2.pdf"
+    assert new.read_bytes() == old.read_bytes()
+    page = (ROOT / "app" / "static" / "index.html").read_text()
+    assert "/static/skelf-sample-case-file-v2.pdf" in page
