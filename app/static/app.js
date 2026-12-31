@@ -2501,18 +2501,30 @@ function placeLinkLabels(selection) {
     // Translate it back into the canvas space the amounts live in.
     if (svgRoot) {
       svgRoot.querySelectorAll(".node-group").forEach((group) => {
+        const match = /translate\(([-\d.]+)[,\s]+([-\d.]+)\)/.exec(group.getAttribute("transform") || "");
+        const gx = match ? Number(match[1]) : 0;
+        const gy = match ? Number(match[2]) : 0;
+        // The dot itself, not only its label: a number drawn through a node reads
+        // as a node with a smudge on it, and the dot is 19px wide on the root.
+        const circle = group.querySelector("circle");
+        const radius = circle ? Number(circle.getAttribute("r")) || 0 : 0;
+        if (radius > 0) {
+          placed.push({
+            x: gx - radius - PAD,
+            y: gy - radius - PAD,
+            right: gx + radius + PAD,
+            bottom: gy + radius + PAD,
+          });
+        }
         const label = group.querySelector(".node-label");
         if (!label || !label.classList.contains("is-shown")) return;
         const box = boxOf(label);
         if (!box) return;
-        const match = /translate\(([-\d.]+)[,\s]+([-\d.]+)\)/.exec(group.getAttribute("transform") || "");
-        const dx = match ? Number(match[1]) : 0;
-        const dy = match ? Number(match[2]) : 0;
         placed.push({
-          x: box.x + dx,
-          y: box.y + dy,
-          right: box.right + dx,
-          bottom: box.bottom + dy,
+          x: box.x + gx,
+          y: box.y + gy,
+          right: box.right + gx,
+          bottom: box.bottom + gy,
         });
       });
     }
