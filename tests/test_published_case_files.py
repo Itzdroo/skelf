@@ -49,8 +49,8 @@ CASES = (
         ROOT / "docs" / "case-files" / "euler-case-2026-12.json",
     ),
     PublishedCase(
-        "euler-v3",
-        ROOT / "site" / "assets" / "euler-case-file-2026-12-v3.pdf",
+        "euler-v4",
+        ROOT / "site" / "assets" / "euler-case-file-2026-12-v4.pdf",
         ROOT / "docs" / "case-files" / "euler-case-2026-12.json",
     ),
     PublishedCase(
