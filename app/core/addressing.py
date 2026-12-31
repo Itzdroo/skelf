@@ -184,11 +184,59 @@ class TronAddressCodec(AddressCodec):
         return "0x" + tron_address_to_hex20(self.normalize(address)).removeprefix("0x").rjust(64, "0")
 
 
+class SolanaAddressCodec(AddressCodec):
+    """Base58 over a 32-byte public key.
+
+    Two things differ from the EVM shape. The text is case-sensitive, so a
+    comparison has to lowercase both sides while a display always comes from the
+    original field. And an address is exactly 32 bytes, which means it needs no
+    padding to sit in a 32-byte topic - the mapping is the identity on the bytes.
+    """
+
+    family = "solana"
+    fungible_standard = "SPL"
+    fungible_event_type = "spl_transfer"
+    # Solana has no burn address. The system program is not one either: it holds
+    # no tokens, and a transfer to it is a rent payment, not a destruction.
+    burn_addresses = frozenset()
+
+    def normalize(self, address: str) -> str:
+        text = str(address).strip()
+        try:
+            raw = base58_decode(text)
+        except ValueError as exc:
+            raise DecodeError("Invalid Solana address", details={"address": address}) from exc
+        if len(raw) != 32:
+            raise DecodeError("A Solana address is 32 bytes", details={"address": address})
+        return text
+
+    def is_valid(self, address: str) -> bool:
+        try:
+            return len(base58_decode(str(address).strip())) == 32
+        except ValueError:
+            return False
+
+    def from_topic(self, topic: str) -> str:
+        body = str(topic).lower().removeprefix("0x")
+        if len(body) != 64:
+            raise DecodeError("Address topic must be 32 bytes", details={"topic": topic})
+        return base58_encode(bytes.fromhex(body))
+
+    def to_topic(self, address: str) -> str:
+        return "0x" + base58_decode(self.normalize(address)).hex()
+
+    def contract_display(self, address: str) -> str:
+        return self.normalize(address)
+
+
 EVM_CODEC = EvmAddressCodec()
 TRON_CODEC = TronAddressCodec()
+SOLANA_CODEC = SolanaAddressCodec()
 
 
 def codec_for_family(family: str) -> AddressCodec:
     if family == "tron":
         return TRON_CODEC
+    if family == "solana":
+        return SOLANA_CODEC
     return EVM_CODEC

@@ -131,8 +131,8 @@ class DecodedTransferEvent(BaseModel):
     # from internal calls. Keeping it a first-class event type, rather than a
     # token row with a placeholder symbol, is what lets the graph and the report
     # say which of the two a reader is looking at.
-    event_type: Literal["erc20_transfer", "erc721_transfer", "trc20_transfer", "native_transfer"]
-    asset_standard: Literal["ERC20", "ERC721", "TRC20", "NATIVE"]
+    event_type: Literal["erc20_transfer", "erc721_transfer", "trc20_transfer", "spl_transfer", "native_transfer"]
+    asset_standard: Literal["ERC20", "ERC721", "TRC20", "SPL", "NATIVE"]
     from_address: str
     to_address: str
     value_raw: int = Field(ge=0)
