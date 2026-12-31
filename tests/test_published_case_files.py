@@ -49,8 +49,8 @@ CASES = (
         ROOT / "docs" / "case-files" / "euler-case-2026-12.json",
     ),
     PublishedCase(
-        "euler-v2",
-        ROOT / "site" / "assets" / "euler-case-file-2026-12-v2.pdf",
+        "euler-v3",
+        ROOT / "site" / "assets" / "euler-case-file-2026-12-v3.pdf",
         ROOT / "docs" / "case-files" / "euler-case-2026-12.json",
     ),
     PublishedCase(
@@ -73,6 +73,7 @@ RETIRED = {
     "suspiciousrootwallet": "the traced wallet is no longer called suspicious",
     "wewillsendyouone": "the report no longer promises to send a freeze letter",
     "giveusacasewithaconfirmedexchangetouchpoint": "the offer sentence was retired",
+    "fromthetracedwalletfromblock": "the window is joined with a comma, not a second 'from'",
 }
 
 
