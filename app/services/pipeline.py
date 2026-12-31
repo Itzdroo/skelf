@@ -408,6 +408,15 @@ class FlowAnalyzer:
             ttl_seconds=settings.cache_ttl_seconds,
             database_url=settings.database_url,
         )
+        # Which store the cache actually chose, said once at boot. The deployed
+        # service answered cache hits in 0.3s while the Supabase table stayed
+        # empty, and nothing in the logs could say whether that was Postgres
+        # writing elsewhere or the instance's own file. One line settles it.
+        logger.info(
+            "analysis_cache_backend=%s database_url_configured=%s",
+            self.cache.backend,
+            bool(settings.database_url),
+        )
         self.cases = CaseStore(settings.persistence_path)
         self.watchlist = WatchlistStore(settings.persistence_path)
         self.exchange_registry = ExchangeRegistry(
