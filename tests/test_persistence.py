@@ -85,3 +85,26 @@ def test_a_bad_statement_is_not_retried(tmp_path, monkeypatch) -> None:
     except ValueError:
         pass
     assert len(attempts) == 1
+
+
+def test_a_new_build_does_not_serve_the_previous_builds_report(tmp_path, monkeypatch) -> None:
+    """A cached payload is a rendered report, copy included.
+
+    The documented case kept serving a sentence from the build before the one
+    that fixed it, because the cache key said nothing about the build. Two
+    processes running different builds now miss each other's rows.
+    """
+
+    from app.models.schemas import AnalyzeRequest
+    from app.services import persistence
+
+    cache = persistence.AnalysisCache(tmp_path / "cache.sqlite3", ttl_seconds=60)
+    request = AnalyzeRequest(target="0x30dadfcbcf672a3be8fb67aacf001d56929ff7ea", from_block=1, to_block=2, chain="ethereum")
+
+    monkeypatch.setattr(persistence, "BUILD_ID", "build-one")
+    first = cache.cache_key(request, provider_fingerprint="prov")
+
+    monkeypatch.setattr(persistence, "BUILD_ID", "build-two")
+    second = cache.cache_key(request, provider_fingerprint="prov")
+
+    assert first != second

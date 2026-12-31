@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 import threading
 import time
@@ -11,7 +12,19 @@ from typing import Any
 from app.models.schemas import AnalyzeRequest, SankeyPayload
 
 
-SCHEMA_VERSION = "tool-b-cache-v2-feature-store-v1"
+SCHEMA_VERSION = "tool-b-cache-v3-report-copy-v1"
+
+# A cached payload is a rendered report, copy included. A deploy that changes a
+# sentence in that copy left the old sentence being served for the whole TTL, so
+# the build the process is running goes into the key: a new build misses, and the
+# boot warm fills it again. Without a build id (local runs, tests) the schema
+# version alone keys the cache, as before.
+BUILD_ID = (
+    os.environ.get("RENDER_GIT_COMMIT")
+    or os.environ.get("GIT_COMMIT")
+    or os.environ.get("SOURCE_VERSION")
+    or ""
+).strip()
 
 
 class AnalysisCache:
@@ -144,6 +157,7 @@ class AnalysisCache:
     def cache_key(self, request: AnalyzeRequest, *, provider_fingerprint: str) -> str:
         payload: dict[str, Any] = {
             "schema": SCHEMA_VERSION,
+            "build": BUILD_ID,
             "provider": provider_fingerprint,
             "request": self._request_fingerprint(request),
         }
