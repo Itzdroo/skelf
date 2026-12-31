@@ -179,3 +179,39 @@ def test_a_counterparty_the_walk_never_fetched_is_counted_not_zero(tmp_path, mon
 
     assert coverage.wallets_not_queried == 1
     assert coverage.inflow_from_unqueried_share == 1.0
+
+
+def test_a_narrow_window_is_read_block_by_block_not_by_signature_paging() -> None:
+    """A wallet's signature list is newest-first, so a case from months ago sits
+    past the pages a bounded read can afford: the Drift vault read as 0 transfers
+    in its own drain window until the window was read block by block."""
+
+    from app.core.config import Settings
+    from app.services.solana_client import SolanaClient
+
+    settings = Settings(cache_enabled=False, solana_rpc_url="http://stub.invalid")
+    client = SolanaClient(settings, rpc_url="http://stub.invalid")
+
+    asked: list[str] = []
+
+    def fake_rpc(method, params):
+        asked.append(method)
+        if method != "getBlock":
+            raise AssertionError(f"a narrow window must not page signatures, but {method} was called")
+        slot = params[0]
+        if slot == 410344139:
+            tx = _result()
+            return {
+                "blockTime": 1_700_000_000,
+                "transactions": [
+                    {"meta": tx["meta"], "transaction": tx["transaction"]},
+                ],
+            }
+        return None  # a skipped slot
+
+    client._rpc = fake_rpc  # type: ignore[assignment]
+
+    rows = client._transfers_in_window("GnaWoHUKfLo5o44MP6BDYVnTEKPQ9hP4HnhQWH8YQTVD", 410344138, 410344140)
+
+    assert set(asked) == {"getBlock"}, asked
+    assert rows, "the transactions in the window are the read"

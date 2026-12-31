@@ -47,6 +47,10 @@ WSOL_MINT = "So11111111111111111111111111111111111111112"
 RPC_TIMEOUT_SECONDS = 25.0
 MAX_SIGNATURE_PAGES = 6
 SIGNATURES_PER_PAGE = 1000
+# A window this narrow is read block by block instead of by paging a wallet's
+# signature history, which is newest-first and cannot reach a case from months
+# ago: 21 slots is 21 getBlock calls and every transaction in them is checked.
+BLOCK_SCAN_SLOTS = 64
 
 
 def _ui_raw(balance: dict[str, Any] | None) -> int:
@@ -287,6 +291,8 @@ class SolanaClient:
         key = (address, int(from_block), int(to_block))
         if key in self._signature_cache:
             return [dict(row) for row in self._signature_cache[key]]
+        if int(to_block) - int(from_block) + 1 <= BLOCK_SCAN_SLOTS:
+            return self._transfers_by_block(address, int(from_block), int(to_block))
         rows: list[dict[str, Any]] = []
         before: str | None = None
         for _page in range(MAX_SIGNATURE_PAGES):
@@ -315,6 +321,52 @@ class SolanaClient:
             before = page[-1]["signature"]
         rows.sort(key=lambda row: (int(row["blockNumber"]), int(row["logIndex"])))
         self._signature_cache[key] = [dict(row) for row in rows]
+        return rows
+
+    def _transfers_by_block(self, address: str, from_block: int, to_block: int) -> list[dict[str, Any]]:
+        """Every transaction in the window that names this address.
+
+        A wallet's signature list is newest-first and paged, so a case from
+        months ago sits past the pages a bounded read can afford. A narrow window
+        does not need that list at all: the slots are known, and a block names
+        every account its transactions touched.
+        """
+
+        rows: list[dict[str, Any]] = []
+        for slot in range(int(from_block), int(to_block) + 1):
+            block = self._rpc(
+                "getBlock",
+                [
+                    slot,
+                    {
+                        "transactionDetails": "full",
+                        "rewards": False,
+                        "maxSupportedTransactionVersion": 0,
+                        "encoding": "jsonParsed",
+                    },
+                ],
+            )
+            if not block:
+                # A skipped slot has no block, which is not an error.
+                continue
+            block_time = int(block.get("blockTime") or 0)
+            for transaction in block.get("transactions") or []:
+                keys = [
+                    key.get("pubkey") if isinstance(key, dict) else str(key)
+                    for key in (transaction.get("transaction", {}).get("message", {}).get("accountKeys") or [])
+                ]
+                if address not in keys:
+                    continue
+                result = {
+                    "slot": slot,
+                    "blockTime": block_time,
+                    "meta": transaction.get("meta"),
+                    "transaction": transaction.get("transaction"),
+                }
+                transaction_rows, warnings = transfers_from_transaction(result)
+                self._warnings.extend(warnings)
+                rows.extend(transaction_rows)
+        rows.sort(key=lambda row: (int(row["blockNumber"]), int(row["logIndex"])))
         return rows
 
     def get_token_metadata(self, contract_address: str) -> TokenMetadata:
