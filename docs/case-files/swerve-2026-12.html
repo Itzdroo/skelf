@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 18mm 16mm 16mm 16mm; }
+  body { font-family: "DejaVu Sans", Helvetica, Arial, sans-serif; color: #1a1a1a; font-size: 9.4pt; line-height: 1.45; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-size: 21pt; font-weight: 600; margin: 0 0 10px; letter-spacing: -0.01em; }
+  .meta { color: #333; font-size: 9.2pt; margin: 0 0 3px; }
+  .meta b { font-weight: 600; }
+  h2 { font-family: Georgia, serif; font-size: 12.5pt; font-weight: 600; margin: 20px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #ddd; }
+  p { margin: 0 0 7px; }
+  ul { margin: 4px 0 8px 0; padding-left: 16px; }
+  li { margin-bottom: 4px; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 8.8pt; }
+  th { text-align: left; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 7.4pt; color: #555;
+       border-bottom: 1px solid #bbb; padding: 4px 6px 4px 0; }
+  td { border-bottom: 1px solid #eee; padding: 4px 6px 4px 0; vertical-align: top; }
+  code, .mono { font-family: "DejaVu Sans Mono", monospace; font-size: 8.4pt; }
+  .note { background: #f7f5f0; border-left: 2px solid #c8552a; padding: 7px 10px; margin: 8px 0 10px; }
+  .foot { margin-top: 16px; padding-top: 8px; border-top: 1px solid #ddd; color: #555; font-size: 8.2pt; }
+  .src { font-size: 8.4pt; }
+  .src li { margin-bottom: 3px; word-break: break-word; }
+  .small { color: #555; }
+</style></head>
+<body>
+
+<h1>Skelf case file — Swerve Finance swUSD pool exploit</h1>
+<p class="meta"><b>Incident date:</b> 28 December 2026</p>
+<p class="meta"><b>Trace run:</b> 31 December 2026, 00:03 IST, on the Skelf demo instance (single-block window, depth 1, incident-response profile)</p>
+<p class="meta"><b>Root (victim):</b> <span class="mono">0x329239599afb305da0a2ec69c58f8a6697f9f88d</span> — Swerve Finance swUSD StableSwap pool (DAI / USDC / USDT / TUSD), a Curve y-pool fork on Ethereum</p>
+<p class="meta"><b>Window:</b> block 26,728,078 only</p>
+<p class="meta"><b>Attack transaction:</b> <span class="mono">0xe5f97a904ff73b805630692cf409c3f0f1029840479f2f866761c067fe1d6fb5</span></p>
+
+<h2>1. The incident, as reported</h2>
+<p>The Swerve swUSD pool was drained on 28 December 2026. The public record on this case:</p>
+<ul>
+  <li>DefiLlama lists Swerve at $112,837, technique “incorrect share accounting”, two addresses draining the pool about four minutes apart, each using flash loans to push USDC reserves to almost zero so LP tokens were minted at a mispriced rate (1). The pool was left with under $6.</li>
+  <li>The DeFiHackLabs reproduction puts the first transaction at ~60,314 stablecoin units, netting the attacker ~37.75 ETH, and names the attacker EOA and attack contract (2).</li>
+  <li>SlowMist’s alert names the same pool address traced here (3). Copycat transactions followed, taking reported losses to ~$301,200 (4).</li>
+  <li>CertiK links the attacker address (starting 0xB929) to 12 attacks since September (5).</li>
+</ul>
+
+<h2>2. What the Skelf trace shows</h2>
+<p>Exit hop. The first transfer out of the pool that does not land on an exchange, a contract or a burn address is:</p>
+<table>
+  <tr><th style="width:26%">Address</th><td class="mono">0x314AD25e7F8eE69e9eC35Ac38e2D5003b0aCE69E</td></tr>
+  <tr><th>Amount</th><td>69,549.077695 USDC</td></tr>
+  <tr><th>Block</th><td>26,728,078</td></tr>
+  <tr><th>Transaction</th><td class="mono">0xe5f97a904ff73b805630692cf409c3f0f1029840479f2f866761c067fe1d6fb5</td></tr>
+</table>
+<p>That is the same transaction the public reproduction calls the attack. Skelf reached it from the pool address alone, without being given the attacker’s address.</p>
+
+<p>Value movement in the block.</p>
+<table>
+  <tr><th style="width:30%">Wallet</th><th style="width:18%">USDC in</th><th style="width:18%">USDC out</th><th>Note</th></tr>
+  <tr><td>Pool 0x3292…f88d</td><td>7,000,410.09</td><td>7,018,325.30</td><td>flash-loan capital cycles through; the pool’s own drained USDC is the 69,549 exit hop</td></tr>
+  <tr><td>0x314A…E69E (exit hop)</td><td>7,018,325.30</td><td>7,000,000.00</td><td>returns the flash loan, keeps the rest</td></tr>
+  <tr><td>0xeB24…a6AC</td><td>0</td><td>410.09</td><td>downstream of the exit hop</td></tr>
+</table>
+
+<p>Trail coverage: 99.9997% of everything that left the traced wallet is attributed, across 2 wallets. Skelf’s own note: the transfers in the case carry 14,018,735.38 USDC, more than the 7,018,325.30 that left the pool, because value cycling back through the case is counted again on the way in.</p>
+
+<p>Risk ranking. One wallet was scored downstream of the exit hop:</p>
+<table>
+  <tr><th style="width:8%">Rank</th><th style="width:34%">Wallet</th><th style="width:10%">Score</th><th style="width:10%">Band</th><th>Basis</th></tr>
+  <tr><td>1</td><td class="mono">0xeB247966f407dAFa5066a3B7a1e998bC491aa6AC</td><td>0.982</td><td>high</td><td>unique counterparties (+12.11), same-block in and out (+2.12), value kept vs value moved (+1.21); scored on 1,166 transfers of wider history</td></tr>
+</table>
+<div class="note">Skelf’s caveat on that score: every ranked wallet here was read through one history provider (Alchemy) after the first provider refused, so the order is this case’s order on that source, not a fixed property of the wallet.</div>
+
+<p>Value-order dispersal list (a different question from the risk ranking): 1. 0x314A…E69E (score 0.75), 2. 0xeB24…a6AC (score 0.35).</p>
+
+<p>Rule checks.</p>
+<table>
+  <tr><th style="width:20%">Rule</th><th style="width:44%">Fired</th><th>Did not fire, and why</th></tr>
+  <tr><td>liquidity_drain</td><td>8 findings (4 on the pool, 4 on the exit-hop contract)</td><td>—</td></tr>
+  <tr><td>flash_loan</td><td>1 finding (the pool)</td><td>—</td></tr>
+  <tr><td>peeling_chain</td><td>0</td><td>no forward transfer met the amount ratio</td></tr>
+  <tr><td>splitter_mixer</td><td>0</td><td>recipient count inside the window</td></tr>
+  <tr><td>rug_pull</td><td>0</td><td>no protocol role in the case</td></tr>
+  <tr><td>bridge_activity</td><td>0</td><td>counterparty count</td></tr>
+</table>
+<p>Nine high-severity findings in total, all inside one block.</p>
+
+<h2>3. What this trace does not prove</h2>
+<p>These are the limits of this run, not of the case:</p>
+<ul>
+  <li><b>No exchange touchpoint, so no freeze letter.</b> Nothing in this block lands on a known exchange, so the case file carries no draft freeze or KYC-preservation request. There is nothing to address one to yet.</li>
+  <li><b>Depth 1 stops at a contract.</b> The exit hop 0x314A…E69E is a contract in the attack path, not the attacker’s own wallet. The published reproduction names a different attack contract (<span class="mono">0x206e3Aa2BB8B340401FF3Dd9d030b3727225CA37</span>) and attacker EOA (<span class="mono">0xb929c7215c0ec8ebad5fbf73b1da63bccfff1896</span>); this trace did not reach either, and the relationship between 0x314A…E69E and those two addresses is unresolved here.</li>
+  <li><b>One block only.</b> The second drain about four minutes later, and everything after it, is outside this window. The laundering that followed (consolidation, the ETH conversion) is not in this trace.</li>
+  <li><b>No attribution.</b> The trace does not say who controls any address. It says where the money went and which wallet to open first.</li>
+  <li><b>Demo budget.</b> A 4-block window at depth 1 exceeded the demo’s 90-second budget; the single-block depth-1 run completed in about 21 seconds. A full depth-2 run on this case is not possible on the shared demo.</li>
+</ul>
+
+<h2>4. Reproducing this run</h2>
+<p class="mono">https://skelf.onrender.com/api/analyze?target=0x329239599afb305da0a2ec69c58f8a6697f9f88d&amp;from_block=26728078&amp;to_block=26728078&amp;max_depth=1&amp;analysis_profile=incident_response&amp;chain=ethereum</p>
+
+<h2>5. Depth-2 follow-up (31 December)</h2>
+<p>The same case was run at max_depth=2 outside the demo, on a local build of the app with its own RPC, so the 90-second request budget was not the constraint. The walk never left the first hop.</p>
+<ul>
+  <li>coverage.depth_reached = 0. Three wallets discovered, one queried, two skipped.</li>
+  <li>Both addresses the trace reached were refused as contracts: 0x314AD2…E69E (the exit hop) and 0xeB2479…a6AC (the wallet the depth-1 run ranked first). The tracer only expands wallets, so nothing below a contract is read.</li>
+  <li>Consequence: on contract-mediated exploits, raising max_depth does not reach the attacker. The hop between the victim and the attacker is a contract, and the walk stops there.</li>
+</ul>
+
+<p>What the money actually did (read on-chain, outside Skelf):</p>
+<ul>
+  <li>The attack transaction was sent by EOA <span class="mono">0xB929C7215c0ec8EbAD5fBf73b1Da63bccfFf1896</span>, which created the attack contract <span class="mono">0x206e3Aa2BB8B340401FF3Dd9d030b3727225CA37</span> in that same transaction.</li>
+  <li>0x206e3Aa2 created 0x314AD2…E69E as a helper contract. The helper drained the pool and paid 37.75009875 ETH back up to 0x206e3Aa2.</li>
+  <li>0xB929…1896’s balance rose from 214.049116 ETH to 251.797193 ETH across block 26,728,078, +37.748077 ETH — the ETH the helper produced, net of gas.</li>
+  <li>So the wallet to name in this case is <span class="mono">0xB929C7215c0ec8EbAD5fBf73b1Da63bccfFf1896</span>, the same address the public reproduction and CertiK name as the Swerve attacker.</li>
+</ul>
+<div class="note">One caveat on the depth-2 numbers. That run’s token metadata and history reads were degraded by the free RPC it used (the exit hop shows as TKN-A0b869, and the ranked wallet scored 0.236 against 0.982 on the demo). The structural result — depth 0 reached, both hops refused as contracts — is provider-independent and matches the addresses’ on-chain status.</div>
+
+<h2>Sources</h2>
+<ol class="src">
+  <li>DefiLlama, Crypto Hacks database — https://defillama.com/hacks</li>
+  <li>DeFiHackLabs, src/test/2026-12/Swerve_exp.sol — https://github.com/SunWeb3Sec/DeFiHackLabs/blob/main/src/test/2026-12/Swerve_exp.sol</li>
+  <li>Jinse / SlowMist TI alert (pool address) — https://www.jinse.com.cn/blockchain/3742951.html</li>
+  <li>TokenPost, “Swerve Finance Pool Loses About $301,200 as Copycat Attacks Follow” — https://www.tokenpost.com/news/technology/83277</li>
+  <li>KuCoin flash, “CertiK: Swerve Finance Hacker Address Linked to 12 Attacks Since September” — https://www.kucoin.com/news/flash/certik-swerve-finance-hacker-address-linked-to-12-attacks-since-september</li>
+</ol>
+
+<p class="foot">Prepared from the live Skelf trace payload. Skelf drafts the case; a person decides what to send and signs it.</p>
+</body></html>
