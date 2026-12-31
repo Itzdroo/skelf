@@ -328,3 +328,31 @@ def test_the_note_does_not_describe_transfers_that_were_never_read() -> None:
 
     quiet = _note(None, 0, Model(), 0, transfers_used=12)
     assert "every transfer out of the traced wallet landed on an exchange" in quiet
+
+
+def test_the_exit_hop_does_not_depend_on_the_order_the_events_arrived_in() -> None:
+    """Same block, two outgoing transfers, one of them first by log index and the
+    other first by transaction hash. The chain's order is block, transaction,
+    log - and the same input has to give the same hop however the read returned
+    it, or a report names a different asset each time it is run.
+    """
+
+    import random
+
+    from app.services.ml.exit_hop import resolve_exit_hop
+
+    first_by_hash = event(VICTIM, HOP, 1.0, 100, log_index=9)
+    first_by_hash.tx_hash = "0x" + "0" * 64
+    first_by_log = event(VICTIM, LEAF_A, 2.0, 100, log_index=0)
+    first_by_log.tx_hash = "0x" + "f" * 64
+    events = [first_by_hash, first_by_log]
+
+    expected = resolve_exit_hop(events, target=VICTIM)
+    assert expected is not None
+    for _ in range(10):
+        shuffled = list(events)
+        random.shuffle(shuffled)
+        hop = resolve_exit_hop(shuffled, target=VICTIM)
+        assert hop is not None
+        assert hop.address == expected.address
+        assert hop.tx_hash == expected.tx_hash
