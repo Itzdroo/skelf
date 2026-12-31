@@ -75,3 +75,20 @@ def empty_payload() -> SankeyPayload:
         graph_link_count=0,
     )
     return SankeyPayload(nodes=[], links=[], anomalies=[], report=report, metadata=metadata)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_daily_allowance():
+    """Each test starts with the day's free traces unspent.
+
+    The analyze endpoint counts three traces a day per account or connection,
+    which is a product rule and not something a test should have to think about:
+    a suite that runs twenty traces from one test client would otherwise spend
+    the allowance and start refusing on the fourth.
+    """
+
+    from app.api import routes
+
+    routes._daily_traces.clear()
+    yield
+    routes._daily_traces.clear()

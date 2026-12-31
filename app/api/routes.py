@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 import multiprocessing
 import os
@@ -14,6 +15,7 @@ from fastapi.responses import PlainTextResponse, Response
 from pydantic import BaseModel, ValidationError
 from starlette.concurrency import run_in_threadpool
 
+from app.api.auth import COOKIE_NAME
 from app.core.chains import describe_chains
 
 logger = logging.getLogger(__name__)
@@ -188,6 +190,48 @@ def analyze_rate_limited(client_ip: str) -> bool:
         if len(_analyze_hits) > 4096:
             for key in [k for k, v in _analyze_hits.items() if not v]:
                 _analyze_hits.pop(key, None)
+        return False
+
+
+# The free tier's published allowance is three traces a day, and until now
+# nothing counted them: the only limiter was six a minute, so one script could
+# take a day's provider allowance before anyone else's first trace, and a paid
+# tier promising "unlimited free-tier traces" was selling what the free tier
+# already had. The key is the account where there is one and the connection
+# where there is not, because the allowance is per account signed in and per
+# client otherwise. The cookie is hashed rather than read, so the counter holds
+# no session token. Process-local, like the other limiters here: one instance,
+# and the window is a day.
+DAILY_WINDOW_SECONDS = 24 * 60 * 60
+FREE_TRACES_PER_DAY = 3
+_daily_traces: dict[str, list[float]] = {}
+_daily_lock = threading.Lock()
+
+
+def daily_trace_key(request: Request | None) -> str:
+    """Who the daily allowance belongs to: the account, else the connection."""
+
+    if request is not None:
+        cookie = request.cookies.get(COOKIE_NAME)
+        if cookie:
+            return "account:" + hashlib.sha256(cookie.encode()).hexdigest()[:16]
+    return "client:" + client_address(request)
+
+
+def daily_trace_limited(key: str) -> bool:
+    """True when this account or connection has already spent its day."""
+
+    now = time.monotonic()
+    with _daily_lock:
+        hits = [stamp for stamp in _daily_traces.get(key, []) if now - stamp < DAILY_WINDOW_SECONDS]
+        if len(hits) >= FREE_TRACES_PER_DAY:
+            _daily_traces[key] = hits
+            return True
+        hits.append(now)
+        _daily_traces[key] = hits
+        if len(_daily_traces) > 4096:
+            for stale in [k for k, v in _daily_traces.items() if not v]:
+                _daily_traces.pop(stale, None)
         return False
 
 
@@ -663,6 +707,29 @@ async def _run_analysis(
             },
             headers={"Retry-After": "60"},
         )
+    # The published allowance, counted where the trace is actually let through:
+    # a refusal here costs no provider call, which is the whole point of it.
+    if http_request is not None:
+        daily_key = daily_trace_key(http_request)
+        if daily_trace_limited(daily_key):
+            raise HTTPException(
+                status_code=429,
+                detail={
+                    "message": (
+                        f"The free trace is {FREE_TRACES_PER_DAY} traces a day, and this "
+                        f"{'account' if daily_key.startswith('account:') else 'connection'} has used them. "
+                        "The free trace is the whole free product: pass one at any case size, the exit hop, the "
+                        "flow it can see, and a plain sentence naming what was not read. A Case Pass, Investigator "
+                        "or Firm tier lifts the daily limit, and the ladder is at https://skelf.vercel.app/pricing."
+                    ),
+                    "details": {
+                        "limit": FREE_TRACES_PER_DAY,
+                        "window_seconds": DAILY_WINDOW_SECONDS,
+                        "pricing": "https://skelf.vercel.app/pricing",
+                    },
+                },
+                headers={"Retry-After": "3600"},
+            )
     held = guarded and _demo_trace_slot.acquire(blocking=False)
     if guarded and not held:
         raise HTTPException(
