@@ -76,7 +76,14 @@ def test_health_reports_the_trace_state(monkeypatch, tmp_path):
     monkeypatch.setattr(routes, "_trace_state", {"started_at": None, "target": None, "chain": None, "budget_seconds": None})
     idle = client.get("/api/health")
     assert idle.status_code == 200
-    assert idle.json() == {"status": "ok", "busy": False}
+    body = idle.json()
+    assert body["status"] == "ok"
+    assert body["busy"] is False
+    # The health check also says how many wallet-history rows the instance can
+    # see: a cache that stores nothing looks exactly like a cache that works,
+    # and this is the one number that tells them apart without a log.
+    assert "history_cache_rows" in body
+    assert body["history_cache_backend"] in {"sqlite", "postgres"}
 
     monkeypatch.setattr(
         routes,

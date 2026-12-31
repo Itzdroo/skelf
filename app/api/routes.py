@@ -612,8 +612,23 @@ def parse_optional_datetime(value: str | None) -> datetime | None:
 
 
 @router.get("/health")
-def health(response: Response) -> dict[str, object]:
+def health(
+    response: Response,
+    analyzer: FlowAnalyzer = Depends(get_analyzer),
+) -> dict[str, object]:
     state = _trace_state_snapshot()
+    # How many wallet-history rows this instance can see. It leaks nothing and
+    # it answers the question the cache exists to answer - is it storing rows,
+    # and are they still there after a restart - in one request, without a log
+    # or an admin key.
+    try:
+        provider = getattr(analyzer, "wallet_history", None)
+        cache = getattr(provider, "cache", None)
+        state["history_cache_rows"] = int(cache.count()) if cache is not None else None
+        state["history_cache_backend"] = getattr(cache, "backend", None)
+    except Exception as exc:  # noqa: BLE001 - a diagnostic must never fail the health check
+        state["history_cache_rows"] = None
+        state["history_cache_error"] = type(exc).__name__
     if state["status"] == "stuck":
         # A process that is up but cannot serve anyone is not healthy. The
         # budget means this should never be reached; if it is, the instance is
