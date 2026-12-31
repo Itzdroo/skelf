@@ -211,3 +211,31 @@ def test_the_page_reads_back_the_tier_the_account_holds(monkeypatch, tmp_path, s
     assert routes.daily_trace_limited(key) is True, "deleting the switch did not put the cap back"
     routes._daily_traces.clear()
     routes._lifted_accounts.clear()
+
+
+def test_the_payment_sentence_is_the_same_on_both_surfaces() -> None:
+    """The site and the app must not tell a buyer different things about paying.
+
+    The site once said a paid tier is bought by email and invoiced while the app
+    said it was free during beta and requested. A buyer reads the price on one
+    surface and the terms on the other, and the pair of them stopped them asking.
+    This is the ladder test's sibling: same sentence, or the suite fails.
+    """
+
+    root = Path(__file__).resolve().parents[1]
+    site = " ".join((root / "site" / "pricing.html").read_text().split())
+    app = " ".join((root / "app" / "static" / "subscription.html").read_text().split())
+    terms = " ".join((root / "site" / "terms.html").read_text().split())
+
+    sentence = "Free during beta: requested rather than bought, and no card is needed."
+    assert sentence in site, "the site's pricing page does not say a paid tier is free during beta"
+    assert sentence in app, "the app's subscription page does not say it in the same words"
+
+    for page in (site, app):
+        assert "bought by email and invoiced" not in page, (
+            "a surface still promises an invoice for a tier that is free during beta"
+        )
+        assert "Beta access is free while Skelf is early" in page
+        assert "You will be asked before anything is charged" in page
+
+    assert "you will be asked before anything is charged" in terms.lower()
