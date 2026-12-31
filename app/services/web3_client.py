@@ -46,7 +46,28 @@ PROVIDER_MARKERS = (
     ("ankr", "Ankr"),
     ("infura", "Infura"),
     ("quicknode", "QuickNode"),
+    ("quiknode", "QuickNode"),
     ("blockscout", "Blockscout"),
+    # The public endpoints a deployment falls back to. Without a marker here
+    # every one of them is written down as "custom", which is the same word the
+    # app uses for an endpoint it has never heard of, so a log line saying
+    # "custom refused the call" names nothing a reader can act on. dRPC is the
+    # one that cost a diagnosis: it refused calls all evening and every log line
+    # about it said "custom".
+    ("drpc", "dRPC"),
+    ("publicnode", "PublicNode"),
+    ("llamarpc", "LlamaRPC"),
+    ("flashbots", "Flashbots"),
+    ("mevblocker", "MEV Blocker"),
+    ("1rpc", "1RPC"),
+    ("blastapi", "Blast API"),
+    ("chainstack", "Chainstack"),
+    ("tenderly", "Tenderly"),
+    ("getblock", "GetBlock"),
+    ("nodereal", "NodeReal"),
+    ("blockpi", "BlockPI"),
+    ("onfinality", "OnFinality"),
+    ("cloudflare-eth", "Cloudflare"),
 )
 
 # How long the backup is asked first after the primary refuses a call. A

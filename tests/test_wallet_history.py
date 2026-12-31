@@ -934,3 +934,52 @@ def test_a_retried_read_that_was_cut_at_the_cap_says_partial_not_complete() -> N
     assert note is not None
     assert "partial" in note and "truncated" in note
     assert "complete" not in note
+
+
+def test_a_fallback_read_is_served_from_the_cache_next_time(tmp_path: Path) -> None:
+    """The row a fallback read writes has to be the row the next read finds.
+
+    The lookup asked for the primary provider's key while the fallback stored
+    under "blockscout:eth+fallback:alchemy:eth", so every trace after a Blockscout
+    refusal paid the refusal, the two-second backoff and four Alchemy pages
+    again - about eight seconds per widened wallet, on every trace, forever.
+    """
+
+    from app.services.wallet_history import (
+        ALCHEMY_SOURCE,
+        BLOCKSCOUT_SOURCE,
+        HISTORY_READ_ERROR,
+        HistoryFetch,
+    )
+
+    asked = {"blockscout": 0, "alchemy": 0}
+
+    def blockscout(address, pages, base_url=None):
+        asked["blockscout"] += 1
+        return HistoryFetch(rows=[], source=BLOCKSCOUT_SOURCE, status=HISTORY_READ_ERROR)
+
+    def alchemy(address, pages, *, rpc_url, timeout=20.0):
+        asked["alchemy"] += 1
+        return HistoryFetch(rows=[blockscout_row("a")], source=ALCHEMY_SOURCE)
+
+    provider = WalletHistoryProvider(
+        WalletHistoryCache(tmp_path / "history.db"),
+        budget=HistoryBudget(pages=2),
+        fetcher=blockscout,
+        alchemy_rpc_url=ALCHEMY_URL,
+        alchemy_fetcher=alchemy,
+    )
+
+    first = provider.history_with_source("0xabc")
+    assert first.source == ALCHEMY_SOURCE
+    assert asked == {"blockscout": 1, "alchemy": 1}
+
+    second = provider.history_with_source("0xabc")
+    assert asked == {"blockscout": 1, "alchemy": 1}, (
+        "the second read went back to the providers instead of the row the first one wrote"
+    )
+    assert second.source == ALCHEMY_SOURCE
+    assert second.fallback_from == BLOCKSCOUT_SOURCE, (
+        "a cached stand-in has to keep saying which provider answered, or the report claims a source it did not use"
+    )
+    assert len(second.events) == 1

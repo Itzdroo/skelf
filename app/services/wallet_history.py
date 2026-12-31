@@ -842,6 +842,17 @@ class WalletHistoryProvider:
         requested = BLOCKSCOUT_SOURCE
         depth = self.budget.pages
         cached = self.cache.get(address, chain_key, depth, requested)
+        # A read that came through the fallback was stored under a key naming
+        # both sources, and the lookup above asked only for the primary - so the
+        # row it wrote was never the row it read, and every trace after a
+        # Blockscout refusal paid the refusal, the backoff and four Alchemy
+        # pages again. The fallback key is asked for second, and a row served
+        # from it says which provider answered, so the sentence about stand-ins
+        # is still true.
+        served_from_fallback = False
+        if cached is None:
+            cached = self.cache.get(address, chain_key, depth, f"{requested}+fallback:{ALCHEMY_SOURCE}")
+            served_from_fallback = cached is not None
         if cached is None:
             fetched = self._fetch(address, chain_key)
             # A fallback read is cached under its own key, so the next trace
@@ -862,7 +873,13 @@ class WalletHistoryProvider:
             )
             return fetched
         rows, source, status, retried = cached
-        return HistoryFetch(rows=rows, source=source, status=status, retried=retried)
+        return HistoryFetch(
+            rows=rows,
+            source=source,
+            status=status,
+            retried=retried,
+            fallback_from=BLOCKSCOUT_SOURCE if served_from_fallback else "",
+        )
 
     def history_rows_with_source(self, address: str, chain: str = "ethereum") -> HistoryFetch:
         """The raw rows behind a read, for a dump.
