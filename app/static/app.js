@@ -170,10 +170,24 @@ async function loadExchanges() {
  * two blocks is about 24s on Ethereum and about 6s on TRON. Both hints come
  * from the chain registry so the form matches the chain that is selected.
  */
+let hintedChain = null;
+
 function applyChainHints(key) {
   const chain = chainMeta.get(key);
   if (!chain) {
     return;
+  }
+  // A block number belongs to one chain. Switching from Ethereum to TRON used to
+  // carry 16905890 across, which is not a TRON block at all: the trace then reads
+  // a window that does not exist on the chain the user just picked. Clearing the
+  // range leaves the form saying "latest", which is the honest default.
+  const chainChanged = hintedChain !== null && hintedChain !== key;
+  hintedChain = key;
+  if (chainChanged) {
+    const fromBlock = document.querySelector("#from-block");
+    const toBlock = document.querySelector("#to-block");
+    if (fromBlock) fromBlock.value = "";
+    if (toBlock) toBlock.value = "latest";
   }
   const targetInput = document.querySelector("#target");
   if (targetInput) {
