@@ -583,44 +583,70 @@ class IngestionEngine:
                 break
             start = end + 1
 
-        # Phase two: expand what phase one found, once, over the whole window.
-        # Batched by address rather than by block, so every address is asked
-        # about every block of the window exactly once.
+        # Phase two: expand what phase one found, breadth first, over the whole
+        # window. Every address is asked about every block of the window exactly
+        # once, and the frontier is carried from one level to the next.
+        #
+        # This used to expand one hop and stop, and it read only the neighbours of
+        # the root's own transfers. That is why a wider window produced a smaller
+        # case than a narrow one: the extra blocks found more root transfers, but
+        # nothing below them was ever asked, so the graph grew by one level and no
+        # further. A longer window is now a superset of a shorter one, because the
+        # frontier is a function of the logs read rather than of the batch shape.
         root_key = client.normalize_address(root_address).lower()
-        neighbours: list[str] = []
-        for log in merged.values():
-            for neighbour in extract_transfer_neighbors(log):
-                if neighbour.lower() == root_key:
-                    continue
-                if neighbour.lower() not in {n.lower() for n in neighbours}:
-                    neighbours.append(neighbour)
         budget = max(1, int(getattr(client, "max_trace_addresses", 1)))
+        known = {root_key}
+        frontier: list[str] = []
+        for log in _ordered_logs(merged.values()):
+            for neighbour in extract_transfer_neighbors(log):
+                key = client.normalize_address(neighbour).lower()
+                if key == root_key or key in known:
+                    continue
+                known.add(key)
+                frontier.append(neighbour)
+        # Sorted, so two runs that read the same logs expand the same addresses in
+        # the same order. Insertion order was a function of which provider answered
+        # which batch, which is how the same case could order itself differently.
+        frontier.sort(key=lambda address: address.lower())
         expanded = 0
         cut_addresses: list[str] = []
-        for address in neighbours[:budget]:
-            if clock is not None and getattr(clock, "expired", False):
-                cut_addresses = neighbours[expanded:]
-                break
-            if max_depth <= 1:
-                break
-            # One participant read per address over the whole window. Asking
-            # through _trace_address would also read the address contract-scoped,
-            # which for a wallet is a second set of chunked calls that returns
-            # nothing: on the WazirX window that doubled phase two's cost.
-            part_logs = client.get_transfer_logs_for_participant(address, int(from_block), int(to_block))
-            expanded += 1
-            queried.add(_address_key(client, address))
-            depth_reached = max(depth_reached, 1)
-            for log in part_logs:
-                log["analysisDepth"] = 1
-                key = (client.log_tx_hash(log), int(log.get("logIndex", 0)))
-                merged.setdefault(key, log)
-                for neighbour in extract_transfer_neighbors(log):
-                    discovered.add(_address_key(client, neighbour))
+        depth = 1
+        while frontier and depth <= max_depth:
+            next_frontier: list[str] = []
+            for address in frontier:
+                if expanded >= budget:
+                    cut_addresses.extend(frontier[frontier.index(address):])
+                    break
+                if clock is not None and getattr(clock, "expired", False):
+                    cut_addresses.extend(frontier[frontier.index(address):])
+                    break
+                # One participant read per address over the whole window. Asking
+                # through _trace_address would also read the address
+                # contract-scoped, which for a wallet is a second set of chunked
+                # calls that returns nothing: on the WazirX window that doubled
+                # phase two's cost.
+                part_logs = client.get_transfer_logs_for_participant(address, int(from_block), int(to_block))
+                expanded += 1
+                queried.add(_address_key(client, address))
+                depth_reached = max(depth_reached, depth)
+                for log in part_logs:
+                    log["analysisDepth"] = depth
+                    key = (client.log_tx_hash(log), int(log.get("logIndex", 0)))
+                    merged.setdefault(key, log)
+                    for neighbour in extract_transfer_neighbors(log):
+                        neighbour_key = client.normalize_address(neighbour).lower()
+                        discovered.add(_address_key(client, neighbour))
+                        if neighbour_key in known:
+                            continue
+                        known.add(neighbour_key)
+                        next_frontier.append(neighbour)
+            frontier = sorted(next_frontier, key=lambda address: address.lower())
+            depth += 1
         if cut_addresses:
             warnings.append(
-                f"phase two read {expanded} of {len(neighbours)} addresses one hop out: the rest were not "
-                "asked about this window, so anything they moved here is not on the graph"
+                f"{len(cut_addresses)} addresses at depth {min(depth, max_depth)} were not asked about this "
+                "window: the address budget or the clock stopped the walk there, so anything they moved here "
+                "is not on the graph"
             )
         logs = sorted(merged.values(), key=lambda item: (int(item["blockNumber"]), int(item["logIndex"])))
         if len(logs) > max_logs:
@@ -1269,6 +1295,26 @@ def transfer_value(log: dict[str, Any]) -> int:
         return int(str(log.get("data", "0x0")), 16)
     except (TypeError, ValueError):
         return 0
+
+
+def _ordered_logs(logs: Any) -> list[dict[str, Any]]:
+    """The logs in chain order, with a tie-break that cannot depend on a provider.
+
+    Two transfers in the same block at the same log index cannot exist on one
+    chain, so the third key only ever separates logs that came from different
+    readers of the same window. Without it the frontier's insertion order - and
+    so which wallet the case expanded first - was a function of which provider
+    answered which batch, and the same case could read differently twice.
+    """
+
+    return sorted(
+        logs,
+        key=lambda item: (
+            int(item.get("blockNumber", 0)),
+            int(item.get("logIndex", 0)),
+            str(item.get("transactionHash", "")).lower(),
+        ),
+    )
 
 
 def _largest_by_transfer_value(logs: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:

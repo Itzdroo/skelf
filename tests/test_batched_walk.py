@@ -92,3 +92,56 @@ def test_a_run_that_spends_its_budget_leaves_the_cursor_behind(tmp_path) -> None
     assert result.batches_read == 0
     stored = store.load_or_create(chain="ethereum", target=ROOT, from_block=1, to_block=30, depth=1)
     assert stored.next_block == 1, "nothing was read, so nothing was consumed"
+
+
+C = "0x" + "3" * 40
+D = "0x" + "4" * 40
+
+
+class DepthClient(BatchClient):
+    """A chain with two hops below the root, one of them only in the late blocks."""
+
+    def __init__(self) -> None:
+        early = log(ROOT, A, 100, 5, index=1)
+        late = log(ROOT, A, 100, 15, index=1)
+        second = log(A, C, 60, 6, index=2)
+        third = log(C, D, 10, 7, index=3)
+        super().__init__({(1, 10): [early], (11, 20): [late]})
+        self.edges = {A.lower(): [second], C.lower(): [third], D.lower(): []}
+
+    def get_transfer_logs_for_participant(self, address, from_block, to_block):
+        self.queried.append((address.lower(), from_block, to_block))
+        return list(self.edges.get(address.lower(), []))
+
+
+def run_depth(client, store, job, batch_blocks=10):
+    return IngestionEngine()._trace_batched(
+        client=client, chain="ethereum", root_address=ROOT,
+        from_block=job.from_block, to_block=job.to_block, max_depth=2,
+        max_logs=10_000, clock=None, job=job, job_store=store, batch_blocks=batch_blocks,
+    )
+
+
+def test_a_wider_window_is_a_superset_and_reaches_the_second_hop(tmp_path) -> None:
+    """A longer window used to produce a smaller case than a short one.
+
+    Each batch restarted from the root and phase two expanded one hop, so the
+    extra blocks found more root transfers and nothing below them was asked. The
+    frontier is now carried level by level, which is what makes a wide window a
+    superset rather than a worse version.
+    """
+
+    client = DepthClient()
+    store = WalkJobStore(tmp_path / "jobs.sqlite3")
+    job = store.load_or_create(chain="ethereum", target=ROOT, from_block=1, to_block=20, depth=2)
+
+    result = run_depth(client, store, job)
+
+    addresses = {str(entry.get("topics", [None, None, None])[2]) for entry in result.raw_logs}
+    participants = {address.lower() for address in result.queried_addresses}
+    # Both root transfers, and both hops below them, are in the case.
+    assert len(result.raw_logs) == 4, "the wide window must carry the narrow window's transfers and more"
+    assert C.lower() in participants, "the second hop was never asked about the window"
+    # D is one hop past the requested depth, so it is discovered and not read.
+    assert D.lower() not in participants, "the walk went deeper than the depth it was asked for"
+    assert result.depth_reached == 2
