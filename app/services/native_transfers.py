@@ -99,6 +99,21 @@ def native_symbol(chain: str) -> str:
         return "NATIVE"
 
 
+def native_decimals(chain: str) -> int:
+    """How many decimals the chain's own coin has.
+
+    ETH has 18 and TRX has 6. Dividing a TRX amount by 10**18 reports a
+    millionth of the money that moved, and the trail, the conservation check and
+    the value cards all read this number, so it is asked per chain rather than
+    assumed.
+    """
+
+    try:
+        return int(get_chain_config(chain).native_decimals)
+    except Exception:  # an unknown chain still gets a sane default
+        return NATIVE_DECIMALS
+
+
 def native_row_to_event(row: dict, *, chain: str, depth: int = 0) -> DecodedTransferEvent | None:
     """One provider row in the app's event model, or None when it moved nothing."""
 
@@ -107,6 +122,7 @@ def native_row_to_event(row: dict, *, chain: str, depth: int = 0) -> DecodedTran
     recipient = str(row.get("to") or "")
     if value <= 0 or not sender or not recipient:
         return None
+    decimals = native_decimals(chain)
     return DecodedTransferEvent(
         contract_address=NATIVE_ASSET_CONTRACT,
         event_type=NATIVE_EVENT_TYPE,
@@ -114,9 +130,9 @@ def native_row_to_event(row: dict, *, chain: str, depth: int = 0) -> DecodedTran
         from_address=sender,
         to_address=recipient,
         value_raw=value,
-        amount=value / float(10**NATIVE_DECIMALS),
+        amount=value / float(10**decimals),
         token_symbol=native_symbol(chain),
-        decimals=NATIVE_DECIMALS,
+        decimals=decimals,
         token_id=None,
         block_number=int(row.get("block_number") or 0),
         block_timestamp=int(row.get("block_timestamp") or 0),
@@ -704,3 +720,33 @@ class NativeTransferProvider:
             if event is not None
         ]
         return events, fetched
+
+
+class ChainNativeProvider:
+    """One native provider per chain, behind the interface the walk calls.
+
+    The walk asks two questions of a native provider - does this chain have one,
+    and give me this address's movements in this window - and it should not have
+    to know that Ethereum answers through an explorer's account API and TRON
+    through its own client. A chain with no provider answers "no" rather than
+    raising, because a chain that cannot read its own coin is a gap to report and
+    not a trace to fail.
+    """
+
+    def __init__(self, providers: dict[str, Any]) -> None:
+        self._providers = {str(chain).lower(): provider for chain, provider in providers.items()}
+
+    def supports(self, chain: str) -> bool:
+        provider = self._providers.get(str(chain).lower())
+        if provider is None:
+            return False
+        supports = getattr(provider, "supports", None)
+        return bool(supports(chain)) if callable(supports) else True
+
+    def events_for(
+        self, address: str, chain: str, from_block: int, to_block: int, *, depth: int = 0
+    ) -> tuple[list[DecodedTransferEvent], NativeFetch]:
+        provider = self._providers.get(str(chain).lower())
+        if provider is None:
+            return [], NativeFetch(rows=[], source="", status=HISTORY_READ_ERROR)
+        return provider.events_for(address, chain, from_block, to_block, depth=depth)

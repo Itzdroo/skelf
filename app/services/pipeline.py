@@ -41,7 +41,8 @@ from app.services.feature_store import FeatureStore
 from app.services.graph_builder import GraphConstructionFactory
 from app.services.heuristics import ForensicsHeuristicsEngine
 from app.services.ml import MlRiskEngine, ranking_supported
-from app.services.native_transfers import NativeTransferCache, NativeTransferProvider
+from app.services.native_transfers import ChainNativeProvider, NativeTransferCache, NativeTransferProvider
+from app.services.tron_native import TronNativeProvider
 from app.services.wallet_history import HistoryBudget, WalletHistoryCache, WalletHistoryProvider
 from app.services.ingestion import IngestionEngine
 from app.services.persistence import AnalysisCache, provider_fingerprint
@@ -631,9 +632,18 @@ class FlowAnalyzer:
             ),
             etherscan_base_url=self.settings.etherscan_history_base_url,
         )
-        # The walk reads native value through this provider, and only when the
-        # token read found nothing at all.
-        self.ingestion.native_provider = self.native_transfers
+        # TRON reads its own coin through its own client: TronGrid's account
+        # endpoint is keyed by time, and the block headers are the only honest
+        # way to turn a block window into one. The client is built on first use,
+        # so a deployment without TRON configured never constructs it.
+        self.tron_native = TronNativeProvider(lambda: self.client_for("tron"))
+        # One provider per chain, behind the interface the walk already calls:
+        # the ingestion engine asks supports(chain) and events_for(...), and does
+        # not need to know which chain's reader answered.
+        self.native_by_chain = ChainNativeProvider(
+            {"ethereum": self.native_transfers, "tron": self.tron_native}
+        )
+        self.ingestion.native_provider = self.native_by_chain
         self.report_builder = UseCaseReportBuilder()
         self.serializer = D3PayloadSerializer()
         self._clients: dict[str, Any] = {}

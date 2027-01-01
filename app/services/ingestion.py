@@ -8,6 +8,7 @@ from typing import Any
 from app.core.chains import get_chain_config
 from app.core.exceptions import AnalyzerError
 from app.models.schemas import AnalyzeRequest, DecodedTransferEvent
+from app.services.native_transfers import native_symbol
 from app.services.wallet_history import (
     HISTORY_COMPLETE,
     HISTORY_PAGE_CAP,
@@ -222,7 +223,11 @@ class IngestionEngine:
         deliberate partial read rather than a quiet one, and the note says which.
         """
 
-        if get_chain_config(request.chain).family != "evm":
+        # Which chains have a native read is the provider's question, not this
+        # function's: TRON answers it with TronNativeProvider, and the guard that
+        # used to say "EVM only" is what left every TRX leg invisible.
+        supports = getattr(native_provider, "supports", None)
+        if callable(supports) and not supports(request.chain):
             return
         # A window that moved tokens as well is read for the traced wallet only.
         # The token read already paid for the rest of the walk, so this pass is one
@@ -230,9 +235,6 @@ class IngestionEngine:
         # real value and leaving it out was a silent hole (Swerve: 37.748 ETH).
         root_only = bool(result.raw_logs)
         if root_only and not bool(getattr(getattr(client, "settings", None), "native_read_root_when_tokens", False)):
-            return
-        supports = getattr(native_provider, "supports", None)
-        if callable(supports) and not supports(request.chain):
             return
         settings = getattr(client, "settings", None)
         if not bool(getattr(settings, "native_transfers_enabled", True)):
@@ -280,8 +282,8 @@ class IngestionEngine:
             result.warnings.append(
                 f"Blocks {token_window[0]}-{token_window[1]} moved tokens as well, so the chain's own coin was "
                 f"read for the traced wallet only: {len(events)} native "
-                f"{'transfer' if len(events) == 1 else 'transfers'}. ETH legs of the other wallets on this "
-                "graph are not covered, so a value total here is a floor rather than a whole."
+                f"{'transfer' if len(events) == 1 else 'transfers'}. {native_symbol(request.chain)} legs of the "
+                "other wallets on this graph are not covered, so a value total here is a floor rather than a whole."
             )
             return
         if events:

@@ -567,6 +567,110 @@ class TronClient:
             rows = kept
         return sorted(rows, key=lambda row: (int(row.get("block_timestamp", 0)), str(row.get("transaction_id", ""))))
 
+    # -- the chain's own coin --------------------------------------------
+
+    def native_transfer_rows(self, address: str, from_block: int, to_block: int) -> list[dict[str, Any]]:
+        """Native TRX movements for one address in a block window.
+
+        TronGrid's account endpoint returns every transaction the address took
+        part in, keyed by time rather than by block, so the window is converted
+        from blocks to milliseconds through the block headers themselves. Two
+        shapes carry the chain's own coin: a TransferContract, which is a plain
+        TRX payment, and a TriggerSmartContract whose call_value is not zero,
+        which is TRX sent into a contract call. Both come back in the same row
+        shape the Ethereum native read produces, so the trail rules, the
+        conservation check and the value cards read them with no special case.
+
+        TRC-20 has its own reader. This one is the coin, and without it a TRON
+        case shows the token legs and misses the leg the money actually moved
+        on: every documented exchange theft with a TRON leg moved native TRX.
+
+        The rows are indexed from the movement itself rather than from the
+        provider's position in a response, so the same transfer keeps its
+        identity across reads and two participants' queries dedupe onto one row.
+        """
+
+        min_ms = int(self.timestamp_for_block(int(from_block)))
+        max_ms = int(self.timestamp_for_block(int(to_block)))
+        if max_ms < min_ms:
+            min_ms, max_ms = max_ms, min_ms
+        limit = min(int(self.settings.tron_page_limit), 200)
+        page_budget = max(1, int(self.settings.tron_max_pages_per_address))
+        params: dict[str, Any] = {
+            "limit": limit,
+            "only_confirmed": "true",
+            "min_timestamp": min_ms,
+            "max_timestamp": max_ms,
+            "order_by": "block_timestamp,asc",
+        }
+        url: str | None = f"{self.api_url}/v1/accounts/{address}/transactions"
+        rows: list[dict[str, Any]] = []
+        pages_read = 0
+        while url is not None and pages_read < page_budget:
+            payload = self._request("get", url, params=params)
+            pages_read += 1
+            for item in payload.get("data") or []:
+                row = self._native_row(item)
+                if row is not None:
+                    rows.append(row)
+            url = ((payload.get("meta") or {}).get("links") or {}).get("next")
+            params = {}
+        if url is not None:
+            self.warnings.append(
+                f"{address}: stopped reading native TRX transfers after {page_budget} pages and the server had "
+                "more, so this wallet's TRX list is incomplete. Narrow the From/To blocks to read the rest."
+            )
+        merged: dict[tuple[str, int], dict[str, Any]] = {}
+        for row in rows:
+            merged[(row["tx_hash"], row["index"])] = row
+        return sorted(merged.values(), key=lambda row: (row["block_number"], row["index"]))
+
+    def _native_row(self, item: dict[str, Any]) -> dict[str, Any] | None:
+        """One account transaction in the app's native row shape, or None.
+
+        A reverted transaction moved nothing, so it is dropped rather than
+        reported as a payment of zero, and a transfer to the sending address is
+        dropped because it moved no value to anybody.
+        """
+
+        if str(item.get("contractRet") or "SUCCESS").upper() != "SUCCESS":
+            return None
+        contracts = (item.get("raw_data") or {}).get("contract") or [{}]
+        contract = contracts[0] if isinstance(contracts[0], dict) else {}
+        kind = str(contract.get("type") or "")
+        value = ((contract.get("parameter") or {}).get("value") or {})
+        sender_raw = str(value.get("owner_address") or "")
+        if kind == "TransferContract":
+            recipient_raw = str(value.get("to_address") or "")
+            amount = int(value.get("amount") or 0)
+        elif kind == "TriggerSmartContract":
+            recipient_raw = str(value.get("contract_address") or "")
+            amount = int(value.get("call_value") or 0)
+        else:
+            return None
+        if amount <= 0 or not sender_raw or not recipient_raw:
+            return None
+        sender = self._contract_display(sender_raw)
+        recipient = self._contract_display(recipient_raw)
+        if sender.lower() == recipient.lower():
+            return None
+        tx_hash = "0x" + str(item.get("txID") or "")
+        if len(tx_hash) <= 2:
+            return None
+        block_number = int(item.get("blockNumber") or 0)
+        timestamp_ms = int(item.get("block_timestamp") or 0)
+        self._remember_timestamp(block_number, timestamp_ms)
+        return {
+            "block_number": block_number,
+            "block_timestamp": timestamp_ms // 1000 if timestamp_ms else 0,
+            "tx_hash": tx_hash,
+            "from": sender,
+            "to": recipient,
+            "value_wei": amount,
+            "kind": "normal",
+            "index": stable_log_index(tx_hash, sender.lower(), recipient.lower(), amount),
+        }
+
     def _record_truncation(
         self,
         address: str,

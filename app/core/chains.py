@@ -15,6 +15,10 @@ class ChainConfig:
     default_rpc_url: str | None
     explorer_api_url: str
     native_symbol: str
+    # How many decimals the chain's own coin has. ETH is 18; TRX is 6, and a
+    # native row read at 18 decimals would report a millionth of the money that
+    # actually moved. The value is per chain because the row is the same row.
+    native_decimals: int = 18
     # "evm" chains share one trace client and one address format; "tron" has its
     # own client, its own base58 address form and its own block cadence.
     family: str = "evm"
@@ -101,6 +105,7 @@ CHAIN_REGISTRY: dict[str, ChainConfig] = {
         default_rpc_url="https://api.trongrid.io",
         explorer_api_url="https://api.trongrid.io",
         native_symbol="TRX",
+        native_decimals=6,
         family="tron",
         address_hint="T...",
         default_block_window=8,
