@@ -5,10 +5,6 @@ FROM python:3.12-slim
 # while a newer one was serving, and tonight that cost a measurement: two answers
 # ninety seconds apart reported two different shas.
 ARG RENDER_GIT_COMMIT=""
-# Written into the image rather than exported as ENV: an ENV set at build time
-# shadows the value the platform passes at runtime, which is how /api/health came
-# to report the previous build while a newer one was serving.
-RUN printf '%s' "${RENDER_GIT_COMMIT}" > /app/BUILD_ID && chown analyzer:analyzer /app/BUILD_ID
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -17,12 +13,18 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY requirements.txt ./requirements.txt
+# The build id is written into the image after the user exists, so the file can be
+# owned by it. A first attempt wrote it before useradd and the build failed in
+# twelve seconds; a comment inside this RUN chain would have been arguments, not a
+# comment.
 RUN python -m pip install --no-cache-dir --upgrade pip \
     && python -m pip install --no-cache-dir -r requirements.txt \
     && groupadd --system analyzer \
     && useradd --system --gid analyzer --home-dir /app analyzer \
     && mkdir -p /app/data \
-    && chown analyzer:analyzer /app/data
+    && chown analyzer:analyzer /app/data \
+    && printf '%s' "${RENDER_GIT_COMMIT}" > /app/BUILD_ID \
+    && chown analyzer:analyzer /app/BUILD_ID
 
 COPY --chown=analyzer:analyzer app ./app
 COPY --chown=analyzer:analyzer scripts ./scripts
