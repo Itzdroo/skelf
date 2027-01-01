@@ -616,6 +616,23 @@ def summarise(scored: list[dict]) -> dict:
     }
 
 
+def _refusal_rule(why: str) -> str:
+    """Which rule stopped a case, in one name.
+
+    These are corpus-side refusals. A root that no transfer touches in the whole
+    window is not a victim, it is a contract, a vault or a protocol key, and
+    ranking its empty graph is the lie this gate exists to stop.
+    """
+
+    if why.startswith("no evidence in window"):
+        return "root_untouched_in_window"
+    if why.startswith("window not covered"):
+        return "provider_refused_the_read"
+    if "half case" in why:
+        return "half_case"
+    return "unclassified"
+
+
 def split_rates(held: list[dict], skipped: list[dict]) -> dict:
     """The bar is answered by the model-side line only, so the two halves stay apart.
 
@@ -747,6 +764,16 @@ def main(argv: list[str] | None = None) -> int:
         ]
         summary["no_evidence_count"] = len(summary["no_evidence_in_window"])
         summary["rates"] = split_rates(held, skipped)
+        # A refused case is a real result, not a missing one: the row says which
+        # rule refused it, so the reason survives into any table built from this.
+        summary["refusals"] = [
+            {
+                "id": entry["id"],
+                "rule": _refusal_rule(entry["why"]),
+                "reason": entry["why"],
+            }
+            for entry in skipped
+        ]
         out = {"summary": summary, "cases": scored, "rejected": []}
         if args.json:
             Path(args.json).write_text(json.dumps(out, indent=1))
