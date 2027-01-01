@@ -373,7 +373,15 @@ def wallet_detail(source_data: dict[str, object]) -> str:
 
 
 def transaction_node_id(tx_hash: str, log_index: int) -> str:
-    return f"tx:{tx_hash}:{log_index}"
+    """The id of a transaction node: one node per row, whatever case the hash is.
+
+    A hash is case-insensitive in the same way an address is, and the same
+    transfer read from two providers can arrive with two casings. The id is
+    internal - nothing prints it - so it is keyed lowercase and cannot split one
+    transaction into two nodes.
+    """
+
+    return f"tx:{tx_hash.lower()}:{log_index}"
 
 
 def collect_fallback_transfers(

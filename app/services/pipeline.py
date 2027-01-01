@@ -35,7 +35,7 @@ from app.services.admission import admit
 from app.services.attribution import DEFAULT_DUST_THRESHOLD, build_trail
 from app.services.coverage import build_coverage
 from app.services.plain_summary import build_plain_summary
-from app.core.addressing import codec_for_family
+from app.core.addressing import address_key, codec_for_family
 from app.services.entity_labels import annotate_assessment, annotate_candidates, annotate_graph, attribution_highlights
 from app.services.exit_hop import resolve_exit_hop
 from app.services.walk_jobs import WalkJobStore
@@ -588,6 +588,22 @@ def value_read_rows(events) -> list[ValueReadRow]:
         )
         for (symbol, standard), values in sorted(rows.items(), key=lambda item: item[1][1], reverse=True)
     ]
+
+
+def hop_in_graph_spelling(graph, address: str) -> str:
+    """The wallet's own spelling for an address, taken from the graph.
+
+    The exit hop is chosen from transfers, and the row carrying the most value
+    can be a native transfer whose address is lowercase while the token rows
+    beside it are checksummed. The card prints one wallet, so it prints the
+    spelling the graph settled on rather than whichever row won the hop.
+    """
+
+    key = address_key(address)
+    for node in graph.nodes:
+        if address_key(str(node)) == key:
+            return str(node)
+    return address
 
 
 class FlowAnalyzer:
@@ -1178,6 +1194,10 @@ class FlowAnalyzer:
                     else self.settings.ml_history_wallets
                 ),
                 partial_addresses=frozenset(ingestion_result.native_cut_addresses),
+            )
+        if payload.ml_risk is not None and payload.ml_risk.exit_hop is not None:
+            payload.ml_risk.exit_hop.address = hop_in_graph_spelling(
+                graph, payload.ml_risk.exit_hop.address
             )
         stages.mark("ml")
         if budget is not None and budget.remaining() < 20 and self.settings.ml_history_wallets:

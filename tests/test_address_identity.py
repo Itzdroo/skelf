@@ -113,3 +113,17 @@ def test_the_case_file_lists_a_wallet_once() -> None:
     keys = [address_key(row.address) for row in report.ranked_dispersal_candidates]
     assert len(keys) == len(set(keys)), keys
     assert keys.count(address_key(WALLET)) <= 1
+
+
+def test_the_hop_prints_the_wallets_own_spelling() -> None:
+    """The headline row can be a native transfer, whose address is lowercase."""
+
+    from app.services.pipeline import hop_in_graph_spelling
+
+    graph = GraphConstructionFactory().build(mixed_case_events(), max_depth=2)
+    # The native row that wins the hop carries the lowercase form; the card must
+    # still print the wallet as the graph knows it.
+    assert hop_in_graph_spelling(graph, WALLET_LOWER) == WALLET
+    assert hop_in_graph_spelling(graph, DOWNSTREAM.lower()) == DOWNSTREAM
+    # A TRON address keeps its own case, and an unknown address is left alone.
+    assert hop_in_graph_spelling(graph, "TVjwYFzwVxL7VWhpHJYNBsF8Pv79eDsoqF") == "TVjwYFzwVxL7VWhpHJYNBsF8Pv79eDsoqF"
