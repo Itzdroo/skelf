@@ -232,12 +232,12 @@ A first request on TRON, which needs no RPC key at all:
 
 ## Licence
 
-Source-available under the **Business Source License 1.1** (see [`LICENSE`](LICENSE), and [`LICENSE-SUMMARY.md`](LICENSE-SUMMARY.md) for the short version).
+Open source under the **GNU Affero General Public License 3.0** (see [`LICENSE`](LICENSE) for the full text, and [`LICENSE-SUMMARY.md`](LICENSE-SUMMARY.md) for the short version).
 
-You can read the code, run it, change it and share it. You can run it in production to work the cases you or your organisation handle, including commercial and law-enforcement work. What you cannot do is offer Skelf, or a product built mainly on it, to other people on a paid or hosted basis as an alternative to ours. That restriction ends on the change date, **2030-12-16**, when the licence converts to the Mozilla Public License 2.0.
+You can read the code, run it, change it and share it, including commercially. If you run a modified version as a network service, you have to offer its users the corresponding source.
 
-The Business Source License is not an open source licence. It is source-available, and it becomes open source on the change date.
+Skelf was source-available under the Business Source License 1.1 until 1 January 2027. It is open source now, and versions released from that date are AGPL-3.0.
 
 ## Status
 
-Built by Dhruv Rajagopalan and Lakshya Budhauliya, with Kshitij Prabhu and Sinchana K. Not a registered company yet, no users yet. If you are an investigator who wants to try it on a real case, or you have a solved case you would let it learn from, that is the most useful thing you could send.
+Built by Dhruv Rajagopalan. Skelf is co-founded with Lakshya Budhauliya. Not a registered company yet, no users yet. If you are an investigator who wants to try it on a real case, or you have a solved case you would let it learn from, that is the most useful thing you could send.

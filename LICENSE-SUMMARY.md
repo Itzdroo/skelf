@@ -1,26 +1,16 @@
-# Licence, in plain English
+# Licence, in plain words
 
-Skelf is source-available under the **Business Source License 1.1**. The binding text is in [LICENSE](LICENSE). This page is a summary for readers, not a substitute for it.
+Skelf is open source under the **GNU Affero General Public License, version 3.0**.
+The binding text is in [`LICENSE`](LICENSE); this page is a plain summary and has
+no legal force.
 
-## What you can do today, without asking anyone
+- You can read the code, run it, change it and share it, including commercially.
+- If you run a modified version as a network service, you have to offer its users
+  the corresponding source. That is the difference between the AGPL and the GPL,
+  and it is the reason this project uses it: a hosted fork has to stay open.
+- There is no warranty.
+- The Skelf name and logo are not licensed by this; they remain the project's.
 
-- Read all of the source.
-- Run it, including in production, to work the cases you or your organisation handle. Commercial use, law-enforcement use and use by a public authority are all explicitly allowed. A cyber-crime cell, a law firm, an exchange's compliance desk or a solo investigator can all use it on real cases.
-- Change it, and pass your changes on.
-- Use the hosted demo at <https://skelf.onrender.com/>.
-
-## What needs a commercial licence from Dhruv Rajagopalan
-
-- **Offering Skelf to other people as a competing product.** You cannot offer Skelf, or a product or service built mainly on it, to third parties on a paid or hosted basis as an alternative to his own offering. Running it for your own work is fine. Selling access to it as your product is not.
-
-Free of charge is fine: a proof of concept, an evaluation, an internal tool you give away, or a hosted instance nobody pays for is not a competing offering.
-
-## What changes on 2030-12-16
-
-The licence converts to the **Mozilla Public License 2.0** on that date, and every restriction above ends. From then on Skelf is ordinary open source: use it, including commercially, keep the notices, and no one needs to ask. MPL 2.0 is permissive with a light file-level copyleft, which means changes to Skelf's own files stay open while your own separate code does not.
-
-## Why this licence
-
-It keeps the tool usable by the investigators it is for, and keeps a competitor from standing up "Skelf, but ours" while the project is still young. What it protects is the service layer, not the reading, running or adapting of the code.
-
-The Business Source License is not an open source licence. It is source-available, and it becomes open source on the change date. The canonical text is published by MariaDB at <https://mariadb.com/bsl11/>.
+This project was source-available under the Business Source License 1.1 until
+1 January 2027. Everything released under that licence stays under it; versions
+released from that date are AGPL-3.0.
