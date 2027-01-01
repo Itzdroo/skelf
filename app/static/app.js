@@ -1433,6 +1433,13 @@ function provenanceLines(payload) {
         })
       : "";
     if (trailLine) lines.push(trailLine);
+    if (window.skelfCopy) {
+      const total = window.skelfCopy.trailTotalSentence({
+        valueOnTrail: trail.value_on_trail,
+        rootOutflow,
+      });
+      if (total) lines.push(total);
+    }
 
     // What the wallet moved in tokens the trail did not follow. Without this the
     // line above reads as "the wallet sent nothing", which is what it claimed on

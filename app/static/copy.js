@@ -199,7 +199,26 @@
     return { groups: ties, sentence };
   }
 
-  const api = { trailSentence, multiAssetSentence, savePromise, statedLimits, exportContradictions, tiedRanks, formatAmount };
+  /**
+   * What the trail's total counts, when it is larger than what left the wallet.
+   *
+   * On Kyrrex the trail's value is 15,910,272.28 against a root outflow of
+   * 7,972,636.14, because it follows the value again at every hop. Nothing in
+   * the report said so, and the larger number is the one a client would quote as
+   * the size of the loss.
+   */
+  function trailTotalSentence(input) {
+    const onTrail = Number(input.valueOnTrail) || 0;
+    const rootOutflow = Number(input.rootOutflow) || 0;
+    if (!(onTrail > rootOutflow) || !rootOutflow) return "";
+    return (
+      `The ${formatAmount(onTrail)} placed on the trail is larger than the ${formatAmount(rootOutflow)} that left ` +
+      "the traced wallet because the trail counts the value again at every hop it follows. It is not the size " +
+      "of the loss, and it should not be read as one."
+    );
+  }
+
+  const api = { trailSentence, multiAssetSentence, savePromise, statedLimits, exportContradictions, tiedRanks, trailTotalSentence, formatAmount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.skelfCopy = api;
 })(typeof window !== "undefined" ? window : globalThis);

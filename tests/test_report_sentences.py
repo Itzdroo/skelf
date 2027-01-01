@@ -186,3 +186,14 @@ def test_a_tied_ranking_says_the_order_is_a_tie_break() -> None:
     assert tied["groups"] == [[1, 2]]
     assert "indistinguishable" in tied["sentence"]
     assert "tie-break" in tied["sentence"]
+
+
+def test_a_trail_total_larger_than_the_root_outflow_says_what_it_counts() -> None:
+    # Kyrrex: 15,910,272.28 on the trail against 7,972,636.14 out of the wallet,
+    # because the trail counts the value again at every hop.
+    sentence = say("trailTotalSentence", {"valueOnTrail": 15_910_272.281498, "rootOutflow": 7_972_636.140749})
+
+    assert "15,910,272.28" in sentence
+    assert "7,972,636.14" in sentence
+    assert "not the size of the loss" in sentence
+    assert say("trailTotalSentence", {"valueOnTrail": 5, "rootOutflow": 9}) == ""
