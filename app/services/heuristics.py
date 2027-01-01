@@ -285,14 +285,18 @@ class ForensicsHeuristicsEngine:
                 rule="rug_pull",
                 findings=by_type.get("rug_pull", 0),
                 candidates=roles,
-                declined_by=None if roles else "no protocol role in the case",
+                declined_by=None if roles else "no liquidity-pool or swap-router candidate in the case",
                 counts={"protocol_role_candidates": roles, "distinct_tokens": len(tokens)},
                 note=(
                     "No liquidity-pool or swap-router candidate: the role test needs two or more distinct tokens, "
                     f"and this case moved {len(tokens)}."
                 )
                 if not roles and len(tokens) < 2
-                else f"{count(roles, 'wallet')} {agree(roles, 'carries', 'carry')} a protocol role, which the rug-pull rule needs before it can look.",
+                # The section heading lists every protocol role; this rule looks
+                # only at liquidity pools and swap routers. Calling both "a
+                # protocol role" let one page say no wallet carries one while the
+                # page beside it listed two.
+                else f"{count(roles, 'wallet')} {agree(roles, 'is', 'are')} a liquidity-pool or swap-router candidate, which is the role this rule needs before it can look.",
             )
         )
 

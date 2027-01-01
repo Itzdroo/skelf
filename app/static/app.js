@@ -987,7 +987,10 @@ function renderMlRisk(ml, metadata = {}) {
       const bottom = scoredRows[scoredRows.length - 1].score.toFixed(4);
       const resolution = document.createElement("li");
       resolution.className = "rank-heading rank-resolution";
-      resolution.textContent = `Scores run ${bottom} to ${top}. ${tied} of these ${scoredRows.length} print the same at four decimals, so read those as one band and the order between them as the model's own.`;
+      // Not "the model's own order": on an equal score the order is the
+      // tie-break, which is the address. Read as one band, and the order inside
+      // the band means nothing.
+      resolution.textContent = `Scores run ${bottom} to ${top}. ${tied} of these ${scoredRows.length} print the same at four decimals, so read those as one band: the order between them is a fixed tie-break, not a judgement.`;
       list.append(resolution);
     }
   }
@@ -3437,12 +3440,49 @@ function buildReportHtml(payload) {
   // table, because a reader who is scanning the numbers will not look up.
   const driverFoot = rankingAvailable
     ? `<p class="muted">Each contribution is the feature's push on the score in log-odds, not a count or an amount: a
-        counterparty feature at +20.00 raised the score by twenty log-odds, and the number of counterparties behind it is
-        in the case's own transfer tables.</p>`
+        counterparty feature at +20.00 raised the score by twenty log-odds. The count behind that feature is
+        unique_counterparty_count on the wallet's row in the exported payload's wallet_features.</p>`
     : "";
+  // The engine sorts by score and then by address, so on a tie the order is
+  // alphabetical. Saying the model separated those rows credited it with a
+  // judgement it never made - and this sentence travels in the exported case
+  // file, the one artefact a buyer forwards to somebody else. The numbers stay,
+  // because a document that cannot be cited is worse than one that explains
+  // itself.
+  // The row shows three drivers because three is what fits. The document has to
+  // carry all six and the intercept, or the arithmetic in it does not add up:
+  // two rows could show the same three, sum to the same log-odds, and print two
+  // different bands. This block is the row's own sum, so a reader can check it.
+  const scoreArithmetic = rankingAvailable && (ml?.ranking || []).some((row) => (row.contributions || []).length)
+    ? `<h2>How each score was reached</h2>
+      <p class="muted">Each line is the whole sum, not the three largest terms: the intercept, every weighted
+        contribution in the model, and the log-odds those add up to. The score is that log-odds through the
+        logistic function, so the arithmetic can be checked by hand.</p>
+      <table class="rank">
+        <thead><tr><th>Rank</th><th>Wallet</th><th>Intercept and contributions (log-odds)</th><th>Log-odds</th><th>Score</th></tr></thead>
+        <tbody>${(ml.ranking || [])
+          .filter((row) => (row.contributions || []).length)
+          .map((row) => {
+            const terms = (row.contributions || [])
+              .map((entry) => `${escapeHtml(entry.feature)} ${Number(entry.contribution) >= 0 ? "+" : ""}${Number(entry.contribution).toFixed(3)}`)
+              .join(", ");
+            const total = Number(row.intercept || 0) + (row.contributions || []).reduce((sum, entry) => sum + Number(entry.contribution || 0), 0);
+            return `<tr>
+              <td class="num">${escapeHtml(String(row.rank))}</td>
+              <td class="addr">${escapeHtml(row.address)}</td>
+              <td class="why">intercept ${Number(row.intercept || 0).toFixed(3)}: ${terms}</td>
+              <td class="num">${total.toFixed(3)}</td>
+              <td class="num">${Number(row.score).toFixed(4)}</td>
+            </tr>`;
+          })
+          .join("")}</tbody>
+      </table>`
+    : "";
+
   const tieFoot = rankingAvailable && [...scoreCounts.values()].some((count) => count > 1)
-    ? `<p class="muted">Rows that print the same score at four decimals are separated by the model's own
-        order, which is the rank shown.</p>`
+    ? `<p class="muted">Rows that print the same score at four decimals are shown in a fixed order that is
+        not the model's ranking: the numbers are there so a row can be cited, and they do not say one of these
+        wallets is more suspicious than the next.</p>`
     : "";
 
   const rankingSection = rankingAvailable
@@ -3537,7 +3577,10 @@ function buildReportHtml(payload) {
 
   const roles = (report.protocol_roles || []).map(
     (role) =>
-      `<li><strong>${escapeHtml(titleCase(role.role))}</strong> <span class="addr">${escapeHtml(role.address)}</span> <span class="muted">${Math.round(role.confidence * 100)}%</span></li>`,
+      // A bare percentage beside a role reads as the model's confidence that this
+      // wallet did something wrong. It is not: it is a rule score over the case's
+      // own graph - degree, counterparties, balance - so it says so.
+      `<li><strong>${escapeHtml(titleCase(role.role))}</strong> <span class="addr">${escapeHtml(role.address)}</span> <span class="muted">rule match ${Math.round(role.confidence * 100)}%</span></li>`,
   );
   const findings = dedupeFindings(anomalies).map(
     (finding) =>
@@ -3645,6 +3688,7 @@ function buildReportHtml(payload) {
     ${hopBlock}
     ${freezeLine}
     ${rankingSection}
+    ${scoreArithmetic}
 
     <h2>Dispersal candidates</h2>
     ${candidateSection || '<p class="muted">No dispersal candidates in this window.</p>'}
@@ -3659,6 +3703,10 @@ function buildReportHtml(payload) {
     ${list(report.recommended_actions, "No recommended actions recorded.")}
 
     <h2>Protocol roles</h2>
+    <p class="muted">A role is a rule match over this case's own graph - how many wallets paid it, how many it
+      paid, how many tokens passed through and whether the two sides balance - not a model score and not a
+      statement that the wallet did anything wrong. The percentage is that rule's score, and the formula caps
+      it, so a wallet with twelve out-edges and one with eighteen can both print the same figure.</p>
     ${roles.length ? `<ul>${roles.join("")}</ul>` : `<p class="muted">No protocol roles identified.</p>`}
 
     <h2>Findings</h2>

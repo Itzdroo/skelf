@@ -486,6 +486,13 @@ class MlWalletRisk(BaseModel):
     entity: WalletEntity | None = None
     evidence_tx_hashes: list[str] = Field(default_factory=list)
     explanation: str
+    # Every weighted contribution that produced this score, not only the three
+    # shown in the row, plus the intercept. Without them the arithmetic in the
+    # exported document did not reconcile: two rows could show the same three
+    # drivers, sum to the same log-odds, and print two different bands, because
+    # the other three contributions were missing from the artefact entirely.
+    contributions: list["MlRiskDriver"] = Field(default_factory=list)
+    intercept: float = 0.0
 
 
 class MlRecipient(BaseModel):

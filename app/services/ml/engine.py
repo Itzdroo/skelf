@@ -378,6 +378,22 @@ class MlRiskEngine:
                 transfers_used=transfers_used,
                 evidence_note=_thin_evidence_note(transfers_used),
                 explanation=_explain(drivers),
+                # All six, in feature order, so the row's own arithmetic can be
+                # checked: intercept plus every contribution is the log-odds the
+                # score came from. The row still shows three; the artefact keeps
+                # the six.
+                contributions=[
+                    MlRiskDriver(
+                        feature=driver.feature,
+                        label=driver.label,
+                        value=round(driver.value, 6),
+                        weight=round(driver.weight, 6),
+                        contribution=round(driver.contribution, 6),
+                        direction="raises" if driver.raises else "lowers",
+                    )
+                    for driver in drivers
+                ],
+                intercept=round(float(self.model.intercept), 6),
             )
             for index, (
                 score,
