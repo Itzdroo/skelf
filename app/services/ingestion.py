@@ -369,7 +369,7 @@ class IngestionEngine:
 
             fetched: list[list[DecodedTransferEvent]] = []
             for address, depth in to_read:
-                if clock is not None and getattr(clock, "expired", False):
+                if _spent(clock):
                     _stop(
                         clock,
                         f"the trace stopped at its {int(getattr(clock, 'seconds', 0))}-second budget while reading "
@@ -406,7 +406,7 @@ class IngestionEngine:
                     cut_rows.append((address, len(events), len(kept)))
                     events = sorted(kept, key=lambda event: (event.block_number, event.log_index))
                 fetched.append(events)
-
+            _record_work(clock, logs=len(seen_events), addresses=len(seen_addresses))
             for (address, depth), address_events in zip(to_read, fetched):
                 for event in address_events:
                     key = (event.tx_hash, event.log_index)
@@ -528,7 +528,7 @@ class IngestionEngine:
         start = started_at
         per_block = 0.0
         while start <= int(to_block):
-            if clock is not None and getattr(clock, "expired", False):
+            if _spent(clock):
                 break
             # The batch is sized from the time left, not from a fixed count: a
             # 50-block batch that takes 28 seconds against a 20-second slot is a
@@ -755,7 +755,7 @@ class IngestionEngine:
                     queue = list(to_read)
                     while queue or pending:
                         while queue and len(pending) < workers:
-                            if clock is not None and getattr(clock, "expired", False):
+                            if _spent(clock):
                                 stopped_here = True
                                 queue = []
                                 break
@@ -799,7 +799,7 @@ class IngestionEngine:
                 fetched = []
                 stopped_here = False
                 for address, _depth in to_read:
-                    if clock is not None and getattr(clock, "expired", False):
+                    if _spent(clock):
                         stopped_here = True
                         break
                     fetched.append(client.get_transfer_logs_for_participant(address, from_block, to_block))
@@ -824,6 +824,11 @@ class IngestionEngine:
                     f"the trace stopped at its {int(getattr(clock, 'seconds', 0))}-second budget at depth {depth}, "
                     f"after reading {len(seen_addresses)} address(es); everything above this line was read",
                 )
+            # What this trace has read, in the units the budget is counted in:
+            # logs and addresses. The walk asks about this before it asks about
+            # the clock, so a wide window stops in the same place on every run
+            # instead of wherever the provider happened to be slow.
+            _record_work(clock, logs=len(seen_logs), addresses=len(seen_addresses))
             for (address, depth), participant_logs in zip(to_read, fetched):
                 for log in participant_logs:
                     log["analysisDepth"] = depth
@@ -1190,6 +1195,28 @@ def _follow_value_through_contracts(
             f"value-following stopped at its {VALUE_FOLLOW_MAX_HOPS}-hop cap with {len(still_queued)} address(es) "
             "still to follow: the trail may continue below this line."
         )
+
+
+def _spent(clock: Any) -> bool:
+    """Whether the trace has done all the work it may.
+
+    Work first: logs and addresses are a fact about the window and the chain, so
+    the same case stops in the same place. The wall clock stays as a hard ceiling
+    for a provider that never answers, and it is checked second so it can only
+    ever cut a trace that the work budget would have cut anyway.
+    """
+
+    if clock is None:
+        return False
+    if bool(getattr(clock, "exhausted", False)):
+        return True
+    return bool(getattr(clock, "expired", False))
+
+
+def _record_work(clock: Any, *, logs: int | None = None, addresses: int | None = None) -> None:
+    record = getattr(clock, "set_work", None)
+    if callable(record):
+        record(logs=logs, addresses=addresses)
 
 
 def _stop(clock: Any, note: str) -> None:

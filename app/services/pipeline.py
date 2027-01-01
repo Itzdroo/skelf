@@ -272,8 +272,24 @@ class AnalysisBudget:
     sentence they can act on.
     """
 
-    def __init__(self, seconds: float) -> None:
+    def __init__(
+        self,
+        seconds: float,
+        *,
+        max_logs: int | None = None,
+        max_addresses: int | None = None,
+    ) -> None:
         self.seconds = float(seconds)
+        # Work the trace may do, counted in the things it reads rather than in
+        # seconds. A cut by wall clock depends on how busy the provider was, so
+        # the same window came out as 134, 57 and 66 nodes on three runs. A cut
+        # by logs and addresses is a function of the window and the chain, so the
+        # same window reads the same slice every time, and a partial answer is
+        # reproducible instead of random.
+        self.max_logs = max_logs
+        self.max_addresses = max_addresses
+        self.logs_read = 0
+        self.addresses_read = 0
         self.started = time.monotonic()
         # Set by a walk that stopped itself inside the budget: which budget ran
         # out and what it covered. Empty when the trace finished.
@@ -296,6 +312,29 @@ class AnalysisBudget:
 
     def remaining(self) -> float:
         return self.seconds - self.elapsed
+
+    def set_work(self, *, logs: int | None = None, addresses: int | None = None) -> None:
+        """Record the work done so far. Monotone, so a later stage cannot undo it."""
+
+        if logs is not None:
+            self.logs_read = max(self.logs_read, int(logs))
+        if addresses is not None:
+            self.addresses_read = max(self.addresses_read, int(addresses))
+
+    @property
+    def exhausted(self) -> bool:
+        """Whether the trace has spent its work budget.
+
+        This is the question the walk asks instead of ``expired``: it is a fact
+        about the window and the chain, not about the provider's mood, so the
+        same case stops in the same place on every run.
+        """
+
+        if self.max_logs is not None and self.logs_read >= int(self.max_logs):
+            return True
+        if self.max_addresses is not None and self.addresses_read >= int(self.max_addresses):
+            return True
+        return False
 
     @property
     def expired(self) -> bool:
@@ -724,6 +763,14 @@ class FlowAnalyzer:
         if get_chain_config(request.chain).family == "tron":
             reset_credits_spent()
         refuse_contract_root(request.chain, client, request.target)
+        if budget is not None:
+            # Work limits come from the deployment's own caps, so the slice a
+            # wide window reads is a property of the configuration rather than
+            # of how fast the provider answered that minute.
+            if getattr(budget, "max_logs", None) is None:
+                budget.max_logs = int(getattr(self.settings, "analysis_log_budget", 5_000))
+            if getattr(budget, "max_addresses", None) is None:
+                budget.max_addresses = int(getattr(self.settings, "analysis_address_budget", 400))
 
         resolver = getattr(client, "resolve_block_range", None)
         window_cut_note = ""
@@ -752,12 +799,12 @@ class FlowAnalyzer:
                 widen_pages=int(getattr(self.settings, "ml_history_pages", 0) or 0),
                 widen_wallets=int(getattr(self.settings, "ml_history_wallets", 0) or 0),
                 call_seconds_floor=float(getattr(self.settings, "analysis_call_seconds", 0.15)),
-                seconds_budget=float(
-                    min(
-                        int(getattr(self.settings, "analysis_timeout_seconds", 120)) * 0.75,
-                        int(getattr(self.settings, "analysis_estimate_seconds", 90)),
-                    )
-                ),
+                # The estimate narrows the window on how much work it will be,
+                # not on how long it might take: a measured-latency cut made the
+                # same window read a different slice on every run. The clock
+                # stays as a hard ceiling on a stuck provider, never as the
+                # reason a case stops.
+                seconds_budget=float("inf"),
             )
             # The window that fits is read, and the rest is stated rather than
             # refused. A published case is a block range someone else chose; a
