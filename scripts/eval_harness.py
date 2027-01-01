@@ -207,9 +207,15 @@ def corpus_to_case(row: dict, *, rpc_url: str) -> tuple[dict | None, str]:
             "refusal": activity["reason"],
         }
         if activity["first_block"] is None:
+            # A walk the provider cut short is not a day with no activity in it.
+            # Reporting a refusal as "no evidence" would turn our own failed read
+            # into a finding about the wallet, which is the mistake this harness
+            # exists to catch.
+            if not activity["covered"]:
+                return None, (f"window not covered: {activity['reason'] or 'the provider refused a chunk'} "
+                              f"after {activity['chunks_read']} chunk(s), so the day was not read")
             return None, ("no evidence in window: the root shows no token transfer anywhere in the "
-                          f"incident day ({day_start}-{day_end}, {activity['chunks_read']} chunks read, "
-                          f"covered={activity['covered']})")
+                          f"incident day ({day_start}-{day_end}, {activity['chunks_read']} chunks read)")
         start = activity["first_block"]
         end = start + EXACT_WINDOW_BLOCKS
     else:
@@ -669,6 +675,9 @@ def main(argv: list[str] | None = None) -> int:
             ],
         }
         summary["tie_sizes"] = sorted(row["tie_size_largest"] for row in held)
+        summary["windows_not_covered"] = [
+            entry["id"] for entry in skipped if entry["why"].startswith("window not covered")
+        ]
         summary["no_evidence_in_window"] = [
             entry["id"] for entry in skipped if entry["why"].startswith("no evidence in window")
         ]
