@@ -39,6 +39,7 @@ from app.services.web3_client import TRANSFER_TOPIC
 from app.services.wallet_history import (
     ALCHEMY_SOURCE,
     BLOCKSCOUT_SOURCE,
+    HISTORY_COMPLETE,
     HISTORY_PAGE_CAP,
     HISTORY_READ_ERROR,
 )
@@ -874,8 +875,8 @@ def test_a_refused_native_read_does_not_deny_the_transfers_it_found() -> None:
     refused_and_empty = native_warning(status=HISTORY_READ_ERROR, raw_logs=0, requested_from=1, native_to=5)
     assert "No token transfers in this window" in refused_and_empty
 
-    quiet_native_with_transfers = native_warning(status="ok", raw_logs=88, requested_from=1, native_to=5)
+    quiet_native_with_transfers = native_warning(status=HISTORY_COMPLETE, raw_logs=88, requested_from=1, native_to=5)
     assert "token transfers above are the case" in quiet_native_with_transfers
 
-    quiet_both = native_warning(status="ok", raw_logs=0, requested_from=1, native_to=5)
+    quiet_both = native_warning(status=HISTORY_COMPLETE, raw_logs=0, requested_from=1, native_to=5)
     assert "No token transfers and no native ETH movements" in quiet_both

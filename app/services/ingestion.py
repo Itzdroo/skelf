@@ -6,7 +6,12 @@ from typing import Any
 
 from app.core.chains import get_chain_config
 from app.models.schemas import AnalyzeRequest, DecodedTransferEvent
-from app.services.wallet_history import HISTORY_PAGE_CAP, HISTORY_READ_ERROR
+from app.services.wallet_history import (
+    HISTORY_COMPLETE,
+    HISTORY_PAGE_CAP,
+    HISTORY_RATE_LIMITED,
+    HISTORY_READ_ERROR,
+)
 from app.services.web3_client import EthereumClient
 
 # How many participant reads one level may run at once. The client's own limiters
@@ -512,10 +517,7 @@ class IngestionEngine:
                 # activity and call it a wallet. The client says when it can tell.
                 if depth and contract_check is not None and contract_check(address):
                     skipped_contracts.append((address, depth))
-                    warnings.append(
-                        f"{address} is a contract, not a wallet: a TRON trace follows wallets, so its "
-                        "transfers were not read and nothing below it is traced."
-                    )
+                    warnings.append(contract_not_walked_warning(address, chain))
                     continue
                 seen_addresses.add(key)
                 depth_reached = max(depth_reached, depth)
@@ -741,6 +743,40 @@ def match_conversion_hop(
     if not key or amount <= 0:
         return []
 
+    # The transaction is identified by the incoming transfer's own hash. Looking
+    # for the arrival again among the contract's logs cannot work for the case
+    # this exists for - USDC in, ETH out - because the arrival is a token row and
+    # the outflow is native, and a contract's own logs need not carry the arrival
+    # at all. The hash is already on the incoming part, and it is the one fact
+    # that cannot be ambiguous: it is the transaction the value entered by.
+    incoming_tx = str(incoming.get("tx") or "").lower()
+    if incoming_tx:
+        in_tx = [part for part in parts if str(part.get("tx") or "").lower() == incoming_tx]
+        outflows = []
+        for part in in_tx:
+            if part.get("from") != key or part.get("to") == key:
+                continue
+            # A leg of the same token that the amount match already refused is
+            # another user of the contract inside the same transaction, not this
+            # value carried on. A leg of a different token is the conversion, and
+            # that is what this hop is for.
+            same_token = bool(token) and str(part.get("token") or "").lower() == token
+            if same_token and abs(float(part.get("amount") or 0) - amount) > tolerance * amount:
+                continue
+            outflows.append(part)
+        if outflows:
+            seen: set[tuple[str, str, Any]] = set()
+            unique: list[dict[str, Any]] = []
+            for part in outflows:
+                signature = (str(part.get("token") or ""), str(part.get("to") or ""), part.get("amount"))
+                if signature in seen:
+                    continue
+                seen.add(signature)
+                unique.append(part)
+            return sorted(unique, key=lambda part: float(part.get("amount") or 0), reverse=True)[:limit]
+        return []
+
+    # No hash on the incoming part: fall back to finding the arrival by amount.
     by_tx: dict[str, list[dict[str, Any]]] = {}
     for part in parts:
         tx = str(part.get("tx") or "").lower()
@@ -837,32 +873,46 @@ def _follow_value_through_contracts(
             # observed, not quoted: the transaction that took the value in is the
             # one whose other side carries it on.
             native_parts: list[dict[str, Any]] = []
+            native_events: list[Any] = []
+            native_status = ""
             supports = getattr(native_provider, "supports", None)
             if native_provider is not None and (not callable(supports) or supports(chain)):
                 try:
-                    fetched = native_provider._fetch(address, chain, from_block, to_block)
-                    native_parts = [part for part in (_native_parts(row) for row in fetched.rows) if part]
+                    # One read, through the cache: asking _fetch here and then
+                    # events_for again for the same address spent the provider's
+                    # calls twice, which on a three-a-second tier is a throttle.
+                    native_events, native_fetch = native_provider.events_for(
+                        address, chain, from_block, to_block, depth=depth
+                    )
+                    native_parts = [part for part in (_native_parts(row) for row in native_fetch.rows) if part]
+                    native_status = native_fetch.status
                 except Exception:  # noqa: BLE001 - a refused read is reported below
                     native_parts = []
+                    native_events = []
+                    native_status = HISTORY_READ_ERROR
             converted = match_conversion_hop(incoming, address, parsed + native_parts)
             if converted:
                 # The other side of the swap is where the value went, so it is the
                 # next thing to follow: the events that carry it are recorded, and
                 # a contract among them goes back on the queue for another hop.
+                # The hop is stamped at the contract's own depth. Following the
+                # value is what keeps the trail alive where the neighbourhood
+                # would have stopped, so the hop does not spend the case's depth
+                # budget: stamping it one deeper closed the trail at exactly the
+                # edge a buyer cares about.
                 if native_provider is not None and native_events_out is not None:
-                    try:
-                        events, _fetch = native_provider.events_for(
-                            address, chain, from_block, to_block, depth=depth + 1
-                        )
-                    except Exception:  # noqa: BLE001 - a refused read is reported below
-                        events = []
+                    events = native_events
                     wanted = {
                         (part["to"].lower(), int(part["amount"]))
                         for part in converted
                         if part["token"] == NATIVE_TOKEN
                     }
                     for event in events:
-                        if (event.to_address.lower(), int(event.amount)) in wanted:
+                        # Compared in wei on both sides. The event's amount is the
+                        # chain's own coin as a float, and a float loses the low
+                        # digits of anything above about 0.009 ETH, so a 37.75 ETH
+                        # movement never met the wei it was matched against.
+                        if (event.to_address.lower(), int(event.value_raw)) in wanted:
                             native_events_out.append(event)
                 wallets = sorted({part["to"] for part in converted if part.get("to")})
                 warnings.append(
@@ -882,6 +932,17 @@ def _follow_value_through_contracts(
                 hops += 1
                 continue
         if not matched:
+            # A read that did not finish is not an answer. A rate limit used to
+            # arrive here as "no transfer out of it carries on the value", which
+            # is a negative claim about the trail made from a read that never
+            # happened; it now says the read is unavailable and stops there.
+            if native_status and native_status not in (HISTORY_COMPLETE, HISTORY_PAGE_CAP):
+                warnings.append(
+                    f"{address} is a contract whose own coin could not be read in this window ({native_status}), "
+                    "so whether the value left it as the chain's own coin is unknown. The trail is not reported "
+                    "as ended here."
+                )
+                continue
             warnings.append(
                 f"{address} is a contract: no transfer out of it in this window carries on the value that arrived, "
                 "so the trail stops there."
@@ -904,6 +965,15 @@ def _follow_value_through_contracts(
         warnings.append(
             f"{address} is a contract: followed {len(matched)} transfer(s) out of it by amount match rather than by "
             "wallet, carrying on the value that arrived."
+        )
+
+    # The cap is hard, and hitting it is said out loud: a trail that stops at a
+    # hop nobody can see is indistinguishable from a trail that ends there.
+    still_queued = [item for item in queue if item[0].lower() not in followed]
+    if still_queued:
+        warnings.append(
+            f"value-following stopped at its {VALUE_FOLLOW_MAX_HOPS}-hop cap with {len(still_queued)} address(es) "
+            "still to follow: the trail may continue below this line."
         )
 
 
@@ -1035,6 +1105,29 @@ def extract_transfer_neighbors(log: dict[str, Any]) -> list[str]:
             neighbors.append("0x" + normalized[-40:])
     return neighbors
 
+def contract_not_walked_warning(address: str, chain: str) -> str:
+    """Why a contract met in the walk was not walked as a wallet.
+
+    The reason is not the same on every chain, and a sentence that names the
+    wrong one tells a buyer the report was not written for what they are looking
+    at: on TRON a trace follows wallets, while on an EVM chain the address-scoped
+    query would answer with the contract's own token activity and draw a token's
+    users as the money trail. One sentence per chain, and the chain is named.
+    """
+
+    if str(chain).lower() == "tron":
+        return (
+            f"{address} is a contract, not a wallet: a TRON trace follows wallets, so its "
+            "transfers were not read and nothing below it is traced."
+        )
+    label = str(chain or "this chain")
+    return (
+        f"{address} is a contract, not a wallet: on {label} the address-scoped query answers with the "
+        "contract's own token activity rather than the wallets that paid it, so its transfers were not "
+        "read and nothing below it is traced."
+    )
+
+
 def native_warning(*, status: str, raw_logs: int, requested_from: int, native_to: int) -> str:
     """What to say when the native read added nothing to this case.
 
@@ -1046,16 +1139,20 @@ def native_warning(*, status: str, raw_logs: int, requested_from: int, native_to
     already has transfers says which read failed, and says only that.
     """
 
-    if status == HISTORY_READ_ERROR:
+    # Any read that did not finish is unavailable, not empty: a rate limit used to
+    # fall through to "found no movements", which is a claim about the trail made
+    # from a read that never happened.
+    if status not in (HISTORY_COMPLETE, HISTORY_PAGE_CAP):
+        why = "rate-limited that read" if status == HISTORY_RATE_LIMITED else "refused that read"
         if raw_logs:
             return (
                 f"The chain's own coin could not be read in blocks {requested_from}-{native_to}: the provider "
-                "refused that read. The token transfers above are the case, and any value total here is a "
-                "floor rather than a whole."
+                f"{why}. The token transfers above are the case, and any value total here is a floor rather "
+                "than a whole."
             )
         return (
             "No token transfers in this window, and the native ETH read could not be completed: the "
-            "provider refused it. An empty trace here may be a read that failed rather than a quiet window."
+            f"provider {why}. An empty trace here may be a read that failed rather than a quiet window."
         )
     if raw_logs:
         # The token read found transfers, so this window is not empty and the

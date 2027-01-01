@@ -426,7 +426,13 @@ class FlowAnalyzer:
             # Etherscan is the second keyed source and only ever a stand-in: it
             # is asked after the public endpoint and Alchemy have both refused,
             # so a deployment with no key reads exactly what it read before.
-            etherscan_api_key=self.settings.etherscan_history_api_key,
+            # Either Etherscan key opens the read: ETHERSCAN_HISTORY_API_KEY is
+            # the one this was built for, and ETHERSCAN_API_KEY is what "the
+            # Etherscan key" means to whoever sets it. With only the second one
+            # set, the native read came back "the provider refused that read".
+            etherscan_api_key=(
+                self.settings.etherscan_history_api_key or self.settings.etherscan_api_key
+            ),
             etherscan_base_url=self.settings.etherscan_history_base_url,
             etherscan_pages=self.settings.etherscan_history_pages,
         )
@@ -460,7 +466,13 @@ class FlowAnalyzer:
             NativeTransferCache(settings.native_cache_path),
             pages=int(getattr(settings, "native_pages_per_address", 2)),
             alchemy_rpc_url=self.settings.ethereum_rpc_url,
-            etherscan_api_key=self.settings.etherscan_history_api_key,
+            # Either Etherscan key opens the read: ETHERSCAN_HISTORY_API_KEY is
+            # the one this was built for, and ETHERSCAN_API_KEY is what "the
+            # Etherscan key" means to whoever sets it. With only the second one
+            # set, the native read came back "the provider refused that read".
+            etherscan_api_key=(
+                self.settings.etherscan_history_api_key or self.settings.etherscan_api_key
+            ),
             etherscan_base_url=self.settings.etherscan_history_base_url,
         )
         # The walk reads native value through this provider, and only when the
