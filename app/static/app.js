@@ -2218,15 +2218,19 @@ function renderChartUnit(payload) {
   const line = document.querySelector("#chart-unit");
   if (!line) return;
   const unit = amountUnitName(payload);
-  if (!unit.name) {
+  // The server composes this sentence, because it is the one place that knows what
+  // the contract calls itself. The fallback covers a payload from an older build.
+  const fromServer = String(payload?.metadata?.amount_unit_line || "").trim();
+  // The server's line is shown even when the client could resolve no name. A case
+  // whose tokens all answer with no symbol has nothing to name, and the server's
+  // sentence is the only one that can say so: hiding it on the empty name left the
+  // caption silent on exactly the case that needed explaining.
+  if (!unit.name && !fromServer) {
     line.hidden = true;
     line.textContent = "";
     return;
   }
   line.hidden = false;
-  // The server composes this sentence, because it is the one place that knows what
-  // the contract calls itself. The fallback covers a payload from an older build.
-  const fromServer = String(payload?.metadata?.amount_unit_line || "").trim();
   line.textContent = fromServer
     || (unit.explained ? `Amounts are in ${unit.name}, a token with no public symbol.` : `Amounts are in ${unit.name}.`);
 }

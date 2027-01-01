@@ -56,3 +56,14 @@ def test_the_page_carries_the_caption_and_uses_one_name():
     assert "renderChartUnit(rawPayload);" in js
     # The trail sentence names the token instead of describing it.
     assert 'amountUnitName(payload).name || "the token carrying most of this case"' in js
+
+
+def test_a_served_caption_shows_even_when_the_client_names_nothing():
+    # The early return on an empty name hid the server's sentence on the one
+    # shape where it is the only thing that can explain the amounts: a case whose
+    # tokens all answer with no symbol, so the client resolves no name at all.
+    js = (STATIC / "app.js").read_text()
+    assert "if (!unit.name && !fromServer) {" in js
+    assert "line.textContent = fromServer\n" in js
+    # The server's sentence is read before the name is judged.
+    assert js.index('payload?.metadata?.amount_unit_line') < js.index("if (!unit.name && !fromServer) {")
