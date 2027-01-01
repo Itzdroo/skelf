@@ -199,3 +199,15 @@ def test_a_row_with_an_impossible_amount_never_becomes_a_transfer():
     }
 
     assert client._row_to_log(row, 100) is None
+
+
+def test_a_native_case_names_its_unit():
+    # A Phemex trace printed seven million with no unit beside it, because the
+    # caption only ever looked for a token contract.
+    from app.services.reporting import amount_unit_line
+
+    event = native_row_to_event(_client()._native_row(_transfer()), chain="tron")
+    name, line = amount_unit_line([event])
+
+    assert name == "TRX"
+    assert "chain's own coin" in line

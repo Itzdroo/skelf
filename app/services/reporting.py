@@ -156,6 +156,18 @@ def amount_unit_line(events: list[DecodedTransferEvent]) -> tuple[str | None, st
         if str(getattr(event, "asset_standard", "") or "").upper() in {"ERC20", "TRC20"}
     ]
     if not fungible:
+        # A case that moved the chain's own coin has no token contract to name,
+        # and returning nothing here left the caption silent on exactly the
+        # cases where the amounts are largest: a Phemex trace printed seven
+        # million with no unit beside it.
+        native = [
+            event
+            for event in events
+            if str(getattr(event, "asset_standard", "") or "").upper() == "NATIVE"
+        ]
+        symbols = sorted({str(event.token_symbol or "") for event in native if event.token_symbol})
+        if len(symbols) == 1:
+            return symbols[0], f"Amounts are in {symbols[0]}, the chain's own coin rather than a token."
         return None, None
     contracts = {str(event.contract_address or "").lower() for event in fungible}
     if len(contracts) != 1:
