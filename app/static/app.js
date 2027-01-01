@@ -923,7 +923,7 @@ function mlNoteWithFallback(ml) {
  * reader cannot see.
  */
 const PROVISIONAL_SENTENCE =
-  "The model is provisional. On 177 ordinary wallets it never saw, 7.3% land in the high band, " +
+  "The model is provisional. On 177 ordinary wallets it never saw, 7.3% land in the higher band, " +
   "against 49.7% of scam wallets in the same set - measured on the shipped artifact on 30 December " +
   "2026, on full histories. It is an evaluation of the model, not a figure this case produced.";
 
@@ -1020,15 +1020,16 @@ function renderMlRisk(ml, metadata = {}) {
     ordered.push(rendered);
   });
   list.replaceChildren(...ordered);
-  // The band is a false-positive budget, not a severity grade: five rows can all
-  // read "high risk" and still be in an order. The line says where the order
-  // comes from, and it uses the share the caveat already prints rather than a
-  // second copy of the number.
-  const bandShare = /(\d+(?:\.\d+)?)% land in the high band/.exec(PROVISIONAL_SENTENCE);
-  if ((ml.ranking || []).length > 1 && bandShare) {
+  // The band is a position in this case's order, not a severity grade: five rows
+  // can all read "ranked higher" and still be in an order. The note used to tell
+  // the reader to ignore a "high risk" label that no longer exists on any row.
+  if ((ml.ranking || []).length > 1) {
     const orderNote = document.createElement("li");
     orderNote.className = "rank-heading rank-order-note";
-    orderNote.textContent = `Ordered by score, highest first. High risk marks the threshold where ${bandShare[1]}% of ordinary wallets land, so read the order rather than the label.`;
+    orderNote.textContent =
+      "Ordered by score, highest first. The score is this model's position for each wallet against the others " +
+      "in this case, not a finding about it: read the order, and ranked lower does not mean a wallet was " +
+      "uninvolved.";
     list.prepend(orderNote);
   }
   // A ranking whose top rows are inside the fourth decimal is not ordering
