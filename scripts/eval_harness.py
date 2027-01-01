@@ -122,6 +122,13 @@ def enable_shadow_tron() -> None:
     pipeline_module.ranking_supported = lambda chain: True
 
 
+# Why the attacker never entered the trace, where it has been established by hand
+# against the chain. An empty entry means not yet established, not "the model".
+ABSENCE_CAUSES = {
+    "rekt:makina-rekt": "root wrong: the corpus root is the exploited contract, not the wallet that moved the funds",
+    "rekt:thorchain3": "window or asset class: no transfer touching the root in the stated block or 6,000 blocks after it",
+}
+
 EXACT_WINDOW_BLOCKS = 200
 
 
@@ -188,13 +195,36 @@ def corpus_to_case(row: dict, *, rpc_url: str) -> tuple[dict | None, str]:
     }, ""
 
 
-def _rpc(url: str, method: str, params: list) -> dict:
+def _rpc(url: str, method: str, params: list, *, tries: int = 4) -> dict:
+    """One read, retried through a rate limit instead of being read as empty.
+
+    A provider that answers "too many requests" has told us nothing about the
+    chain. Treated as an empty result it would look like a wallet with no
+    activity, which is the exact mistake this harness exists to avoid.
+    """
+
+    import time as _time
     import urllib.request
 
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
-    request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.loads(response.read())
+    last: dict = {"error": {"message": "unreachable"}}
+    for attempt in range(tries):
+        request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                result = json.loads(response.read())
+        except Exception as exc:  # a network refusal is not an empty answer
+            last = {"error": {"message": f"{type(exc).__name__}: {exc}"}}
+            _time.sleep(1.5 * (attempt + 1))
+            continue
+        error = result.get("error") or {}
+        message = str(error.get("message") or "").lower()
+        if "rate" in message or "too many" in message or error.get("code") == -32200:
+            last = result
+            _time.sleep(2.0 * (attempt + 1))
+            continue
+        return result
+    return last
 
 
 def block_at(url: str, moment: str, *, low: int = 1, high: int | None = None) -> int:
@@ -397,6 +427,9 @@ def score_case(row: dict, case: dict, trained: set[str]) -> dict:
         "ranking_kind": row.get("ranking_kind", "none"),
         "ranking_note": row.get("ranking_note", ""),
         "tie_size_largest": tie_max,
+        "absence_cause": ABSENCE_CAUSES.get(str(case.get("id")), "") if not (
+            any(bool(hit.get("in_graph")) for hit in row.get("known_bad") or [])
+        ) else "",
         "attacker_in_graph": any(bool(hit.get("in_graph")) for hit in row.get("known_bad") or []),
         "attacker_is_exit_hop": any(bool(hit.get("is_exit_hop")) for hit in row.get("known_bad") or []),
         "attacker_in_recipients": bool(in_recipients),
@@ -521,6 +554,23 @@ def main(argv: list[str] | None = None) -> int:
         scored = [score_case(rows[case["id"]], case, trained) for case in built if case["id"] in rows]
         summary = summarise(scored)
         summary["skipped"] = skipped
+        held = [row for row in scored if row["held_out"]]
+        summary["buckets"] = {
+            "exit_hop_is_the_attacker": [row["id"] for row in held if row["attacker_is_exit_hop"]],
+            "ranking_hit_top5": [row["id"] for row in held if row["in_top_5"]],
+            "exit_hop_but_not_ranked": [
+                row["id"] for row in held if row["attacker_is_exit_hop"] and not row["in_top_5"]
+            ],
+            "in_graph_not_ranked": [
+                row["id"] for row in held
+                if row["attacker_in_graph"] and not row["attacker_is_exit_hop"] and not row["in_top_5"]
+            ],
+            "attacker_absent": [
+                {"id": row["id"], "cause": row["absence_cause"] or "not yet established"}
+                for row in held if not row["attacker_in_graph"]
+            ],
+        }
+        summary["tie_sizes"] = sorted(row["tie_size_largest"] for row in held)
         summary["no_evidence_in_window"] = [
             entry["id"] for entry in skipped if entry["why"].startswith("no evidence in window")
         ]
