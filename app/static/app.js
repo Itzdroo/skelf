@@ -1266,7 +1266,14 @@ function renderRankRow(row) {
         row.history_fallback_from ? ` (fallback from ${row.history_fallback_from})` : ""
       }`
     : "";
-  meta.textContent = `${row.band} risk${hops}${transfers}${provider}`;
+  // The same words in the card as in the case file: a band is where the model
+    // put the wallet in this case's order, not a grade of guilt.
+    const bandLabel = String(row.band || "").toLowerCase() === "high"
+      ? "ranked higher"
+      : String(row.band || "").toLowerCase() === "low"
+        ? "ranked lower"
+        : `${row.band} band`;
+    meta.textContent = `${bandLabel}${hops}${transfers}${provider}`;
   const drivers = document.createElement("span");
   drivers.className = "rank-drivers";
   const ordered = [...(row.drivers || [])].sort((a, b) => b.contribution - a.contribution);
@@ -3438,6 +3445,24 @@ function buildReportHtml(payload) {
   // list tells the reader to look at a ranking that was never produced. On a
   // chain the model does not rank, the table is replaced by the note that says
   // why, and the footer stops describing scores that are not there.
+  // A band is a position in this case's order, not a verdict on the wallet. The
+  // bare words "high" and "low" read as "guilty" and "not involved", and the
+  // wallet that received and passed on the traced money can print in the lower
+  // band: on the first real case the product was handed, it did. The label now
+  // says what it is - a ranking - and the note under the table says the rest.
+  const bandRankWord = (band) => {
+    const word = String(band || "").trim().toLowerCase();
+    if (word === "high") return "ranked higher";
+    if (word === "medium") return "ranked mid";
+    if (word === "low") return "ranked lower";
+    return word;
+  };
+  const bandNote = (ml && ml.ranking && ml.ranking.length)
+    ? `<p class="muted">A band is this model's position for a wallet against the other wallets in this case, not a
+        finding about it. "Ranked lower" does not mean a wallet was uninvolved: a wallet that received the traced
+        money and passed it on can print in the lower band, and the flow above and the rule findings are what say
+        what a wallet did.</p>`
+    : "";
   const rankingAvailable = !!(ml && ml.ranking && ml.ranking.length);
   // Two decimals put four different wallets on this case at "1.00", which reads
   // as four equal scores on a model whose whole point is an order. Four decimals
@@ -3478,7 +3503,7 @@ function buildReportHtml(payload) {
             <td class="num">${escapeHtml(String(row.rank))}</td>
             <td class="addr">${escapeHtml(row.address)}${row.entity ? entityFileLine(row.entity) : ""}</td>
             <td class="num">${escapeHtml(key)}${tieNote}</td>
-            <td>${escapeHtml(row.band)}</td>
+            <td>${escapeHtml(bandRankWord(row.band))}</td>
             <td class="num">${transfers}</td>
             <td class="src">${escapeHtml(
               row.history_source
@@ -3568,9 +3593,9 @@ function buildReportHtml(payload) {
 
   const rankingSection = rankingAvailable
     ? `<table class="rank ranking">
-      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band</th><th>Transfers scored</th><th>History</th><th>What moved the score (log-odds)</th></tr></thead>
+      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band (order only)</th><th>Transfers scored</th><th>History</th><th>What moved the score (log-odds)</th></tr></thead>
       <tbody>${rankingRows}</tbody>
-    </table>${transfersFoot}${driverFoot}${tieFoot}${thinNote}${provisionalNote}`
+    </table>${bandNote}${transfersFoot}${driverFoot}${tieFoot}${thinNote}${provisionalNote}`
     : `<p class="muted">${escapeHtml(
         transferCount === 0
           ? "No ranking: no transfers were read in this window."
