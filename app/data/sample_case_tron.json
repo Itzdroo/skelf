@@ -2152,7 +2152,7 @@
   "excluded_transfers": [],
   "graph_excluded_note": null,
   "graph_dust_note": "The trail treated 2 transfers in USDT as dust and did not follow them, the largest 0.060001 USDT. They stay in the case's totals rather than being deleted; the graph draws the transfers that touch the wallets it shows, so a dust transfer may not be on it.",
-  "build": null,
+  "build": "3cf89ac",
   "chain": "tron",
   "target": "TVjwYFzwVxL7VWhpHJYNBsF8Pv79eDsoqF",
   "target_type": "address",
