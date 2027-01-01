@@ -138,17 +138,13 @@ def _row_index(item: dict, *, kind: str, sender: str, recipient: str, value: int
 
     if kind == "normal":
         return 0
-    trace_id = str(item.get("traceId") or "")
-    if "_" in trace_id:
-        tail = trace_id.rsplit("_", 1)[-1]
-        if tail.isdigit():
-            return int(tail) + 1
-    raw_index = item.get("index")
-    try:
-        if raw_index not in (None, ""):
-            return int(str(raw_index)) + 1
-    except ValueError:
-        pass
+    # An internal movement is indexed from the movement itself, never from the
+    # provider's traceId or index. Those are present in some responses and absent
+    # in others, so the same transfer could be named tx:<hash>:2 in one run and
+    # tx:<hash>:1162078942 in the next, and a case drawn from the same rows came
+    # out with 95 nodes locally and 96 on the deployment. The transaction node is
+    # the thing a reader clicks; its identity may not depend on which provider
+    # answered.
     return stable_log_index(tx_hash, sender, recipient, value)
 
 
