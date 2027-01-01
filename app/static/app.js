@@ -3711,13 +3711,6 @@ function buildReportHtml(payload) {
       it, so a wallet with twelve out-edges and one with eighteen can both print the same figure.</p>
     ${roles.length ? `<ul>${roles.join("")}</ul>` : `<p class="muted">No protocol roles identified.</p>`}
 
-    <h2>Warnings</h2>
-    ${
-      (metadata.warnings || []).length
-        ? `<ul>${(metadata.warnings || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`
-        : '<p class="muted">No warnings on this case.</p>'
-    }
-
     <h2>Findings</h2>
     ${findings.length ? `<ul>${findings.join("")}</ul>` : `<p class="muted">No findings.</p>`}
 

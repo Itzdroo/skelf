@@ -380,3 +380,21 @@ def test_the_file_says_which_build_made_it(served_text: str) -> None:
     assert squash(f"build {build}").lower() in squash(served_text).lower(), (
         "the document does not print the build that produced it; a stale file cannot be told from a fresh one"
     )
+
+
+def test_no_section_is_printed_twice(served_text: str) -> None:
+    """A section that appears twice is a defect no string check would catch.
+
+    The freshness test compares the committed file to a fresh render, which
+    catches a stale file but not a block printed twice: both copies carry the
+    duplicate. The Warnings section was emitted twice for exactly that reason, so
+    the headings are counted here rather than looked for.
+    """
+
+    # A heading is a line of its own, printed in upper case. Counting the word
+    # anywhere caught prose ("rule findings") and reported three sections where
+    # there was one.
+    for name in ("Warnings", "Findings", "Protocol roles", "Key metrics", "Recommended actions"):
+        pattern = rf"^\s*{re.escape(name.upper())}\s*$"
+        seen = len(re.findall(pattern, served_text, re.MULTILINE | re.IGNORECASE))
+        assert seen <= 1, f"{name} appears {seen} times as a heading in the document"
