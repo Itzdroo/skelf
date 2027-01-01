@@ -616,6 +616,43 @@ def summarise(scored: list[dict]) -> dict:
     }
 
 
+def split_rates(held: list[dict], skipped: list[dict]) -> dict:
+    """The bar is answered by the model-side line only, so the two halves stay apart.
+
+    A single rate that mixes them argues about the wrong half: a case whose root
+    was wrong, or whose window held nothing, says nothing about the ranking, and
+    a case whose window a provider refused to serve was never measured at all.
+    """
+
+    could_rank = [row for row in held if row["attacker_in_graph"]]
+    hits = sum(1 for row in could_rank if row["in_top_5"])
+    absent = [row["id"] for row in held if not row["attacker_in_graph"]]
+    no_evidence = [e["id"] for e in skipped if e["why"].startswith("no evidence in window")]
+    unreadable = [e["id"] for e in skipped if e["why"].startswith("window not covered")]
+    return {
+        "model_side": {
+            "what": "the attacker reached the graph, so the ranking was asked a question",
+            "cases": len(could_rank),
+            "top5_hits": hits,
+            "rate": round(hits / len(could_rank), 4) if could_rank else None,
+            "answered_by": [row["id"] for row in could_rank],
+        },
+        "corpus_side": {
+            "what": "the case failed before the model was asked anything",
+            "attacker_absent": len(absent),
+            "no_evidence_in_window": len(no_evidence),
+            "cases": len(absent) + len(no_evidence),
+            "cases_absent": absent,
+            "cases_no_evidence": no_evidence,
+        },
+        "not_measured": {
+            "what": "a refused read is a missing measurement, never a quiet day",
+            "window_not_covered": len(unreadable),
+            "cases": unreadable,
+        },
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", type=Path, default=CASES_PATH)
@@ -709,6 +746,7 @@ def main(argv: list[str] | None = None) -> int:
             entry["id"] for entry in skipped if entry["why"].startswith("no evidence in window")
         ]
         summary["no_evidence_count"] = len(summary["no_evidence_in_window"])
+        summary["rates"] = split_rates(held, skipped)
         out = {"summary": summary, "cases": scored, "rejected": []}
         if args.json:
             Path(args.json).write_text(json.dumps(out, indent=1))
