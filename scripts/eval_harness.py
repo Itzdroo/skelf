@@ -135,7 +135,7 @@ ABSENCE_CAUSES = {
 }
 
 EXACT_WINDOW_BLOCKS = 200
-PACE_SECONDS = 3.0
+PACE_SECONDS = 1.5
 
 
 def corpus_to_case(row: dict, *, rpc_url: str) -> tuple[dict | None, str]:
