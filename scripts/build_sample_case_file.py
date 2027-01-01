@@ -68,6 +68,13 @@ const names = [
 const constants = src.match(/const PROVISIONAL_SENTENCE =\\n([\\s\\S]*?);\\n/);
 if (!constants) throw new Error("PROVISIONAL_SENTENCE not found");
 
+// The copy module is loaded first and given a global to attach to, because the
+// page's own renderer reads window.skelfCopy for the sentences it prints. Without
+// it the render threw "window is not defined" and the one command this file
+// documents did not run at all - so the sample PDF could only ever get staler.
+global.window = global;
+new Function("window", fs.readFileSync(appPath.replace(/app\\.js$/, "copy.js"), "utf8"))(global.window);
+
 const body = names.map(extract).join("\\n\\n");
 const build = new Function(
   `const PROVISIONAL_SENTENCE =\\n${constants[1]};\\n` + body + "\\nreturn { buildReportHtml };"

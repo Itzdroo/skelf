@@ -391,7 +391,7 @@ class MlRiskEngine:
                         contribution=round(driver.contribution, 6),
                         direction="raises" if driver.raises else "lowers",
                     )
-                    for driver in drivers
+                    for driver in self.model.weighted_contributions(profiles[address].features)
                 ],
                 intercept=round(float(self.model.intercept), 6),
             )

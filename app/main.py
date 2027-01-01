@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 import time
 from uuid import uuid4
@@ -12,7 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -224,8 +225,9 @@ def create_app() -> FastAPI:
 
 
 
+
     @app.get("/", include_in_schema=False)
-    def index(request: Request) -> FileResponse:
+    def index(request: Request) -> HTMLResponse:
         analytics: AnalyticsStore = request.app.state.analytics
         analytics.safe_record_event(
             EVENT_VISIT,
@@ -234,31 +236,31 @@ def create_app() -> FastAPI:
                 request.headers.get("user-agent"),
             ),
         )
-        return FileResponse(STATIC_DIR / "index.html")
+        return _page("index.html")
 
     @app.get("/check", include_in_schema=False)
-    def token_check_page() -> FileResponse:
+    def token_check_page() -> HTMLResponse:
         # Deliberately not counted as a visit: the metric that matters for this
         # page is checks run, which the API records.
-        return FileResponse(STATIC_DIR / "check.html")
+        return _page("check.html")
 
     @app.get("/login", include_in_schema=False)
-    def login_page() -> FileResponse:
+    def login_page() -> HTMLResponse:
         # The landing page for a signed-out visitor. It is a file for the same
         # reason the others are: it is prose and a button, not an app view.
-        return FileResponse(STATIC_DIR / "login.html")
+        return _page("login.html")
 
     @app.get("/settings", include_in_schema=False)
-    def settings_page() -> FileResponse:
+    def settings_page() -> HTMLResponse:
         # The account page: who you are signed in as, and how the app looks. A
         # file, like the others, because it is a form and a paragraph.
-        return FileResponse(STATIC_DIR / "settings.html")
+        return _page("settings.html")
 
     @app.get("/subscription", include_in_schema=False)
-    def subscription_page() -> FileResponse:
+    def subscription_page() -> HTMLResponse:
         # The tier ladder, and which tier this account is on. It takes no money
         # and gates nothing: the paid tiers are arranged by email.
-        return FileResponse(STATIC_DIR / "subscription.html")
+        return _page("subscription.html")
 
     @app.get("/methods", include_in_schema=False)
     def methods_page() -> FileResponse:
@@ -292,3 +294,22 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
+
+
+def _page(name: str) -> HTMLResponse:
+    """A page's HTML with the build stamped into it.
+
+    The customer's case file is rendered in their browser from the payload and
+    the bundle, so a browser holding yesterday's app.js renders today's payload
+    with yesterday's copy - the one way a buyer's own export can go stale. Every
+    static reference carries the build, and the page carries it too so the export
+    can print what produced it.
+    """
+
+    from app.services.persistence import BUILD_ID
+
+    build = BUILD_ID or "dev"
+    html = (STATIC_DIR / name).read_text()
+    html = re.sub(r'(src|href)="/static/([^"?]+)"', lambda m: f'{m.group(1)}="/static/{m.group(2)}?v={build}"', html)
+    html = html.replace("<head>", f'<head>\n    <meta name="skelf-build" content="{build}" />', 1)
+    return HTMLResponse(html)

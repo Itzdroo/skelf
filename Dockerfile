@@ -5,7 +5,10 @@ FROM python:3.12-slim
 # while a newer one was serving, and tonight that cost a measurement: two answers
 # ninety seconds apart reported two different shas.
 ARG RENDER_GIT_COMMIT=""
-ENV RENDER_GIT_COMMIT=${RENDER_GIT_COMMIT}
+# Written into the image rather than exported as ENV: an ENV set at build time
+# shadows the value the platform passes at runtime, which is how /api/health came
+# to report the previous build while a newer one was serving.
+RUN printf '%s' "${RENDER_GIT_COMMIT}" > /app/BUILD_ID && chown analyzer:analyzer /app/BUILD_ID
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

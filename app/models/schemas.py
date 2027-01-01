@@ -384,6 +384,9 @@ class AnalysisMetadata(BaseModel):
     # was comparing different data with nothing saying so. Composed on the server
     # so the API and the page carry the same sentence rather than two.
     graph_dust_note: str | None = None
+    # The build that produced this payload. Stamped so a document can say what
+    # made it, and so a stale one is provable rather than inferred.
+    build: str | None = None
 
     chain: str = "ethereum"
     target: str
