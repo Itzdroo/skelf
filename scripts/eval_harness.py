@@ -335,6 +335,11 @@ def _rpc(url: str, method: str, params: list, *, tries: int = 4) -> dict:
             return {"error": {"message": "no ETHERSCAN_API_KEY in the environment"}}
         if method == "eth_getLogs":
             return _etherscan_logs(params[0], key, tries=tries)
+        # Everything else in this mode is unresolved: the analyzer's own client
+        # still needs a real RPC, so an etherscan:// url is for the day walk only.
+        # Pointing the whole run at it fails before the walk with
+        # RpcConnectionError, which is why the walk override has to be separate
+        # from the settings the analyzer reads.
         return {"error": {"message": f"etherscan mode cannot answer {method}"}}
 
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
