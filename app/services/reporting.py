@@ -747,24 +747,26 @@ class UseCaseReportBuilder:
         if node_counts:
             primary, named = sorted(node_counts.items(), key=lambda item: (-item[1], item[0]))[0]
             total = len(anomalies)
+            # The sentence used to claim the trace started at the wallet a finding
+            # names. It does not: the trace starts at the address the complainant
+            # gave, and a finding names a wallet the trace reached. On the
+            # documented case the old wording put 0xa3e8Af at the head of a trail
+            # that begins at the root and ends there. The sentence now says only
+            # what is true, which is which wallet the findings name.
             if named == total and len(node_counts) == 1:
                 if total == 1:
-                    return (
-                        f"Reconstructed {focus}, {window}. The one finding names {primary}, "
-                        "so the trail is read from there."
-                    )
+                    return f"Reconstructed {focus}, {window}. The one finding names {primary}."
                 return (
                     f"Reconstructed {focus}, {window}. All {count(total, 'finding')} "
-                    f"name {primary}, so the trail is read from there."
+                    f"name {primary}."
                 )
             if named > 1:
                 return (
-                    f"Reconstructed {focus}, {window}, anchoring the trail at {primary}, "
-                    f"which {named} of the {total} findings name."
+                    f"Reconstructed {focus}, {window}. {named} of the {total} findings "
+                    f"name {primary}."
                 )
             return (
-                f"Reconstructed {focus}, {window}, anchoring the trail at {primary}, "
-                "the one wallet a finding names."
+                f"Reconstructed {focus}, {window}. The one wallet a finding names is {primary}."
             )
         root = max(
             graph.nodes,
