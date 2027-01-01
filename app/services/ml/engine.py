@@ -755,10 +755,20 @@ def _note(
             "No transfers from this wallet appeared in the blocks read, so there is no exit hop to "
             "report. The ranking covers the whole case instead."
         )
-    elif exit_hop is None:
+    elif exit_hop is None and ranked:
         parts.append(
             "No exit hop found: every transfer out of the traced wallet landed on an exchange, "
             "a token contract or a known protocol. The ranking covers the whole case instead."
+        )
+    elif exit_hop is None:
+        # The same sentence promised a whole-case ranking on a run that produced
+        # none: on apecoin the graph held the thief, every transfer out landed on
+        # an exchange, and no wallet was scored. Say what happened, not what the
+        # path was designed to do.
+        parts.append(
+            "No exit hop found: every transfer out of the traced wallet landed on an exchange, "
+            "a token contract or a known protocol. With nothing left to order, no wallet is scored on "
+            "this case."
         )
     elif ranked:
         parts.append(
