@@ -216,6 +216,28 @@ class EthereumClient:
         self._providers: list[tuple[str, Web3]] = [self._build_provider(self.rpc_url)]
         if self.fallback_rpc_url:
             self._providers.append(self._build_provider(self.fallback_rpc_url))
+        # Free endpoints beside the keyed one, so no single quota is the ceiling.
+        #
+        # Probed on 1 January 2027 against the two calls a trace actually makes -
+        # eth_blockNumber, then an address-less eth_getLogs over a block range:
+        #   eth.drpc.org            both answer
+        #   ethereum-rpc.publicnode.com  blockNumber answers; getLogs refuses a
+        #                           topic-only query and asks for an address
+        #   1rpc.io/eth             blockNumber answers; getLogs caps at 50 blocks,
+        #                           which the range-splitting path handles
+        #   eth.llamarpc.com        down: HTTP 525 on both
+        # Only drpc serves the wallet read as written. The others are still worth
+        # listing, because a refusal from the primary moves the next call here and
+        # the splitting path turns a range cap into smaller ranges.
+        # A URL that is already in the list is dropped: asking the same host twice
+        # under two names spends two rate limits and buys nothing.
+        seen_urls = {self.rpc_url, self.fallback_rpc_url}
+        for extra in str(getattr(settings, "ethereum_rpc_urls", "") or "").split(","):
+            url = extra.strip()
+            if not url or url in seen_urls:
+                continue
+            seen_urls.add(url)
+            self._providers.append(self._build_provider(url))
         self._active_provider = 0
         self._prefer_fallback_until = 0.0
         # Set by the pipeline when a trace has a budget; None means no deadline.

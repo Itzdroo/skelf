@@ -20,6 +20,12 @@ class Settings(BaseModel):
     max_total_logs: int = Field(default=20_000, ge=1, le=100_000)
     max_trace_addresses: int = Field(default=100, ge=1, le=10_000)
     etherscan_api_key: str | None = None
+    #: Extra free JSON-RPC endpoints, tried after the primary and the backup.
+    #: Each one is only listed here after it has been probed against the two
+    #: calls a trace actually makes - eth_blockNumber and an address-less
+    #: eth_getLogs over a block range - because an endpoint that answers the
+    #: first and refuses the second is worse than no endpoint at all.
+    ethereum_rpc_urls: str | None = None
     etherscan_base_url: str = Field(default="https://api.etherscan.io/api")
     etherscan_calls_per_second: int = Field(default=5, ge=1, le=5)
     cache_enabled: bool = True
@@ -183,6 +189,7 @@ class Settings(BaseModel):
             max_total_logs=int(os.getenv("MAX_TOTAL_LOGS", "20000")),
             max_trace_addresses=int(os.getenv("MAX_TRACE_ADDRESSES", "100")),
             etherscan_api_key=os.getenv("ETHERSCAN_API_KEY") or None,
+            ethereum_rpc_urls=os.getenv("ETHEREUM_RPC_URLS") or None,
             etherscan_base_url=os.getenv("ETHERSCAN_BASE_URL", "https://api.etherscan.io/api"),
             etherscan_calls_per_second=int(os.getenv("ETHERSCAN_CALLS_PER_SECOND", "5")),
             cache_enabled=os.getenv("CACHE_ENABLED", "true").lower() in {"1", "true", "yes", "on"},
