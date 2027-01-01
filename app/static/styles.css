@@ -1076,3 +1076,15 @@ html[data-theme="editorial"] .owner-panel {
   cursor: pointer;
 }
 .case-delete:hover { color: var(--ink); border-color: var(--ink); }
+
+/* The one sentence a stranger reads first: what this is for, in their words,
+   before any of our vocabulary appears. */
+.page-hero {
+  max-width: 60ch;
+  margin: 26px auto 10px;
+  font-size: clamp(19px, 2.2vw, 25px);
+  line-height: 1.35;
+  font-weight: 600;
+  text-align: center;
+  color: var(--ink, #f5f7fa);
+}
