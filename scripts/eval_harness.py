@@ -455,6 +455,13 @@ def find_root_activity(url: str, root: str, start: int, end: int, *, step: int =
                 firsts.append(int(log.get("blockNumber", "0x0"), 16))
         if firsts:
             return {"first_block": min(firsts), "chunks_read": chunks, "covered": True, "reason": ""}
+    if chunks == 0:
+        # A window that resolved to nothing was never read. Returning "covered"
+        # here reported a reader that answered nothing as a day with no activity,
+        # which is how an etherscan run that could not resolve a block produced a
+        # row saying the root's window was empty.
+        return {"first_block": None, "chunks_read": 0, "covered": False,
+                "reason": "the window resolved to no blocks, so the day was never read"}
     return {"first_block": None, "chunks_read": chunks, "covered": True, "reason": ""}
 
 
