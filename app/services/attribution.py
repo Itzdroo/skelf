@@ -33,6 +33,29 @@ from app.models.schemas import DecodedTransferEvent, DustLink, TrailHop, TrailOt
 
 #: Transfers below this value go to the dust pass instead of the main trail.
 DEFAULT_DUST_THRESHOLD = 10.0
+
+#: A transfer is noise when it is small on both measures: a tiny share of the
+#: asset's largest single transfer in the case, and a tiny share of everything of
+#: that asset the case moved. One measure alone is wrong in both directions. A
+#: flat threshold in token units is meaningful only for a stablecoin: ten units
+#: is ten dollars of USDT and tens of thousands of dollars of WETH. And a share
+#: of the largest transfer alone calls a real second payment dust - the Phemex
+#: theft moved 6,908,632.41 TRX and then 4,840.02 TRX, and 4,840 is 0.07% of the
+#: first while being the second leg of the theft.
+DUST_SHARE_OF_LARGEST = 0.001
+DUST_SHARE_OF_TOTAL = 0.0001
+#: The largest transfers are never dust, whatever the percentages say. A case
+#: shaped unlike anything measured here must still show the legs that carried
+#: its value.
+DUST_TOP_BY_VALUE = 5
+#: How many transfers have to clear the dust line before that guarantee applies.
+DUST_GUARD_MIN_TRANSFERS = 10
+#: Symbols whose unit is close enough to a dollar for an absolute floor to mean
+#: something. Anything not named here gets the relative rule only.
+STABLECOIN_SYMBOLS = frozenset(
+    {"USDT", "USDC", "DAI", "TUSD", "BUSD", "FDUSD", "USDD", "PYUSD", "USDP", "GUSD", "USDE"}
+)
+STABLECOIN_DUST_FLOOR = 10.0
 #: A payout this soon after its funding inflow is a peel candidate.
 DEFAULT_PEEL_LAG_SECONDS = 600
 #: A payout within this share of its funder's amount is covered by it.
@@ -41,6 +64,45 @@ DEFAULT_AMOUNT_TOLERANCE = 0.05
 DEFAULT_ADJACENCY_SECONDS = 10
 #: A recipient with no more transfers than this is "fresh" - one in, one out.
 FRESH_RECIPIENT_TRANSFERS = 2
+
+
+def dust_keys(steps: list["_Step"]) -> set[tuple[str, int]]:
+    """Which transfers in this case are dust, by (tx hash, log index).
+
+    Both conditions have to hold: a transfer that is small next to the largest
+    one but still a real share of the case is a second leg, and a transfer that
+    is small next to the case total but close to the largest one is a payment.
+    The top few by value are excluded from dust outright.
+    """
+
+    if not steps:
+        return set()
+    amounts = [step.amount for step in steps]
+    largest = max(amounts)
+    total = sum(amounts)
+    if largest <= 0:
+        return set()
+    cutoff = min(largest * DUST_SHARE_OF_LARGEST, total * DUST_SHARE_OF_TOTAL)
+    symbol = steps[0].token_symbol or ""
+    if symbol.upper() in STABLECOIN_SYMBOLS:
+        cutoff = max(cutoff, STABLECOIN_DUST_FLOOR)
+    if cutoff <= 0:
+        return set()
+    # The top few by value are never dust, so a case shaped unlike anything
+    # measured here still shows the legs that carried its value. The guard only
+    # applies once the case has a value distribution to speak of: in a window of
+    # ten dustings and one payout, the "top five" are four of the dustings, and
+    # protecting them would put the airdrop back on the main trail.
+    above = [step for step in steps if step.amount >= cutoff]
+    protected: set[tuple[str, int]] = set()
+    if len(above) >= DUST_GUARD_MIN_TRANSFERS:
+        ranked = sorted(steps, key=lambda step: step.amount, reverse=True)
+        protected = {(step.tx_hash, step.log_index) for step in ranked[:DUST_TOP_BY_VALUE]}
+    return {
+        (step.tx_hash, step.log_index)
+        for step in steps
+        if step.amount < cutoff and (step.tx_hash, step.log_index) not in protected
+    }
 
 
 @dataclass(frozen=True)
@@ -130,6 +192,10 @@ def build_trail(
         degree[step.to_address] += 1
 
     case_value = sum(step.amount for step in steps)
+    # One rule for the whole case, computed from the case's own numbers: no
+    # price feed, no per-token table, and the same answer every time the same
+    # case is read.
+    dust = dust_keys(steps)
     hops: list[TrailHop] = []
     dust_links: list[DustLink] = []
     unattributed = 0
@@ -142,7 +208,7 @@ def build_trail(
     budget: dict[str, float] = defaultdict(float)
     dust_outflow = 0.0
     for step in out_by.get(root, []):
-        if step.amount >= dust_threshold:
+        if (step.tx_hash, step.log_index) not in dust:
             budget[root] += step.amount
         else:
             dust_outflow += step.amount
@@ -156,7 +222,9 @@ def build_trail(
     for depth in range(1, max_hops + 1):
         next_frontier: list[str] = []
         for wallet in frontier:
-            payouts = [step for step in out_by.get(wallet, []) if step.amount >= dust_threshold]
+            payouts = [
+                step for step in out_by.get(wallet, []) if (step.tx_hash, step.log_index) not in dust
+            ]
             payouts.sort(key=lambda step: (step.timestamp or 0, step.log_index))
             inflows = sorted(in_by.get(wallet, []), key=lambda step: (step.timestamp or 0, step.log_index))
             remaining = budget.get(wallet, 0.0)
@@ -200,7 +268,7 @@ def build_trail(
                 if payout.to_address not in visited:
                     next_frontier.append(payout.to_address)
             dust_links.extend(
-                _dust_links_for(wallet, out_by.get(wallet, []), payouts, dust_threshold, adjacency_seconds)
+                _dust_links_for(wallet, out_by.get(wallet, []), payouts, dust, adjacency_seconds)
             )
         visited.update(next_frontier)
         frontier = next_frontier
@@ -263,7 +331,11 @@ def build_trail(
         ),
         case_value=round(case_value, 6),
         value_share=round(min(1.0, attributed_value / case_value), 6) if case_value else 0.0,
-        dust_threshold=dust_threshold,
+        # The largest amount this rule called dust, so a reader can see where
+        # the line actually fell on this case instead of being told "below 10".
+        dust_threshold=max(
+            (step.amount for step in steps if (step.tx_hash, step.log_index) in dust), default=0.0
+        ),
         unattributed_outflows=unattributed,
         # The sentence compares the case's gross to what left the wallet, and the
         # table beside it prints everything that left, dust included. Quoting the
@@ -298,16 +370,20 @@ def _dust_links_for(
     wallet: str,
     outflows: list[_Step],
     payouts: list[_Step],
-    dust_threshold: float,
+    dust: set[tuple[str, int]],
     adjacency_seconds: int,
 ) -> list[DustLink]:
     """Dust transfers that sit seconds from a large payout from the same wallet."""
 
-    dust = [step for step in outflows if step.amount < dust_threshold and step.timestamp is not None]
-    if not dust or not payouts:
+    dust_rows = [
+        step
+        for step in outflows
+        if (step.tx_hash, step.log_index) in dust and step.timestamp is not None
+    ]
+    if not dust_rows or not payouts:
         return []
     links: list[DustLink] = []
-    for step in dust:
+    for step in dust_rows:
         nearest = min(
             payouts,
             key=lambda payout: abs((payout.timestamp or 0) - (step.timestamp or 0)),
