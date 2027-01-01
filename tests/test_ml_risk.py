@@ -115,7 +115,14 @@ def test_engine_ranks_wallets_downstream_of_the_exit_hop() -> None:
     assert TOKEN.lower() not in ranked
     # Both leaves only receive inside this window, so neither carries a score.
     # Ranking them would put the same low number on both and read as clearance.
-    assert ranked == []
+    # Nothing moved on below the exit hop, so the order is the wallets that
+    # received value and kept it. Refusing to score them left an empty ranking on
+    # cases whose thief is one of them; the note says a row here is a candidate
+    # and that equal scores are ordered by a tie-break.
+    assert ranked, "the wallets that received value are scored when nothing moved on"
+    assert HOP.lower() not in ranked
+    assert "received value and kept it" in assessment.note
+    assert "candidate rather than as a finding" in assessment.note
     assert {row.address for row in assessment.recipients} == {LEAF_A.lower(), LEAF_B.lower()}
     assert "without a score" in assessment.note
 

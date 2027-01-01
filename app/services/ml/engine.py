@@ -351,6 +351,31 @@ class MlRiskEngine:
                 )
             )
 
+        # Nothing downstream moved inside the window, so there is no trail to
+        # order. The wallets that did receive value are the only candidates the
+        # case has, and refusing to score them left a reader with an empty
+        # ranking on a case whose thief is often one of them. They are scored,
+        # and the note says the order is a tie-break wherever the scores are
+        # equal - a row here is a candidate, not a finding.
+        scored_from_receipts = False
+        if not scored and profile == "incident_response":
+            for address, hops in eligible:
+                profile_row = profiles[address]
+                score, drivers = self.model.score(profile_row.features)
+                scored.append(
+                    (
+                        score,
+                        address,
+                        profile_row.display_address,
+                        drivers,
+                        hops,
+                        profile_row.tx_hashes,
+                        (wallet_reads.get(address) or ("", "", 0, ""))[0] or None,
+                        profile_row.event_count,
+                    )
+                )
+            scored_from_receipts = bool(scored)
+
         scored.sort(key=lambda row: (-row[0], row[1]))
         ranking = [
             MlWalletRisk(
@@ -497,6 +522,7 @@ class MlRiskEngine:
                 tied=tied,
                 tie_groups=tie_groups,
                 transfers_used=len(events),
+                from_receipts=scored_from_receipts,
             ),
         )
 
@@ -730,6 +756,7 @@ def _note(
     tied: int = 0,
     tie_groups: int = 0,
     transfers_used: int = 0,
+    from_receipts: bool = False,
 ) -> str:
     parts: list[str] = []
     if exit_hop is None and transfers_used == 0:
@@ -743,6 +770,16 @@ def _note(
         parts.append(
             "No exit hop found: every transfer out of the traced wallet landed on an exchange, "
             "a token contract or a known protocol. The ranking covers the whole case instead."
+        )
+    elif ranked and from_receipts:
+        # Nothing moved on inside the window, so the order is over the wallets
+        # that received value and stopped. Where their scores are equal the
+        # order is a tie-break, and the row is a candidate rather than a finding.
+        parts.append(
+            "Nothing moved on below the exit hop inside this window, so the order below is the wallets that "
+            "received value and kept it, scored on the transfer behaviour each one shows in this case. Where "
+            "scores are equal the order is a tie-break and not a judgement, so read a row here as a candidate "
+            "rather than as a finding."
         )
     elif ranked:
         parts.append(

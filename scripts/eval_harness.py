@@ -208,7 +208,10 @@ def block_at(url: str, moment: str, *, low: int = 1, high: int | None = None) ->
     from datetime import datetime, timezone
 
     stamp = moment.strip()
-    when = datetime.fromisoformat(stamp[:10]).replace(tzinfo=timezone.utc)
+    # The time matters: truncating to the date put Phemex's 11:49 UTC drain 3,540
+    # blocks before the window that was supposed to contain it, and the attacker
+    # then read as absent from the trace when the window was simply early.
+    when = datetime.fromisoformat(stamp).replace(tzinfo=timezone.utc)
     target = int(when.timestamp())
     if high is None:
         high = int(_rpc(url, "eth_blockNumber", []).get("result", "0x0"), 16)
