@@ -1955,6 +1955,8 @@ function renderChartUnit(payload) {
 
 function renderChart(rawPayload, options = {}) {
   renderChartUnit(rawPayload);
+  // The tooltip names the token the same way the caption does.
+  state.amountUnitName = amountUnitName(rawPayload).name || "";
   if (!rawPayload?.nodes?.length || !rawPayload?.links?.length) {
     chart.className = "chart empty-state";
     chart.style.height = "";
@@ -2865,8 +2867,12 @@ function chartSize() {
 }
 
 function linkTooltip(edge) {
-  const tx = edge.txHashes?.length ? edge.txHashes.slice(0, 5).join("\n") : "";
-  const token = edge.token ? `${edge.token} ` : "";
+  // A hash with nothing in front of it read as the token's contract, and the
+  // placeholder TKN-000000 read as its name. Both were wrong: the name is the one
+  // the caption under the canvas uses, and a hash on its own line says what it is.
+  const tx = edge.txHashes?.length ? edge.txHashes.slice(0, 5).map((hash) => `Tx: ${hash}`).join("\n") : "";
+  const unit = state.amountUnitName || (looksPlaceholderToken(edge.token) ? "" : String(edge.token || ""));
+  const token = unit ? `${unit} ` : "";
   return `${token}${formatAmount(edge.amount ?? edge.value)}\nTransfers: ${edge.count}${tx ? `\n${tx}` : ""}`;
 }
 

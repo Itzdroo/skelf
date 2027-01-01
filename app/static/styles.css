@@ -73,6 +73,13 @@ code,
   justify-content: space-between;
   gap: 24px;
   padding: 26px 28px 20px;
+  /* The status pill lives here, and a trace can run for ninety seconds while the
+     reader is scrolled down to the graph: a counter that scrolls out of view is a
+     counter nobody sees. */
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--card-flat);
 }
 
 .brand h1 {

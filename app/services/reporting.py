@@ -37,6 +37,51 @@ from app.models.schemas import (
 from app.services.plain_text import agree, count
 
 
+def _asset_phrase(totals: dict[tuple[str, str], float], counts: dict[tuple[str, str], int]) -> str:
+    """One wallet's movements, named per asset rather than summed into one figure.
+
+    A wallet's inflow is not one number. On the documented case the same wallet
+    receives BSIDE units and Blur Pool amounts, and a single total printed beside
+    one unit is a false claim about the other: the row said "9.0000 Blur Pool
+    received" when the 9 was a count of ERC-721 transfers. A non-fungible row is
+    counted in units, never dressed as an amount.
+    """
+
+    parts: list[str] = []
+    for (symbol, standard), amount in sorted(totals.items(), key=lambda item: (-item[1], item[0][0])):
+        if standard in {"ERC721", "TRC721"}:
+            units = counts.get((symbol, standard), 0)
+            parts.append(f"{units} {symbol} (ERC-721 units)")
+        else:
+            parts.append(f"{amount:,.4f} {symbol}")
+    return " and ".join(parts)
+
+
+def _wallet_movement(events: list[DecodedTransferEvent], wallet: str) -> str:
+    """What this wallet received and sent on in the window, per asset."""
+
+    address = str(wallet).lower()
+    inflow: dict[tuple[str, str], float] = {}
+    outflow: dict[tuple[str, str], float] = {}
+    in_counts: dict[tuple[str, str], int] = {}
+    out_counts: dict[tuple[str, str], int] = {}
+    for event in events:
+        # The contract's own name when it gave one: on the documented case the
+        # placeholder TKN-000000 is a debugging handle, and the caption above the
+        # graph already calls that token Blur Pool.
+        label = str(getattr(event, "token_name", None) or event.token_symbol or "")
+        key = (label, str(event.asset_standard or "").upper())
+        if str(event.to_address or "").lower() == address:
+            inflow[key] = inflow.get(key, 0.0) + float(event.amount)
+            in_counts[key] = in_counts.get(key, 0) + 1
+        if str(event.from_address or "").lower() == address:
+            outflow[key] = outflow.get(key, 0.0) + float(event.amount)
+            out_counts[key] = out_counts.get(key, 0) + 1
+    received = _asset_phrase(inflow, in_counts) or "nothing"
+    sent = _asset_phrase(outflow, out_counts) or "nothing"
+    return f"{received} received, {sent} sent on"
+
+
 def _format_value(value: float, unit: str = "tokens") -> str:
     """An amount as the card prints it: dollars above 100, units below.
 
@@ -942,8 +987,10 @@ class UseCaseReportBuilder:
             # wallet that kept most of what arrived actually passed on.
             total_in = float(graph.nodes[w].get("total_in", 0.0))
             total_out = float(graph.nodes[w].get("total_out", 0.0))
-            unit = native_unit(events)
-            movement = f"{_format_value(total_in, unit)} received, {_format_value(total_out, unit)} sent on"
+            # The totals on the node are sums of transfer units across assets. The
+            # row says what the wallet actually received and sent, asset by asset,
+            # because one unit printed beside a mixed total is a false label.
+            movement = _wallet_movement(events, w)
             hop_str = f"{hops} hop{'s' if hops > 1 else ''}"
             ex_str = "; flagged as Exchange/Bridge Touchpoint" if is_ex else ""
             if w in top_up:
