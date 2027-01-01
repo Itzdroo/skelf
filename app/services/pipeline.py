@@ -29,6 +29,7 @@ from app.services.cases import CaseStore
 from app.services.complaint import ExchangeRegistry
 from app.services.conservation import asset_display_name, build_conservation, dominant_token, wallet_flows, wallets_needing_opening_balance
 from app.services.reporting import amount_unit_line as amount_unit_line_for
+from app.services.admission import admit
 from app.services.attribution import DEFAULT_DUST_THRESHOLD, build_trail
 from app.services.coverage import build_coverage
 from app.services.plain_summary import build_plain_summary
@@ -963,6 +964,15 @@ class FlowAnalyzer:
             if self._within_timeline(request, event.block_timestamp)
         ]
         decoded_events.extend(native_events)
+        # One gate before anything reads the list: the graph, the rules, the
+        # totals, the trail and every sentence in the report are arithmetic over
+        # these rows, and a row that is not a movement must not reach any of
+        # them. Each exclusion is counted and named in the payload rather than
+        # dropped quietly, so a reader can see what was left out.
+        admission = admit(decoded_events)
+        decoded_events = admission.events
+        warnings.extend(admission.notes)
+        self.admission = admission
         # Kept for scripts/value_coverage.py, which measures what share of a case's
         # moved value these events carry. Read-only, and nothing in the pipeline
         # depends on it.
@@ -1048,6 +1058,9 @@ class FlowAnalyzer:
             # anything had been left out.
             requested_from_block=requested_from_block,
             requested_to_block=requested_to_block,
+            exclusions=dict(admission.excluded),
+            excluded_transfers=list(admission.rows),
+            graph_excluded_note=admission.summary(),
             max_depth=min(request.max_depth, 4),
             raw_log_count=len(ingestion_result.raw_logs),
             decoded_event_count=len(decoded_events),

@@ -36,6 +36,9 @@ IMPOSSIBLE = "impossible_amount"
 ZERO = "zero_amount"
 NO_ADDRESS = "missing_address"
 
+#: How many excluded rows are listed individually. The counts carry the rest.
+MAX_LISTED_EXCLUSIONS = 50
+
 
 @dataclass
 class Admission:
@@ -44,6 +47,9 @@ class Admission:
     events: list[DecodedTransferEvent] = field(default_factory=list)
     excluded: dict[str, int] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
+    # One entry per row that was not admitted: which row and why. A reader who
+    # asks "why is this not in the total" gets an answer from the payload.
+    rows: list[dict] = field(default_factory=list)
 
     @property
     def dropped(self) -> int:
@@ -78,13 +84,24 @@ def admit(events: list[DecodedTransferEvent]) -> Admission:
 
     admitted: list[DecodedTransferEvent] = []
     excluded: dict[str, int] = {}
+    rows: list[dict] = []
     for event in events:
         reason = _rejection(event)
         if reason is None:
             admitted.append(event)
         else:
             excluded[reason] = excluded.get(reason, 0) + 1
-    result = Admission(events=admitted, excluded=excluded)
+            if len(rows) < MAX_LISTED_EXCLUSIONS:
+                rows.append(
+                    {
+                        "tx_hash": str(event.tx_hash or ""),
+                        "log_index": int(event.log_index or 0),
+                        "reason": reason,
+                        "token_symbol": str(event.token_symbol or ""),
+                        "amount": float(event.amount or 0.0),
+                    }
+                )
+    result = Admission(events=admitted, excluded=excluded, rows=rows)
     sentence = result.summary()
     if sentence:
         result.notes.append(sentence)

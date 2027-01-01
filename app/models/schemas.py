@@ -346,6 +346,16 @@ class AnalysisMetadata(BaseModel):
     # suffix, so this is the one place the page can say it.
     amount_unit_name: str | None = None
     amount_unit_line: str | None = None
+    # Why a row is not in any total below. Every decoded transfer gets a
+    # disposition, and the ones that were not admitted are listed here with the
+    # reason, so a reader can ask the payload instead of asking us. Capped, with
+    # the counts carrying the full picture when a case has thousands.
+    exclusions: dict[str, int] = Field(default_factory=dict)
+    excluded_transfers: list[dict] = Field(default_factory=list)
+    # What the graph itself left out, in one sentence. The graph used to be drawn
+    # from every decoded row while the report spoke about the admitted ones, so
+    # the picture and the prose described different data.
+    graph_excluded_note: str | None = None
 
     chain: str = "ethereum"
     target: str
