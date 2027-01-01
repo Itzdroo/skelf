@@ -88,7 +88,45 @@ def _transfer_value_of(log: dict[str, Any]) -> int:
         return 0
 
 
-def exit_hop_highlight(hop, *, ranking_available: bool = True, native: bool = False) -> str:
+def _asset_total(value: float) -> str:
+    """An amount a reader can check at a glance: no exponent, no false precision."""
+
+    if abs(value) >= 1000:
+        return f"{value:,.0f}"
+    return f"{value:,.6g}"
+
+
+def _hop_totals(events, *, target: str, destination: str) -> list[tuple[str, float, int]]:
+    """What left the traced wallet for this destination inside the window, per asset.
+
+    Per asset, in the asset's own units, because this repository carries no price
+    source and comparing a GNO amount with a SHIB amount would be comparing units.
+    Ordered by how many transfers carried the asset, then by symbol, so the order
+    is deterministic and never depends on a price nobody has.
+    """
+
+    totals: dict[str, list[float]] = {}
+    target_key = str(target).lower()
+    destination_key = str(destination).lower()
+    for event in events:
+        if event.from_address.lower() != target_key or event.to_address.lower() != destination_key:
+            continue
+        row = totals.setdefault(event.token_symbol or "?", [0.0, 0])
+        row[0] += float(event.amount)
+        row[1] += 1
+    ordered = sorted(totals.items(), key=lambda item: (-item[1][1], item[0]))
+    return [(symbol, values[0], int(values[1])) for symbol, values in ordered]
+
+
+def exit_hop_highlight(
+    hop,
+    *,
+    ranking_available: bool = True,
+    native: bool = False,
+    events=None,
+    target: str = "",
+    dominant: str = "",
+) -> str:
     """The first highlight: where the funds went first, and what the two lists are.
 
     The two lists start from different places. The value list measures hops
@@ -101,6 +139,12 @@ def exit_hop_highlight(hop, *, ranking_available: bool = True, native: bool = Fa
 
     On a chain the model does not rank there is no second list, so the pointer
     goes to what the case does carry: the rule findings and the exit hop.
+
+    The hop itself is a structural fact - the first destination that is not
+    infrastructure - and it is named by address and block. What left for it is
+    reported per asset, because the first transfer out is not the case: on
+    WazirX the first was 4.1 GNO while the drain was 5.43 trillion SHIB, and a
+    sentence leading with the GNO made a $235M theft read as a rounding error.
     """
 
     where = (
@@ -113,11 +157,31 @@ def exit_hop_highlight(hop, *, ranking_available: bool = True, native: bool = Fa
     # An ERC-721 "amount" is a count of tokens, not a sum of money: the exit-hop
     # block on the same page says so, and this sentence used to call it funds.
     standard = str(getattr(hop, "asset_standard", "") or "").upper()
+    totals = _hop_totals(events, target=target, destination=hop.address) if events else []
+    if len(totals) > 1 and dominant:
+        totals.sort(key=lambda row: (row[0] != dominant, -row[2], row[0]))
     if standard in {"ERC721", "TRC721"}:
         lead = (
             f"The first asset out left the traced wallet to {hop.address} at block {hop.block_number} "
             f"({hop.amount:g} {coin}). It is one unit of a non-fungible token, not a sum of money. "
             "The value list below is in value order, with hops counted from the traced wallet"
+        )
+    elif totals:
+        # The destination and the block are the structural fact; the amounts that
+        # left for it are the evidence, per asset and in the asset's own units.
+        parts = [
+            f"{_asset_total(total)} {symbol} in {'1 transfer' if count == 1 else f'{count} transfers'}"
+            + (", the chain's own coin rather than a token" if native and symbol == hop.token_symbol else "")
+            for symbol, total, count in totals[:6]
+        ]
+        more = len(totals) - len(parts)
+        listed = ", ".join(parts[:-1]) + f" and {parts[-1]}" if len(parts) > 1 else parts[0]
+        if more > 0:
+            listed += f", and {more} other asset{'s' if more > 1 else ''}"
+        lead = (
+            f"Funds first left the traced wallet for {hop.address} at block {hop.block_number}. Inside "
+            f"this window that destination received {listed} from the traced wallet. The value list below "
+            "is in value order, with hops counted from the traced wallet"
         )
     else:
         lead = (
@@ -993,6 +1057,9 @@ class FlowAnalyzer:
                     payload.ml_risk.exit_hop,
                     ranking_available=ranking_supported(request.chain),
                     native=str(payload.ml_risk.exit_hop.asset_standard or "").upper() == "NATIVE",
+                    events=decoded_events,
+                    target=request.target,
+                    dominant=dominant_token(decoded_events),
                 ),
             )
         if self.settings.cache_enabled and request.use_cache:
