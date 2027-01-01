@@ -356,7 +356,8 @@ def test_a_wallet_that_sends_eth_gets_an_exit_hop(tmp_path, monkeypatch) -> None
     # the one that left for this destination, not the one that happened to be first.
     lead = payload.report.highlights[0]
     assert lead.startswith(f"Funds first left the traced wallet for {thief} at block ")
-    assert "that destination received 5 ETH in 1 transfer" in lead
+    assert "that destination received 5 ETH from the traced wallet" in lead
+    assert "ETH here is the chain's own coin rather than a token" in lead
     assert "the chain's own coin rather than a token" in payload.report.highlights[0]
     # One hop past the thief is in the case even though only one level was read:
     # the thief's own transfers are what show where the money went next.

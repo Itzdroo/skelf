@@ -45,17 +45,23 @@ def test_the_hop_is_named_by_address_and_block_not_by_its_first_amount() -> None
     ]
     line = exit_hop_highlight(hop(), events=events, target=ROOT, dominant="SHIB")
     assert line.startswith(f"Funds first left the traced wallet for {HOP} at block 20331573.")
-    assert "5,433,752,465,343 SHIB in 1 transfer" in line
-    assert "15,298 ETH in 1 transfer" in line
-    # The lead must not be the smallest transfer, and the figure has to be checkable.
+    # The one figure a buyer checks against the public record comes first.
+    assert "received 5,433,752,465,343 SHIB from the traced wallet" in line
+    assert "the largest amount that left for it" in line
+    assert ", and 2 other assets" in line
+    # The lead must not be the smallest transfer, and it must not be a dust list.
     assert "(4.10465 GNO)" not in line
+    assert "PAXG" not in line
 
 
-def test_the_asset_with_the_most_transfers_is_named_first() -> None:
+def test_the_largest_amount_leads_and_the_busiest_asset_is_named_after_it() -> None:
+    # Two different facts, and the sentence says both: which asset carried the
+    # most, and which one the window is mostly made of.
     events = [event(ROOT, HOP, 1.0, "AAA", 10, index=i) for i in range(3)]
     events.append(event(ROOT, HOP, 999_999.0, "BBB", 11))
     line = exit_hop_highlight(hop(1.0, "AAA"), events=events, target=ROOT)
-    assert line.index("3 AAA") < line.index("999,999 BBB"), "count decides the order, not the raw amount"
+    assert "received 999,999 BBB" in line, "the largest amount leads"
+    assert "The most transferred was AAA, in 3 transfers" in line
 
 
 def test_transfers_that_did_not_leave_the_root_for_this_hop_are_not_counted() -> None:

@@ -96,13 +96,23 @@ def _asset_total(value: float) -> str:
     return f"{value:,.6g}"
 
 
-def _hop_totals(events, *, target: str, destination: str) -> list[tuple[str, float, int]]:
-    """What left the traced wallet for this destination inside the window, per asset.
+def _hop_totals(events, *, target: str, destination: str) -> dict:
+    """What left the traced wallet for this destination inside the window.
 
     Per asset, in the asset's own units, because this repository carries no price
-    source and comparing a GNO amount with a SHIB amount would be comparing units.
-    Ordered by how many transfers carried the asset, then by symbol, so the order
-    is deterministic and never depends on a price nobody has.
+    source: comparing a GNO amount with a SHIB amount would be comparing units.
+
+    Two facts are picked out of it. The largest by token amount is what a reader
+    recognises as the money that left - on WazirX, 5.43 trillion SHIB against a
+    published 5.43 trillion - and the sentence says "by token amount" rather than
+    implying a value comparison it cannot make. The most transferred is the asset
+    the window is mostly made of, which is a different and also useful fact.
+
+    Neither is `dominant_token`: that counts transfers across the whole case and
+    breaks ties arbitrarily, so on a window with two hundred single-transfer
+    assets it returns whichever tie it met first. Here the set is only what the
+    traced wallet sent to one destination, so an airdrop cannot inflate it - an
+    airdrop arrives, it is not paid out by the victim.
     """
 
     totals: dict[str, list[float]] = {}
@@ -114,8 +124,16 @@ def _hop_totals(events, *, target: str, destination: str) -> list[tuple[str, flo
         row = totals.setdefault(event.token_symbol or "?", [0.0, 0])
         row[0] += float(event.amount)
         row[1] += 1
-    ordered = sorted(totals.items(), key=lambda item: (-item[1][1], item[0]))
-    return [(symbol, values[0], int(values[1])) for symbol, values in ordered]
+    if not totals:
+        return {"assets": 0, "transfers": 0, "largest": None, "most_transferred": None}
+    largest = max(totals.items(), key=lambda item: (item[1][0], item[0]))
+    most = max(totals.items(), key=lambda item: (item[1][1], item[1][0], item[0]))
+    return {
+        "assets": len(totals),
+        "transfers": int(sum(values[1] for values in totals.values())),
+        "largest": (largest[0], largest[1][0], int(largest[1][1])),
+        "most_transferred": (most[0], most[1][0], int(most[1][1])),
+    }
 
 
 def exit_hop_highlight(
@@ -157,31 +175,40 @@ def exit_hop_highlight(
     # An ERC-721 "amount" is a count of tokens, not a sum of money: the exit-hop
     # block on the same page says so, and this sentence used to call it funds.
     standard = str(getattr(hop, "asset_standard", "") or "").upper()
-    totals = _hop_totals(events, target=target, destination=hop.address) if events else []
-    if len(totals) > 1 and dominant:
-        totals.sort(key=lambda row: (row[0] != dominant, -row[2], row[0]))
+    totals = _hop_totals(events, target=target, destination=hop.address) if events else {}
     if standard in {"ERC721", "TRC721"}:
         lead = (
             f"The first asset out left the traced wallet to {hop.address} at block {hop.block_number} "
             f"({hop.amount:g} {coin}). It is one unit of a non-fungible token, not a sum of money. "
             "The value list below is in value order, with hops counted from the traced wallet"
         )
-    elif totals:
-        # The destination and the block are the structural fact; the amounts that
-        # left for it are the evidence, per asset and in the asset's own units.
-        parts = [
-            f"{_asset_total(total)} {symbol} in {'1 transfer' if count == 1 else f'{count} transfers'}"
-            + (", the chain's own coin rather than a token" if native and symbol == hop.token_symbol else "")
-            for symbol, total, count in totals[:6]
-        ]
-        more = len(totals) - len(parts)
-        listed = ", ".join(parts[:-1]) + f" and {parts[-1]}" if len(parts) > 1 else parts[0]
-        if more > 0:
-            listed += f", and {more} other asset{'s' if more > 1 else ''}"
+    elif totals and totals["largest"]:
+        # The hop is the structural fact; the number beside it is the largest
+        # amount that left for it, named as an amount and not as a value, then how
+        # many other assets there were. Listing the assets alphabetically made a
+        # two-hundred-million-dollar theft read as a column of dust, and put the
+        # one figure a buyer checks inside "and 194 other assets".
+        symbol, amount, count = totals["largest"]
+        others = totals["assets"] - 1
+        tail = f", and {others} other asset{'s' if others != 1 else ''}" if others else ""
+        most_symbol, most_amount, most_count = totals["most_transferred"]
+        busiest = ""
+        if most_symbol != symbol and most_count > 1:
+            busiest = (
+                f" The most transferred was {most_symbol}, in {most_count} transfers"
+                f" ({_asset_total(most_amount)} {most_symbol} in all)."
+            )
         lead = (
             f"Funds first left the traced wallet for {hop.address} at block {hop.block_number}. Inside "
-            f"this window that destination received {listed} from the traced wallet. The value list below "
-            "is in value order, with hops counted from the traced wallet"
+            f"this window that destination received {_asset_total(amount)} {symbol} from the traced wallet, "
+            f"the largest amount that left for it{tail}. Amounts are in each asset's own units"
+            + (
+                f"; {symbol} here is the chain's own coin rather than a token"
+                if native and symbol == hop.token_symbol
+                else ""
+            )
+            + f".{busiest} "
+            "The value list below is in value order, with hops counted from the traced wallet"
         )
     else:
         lead = (
