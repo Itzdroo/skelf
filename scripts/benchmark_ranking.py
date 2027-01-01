@@ -166,6 +166,10 @@ def run_case(case: dict, *, rpc_url: str, native_root: bool, widen: int,
     row["exit_hop"] = ml.exit_hop.address if ml.exit_hop else None
     row["exit_hop_token"] = ml.exit_hop.token_symbol if ml.exit_hop else None
     row["ranking_kind"] = "model" if ml.ranking else ("structural" if ml.structural_order else "none")
+    # Why a case has no ranking at all is the finding, not an absence: the note
+    # says whether the money did not move, the model is off for this chain, or the
+    # window was too thin to order.
+    row["ranking_note"] = str(getattr(ml, "note", "") or "")
     row["ranking"] = [
         {"rank": w.rank, "address": w.address, "score": round(w.score, 4), "band": w.band,
          "hops": w.hops_from_exit_hop, "transfers_used": w.transfers_used,

@@ -122,6 +122,54 @@ def enable_shadow_tron() -> None:
     pipeline_module.ranking_supported = lambda chain: True
 
 
+EXACT_WINDOW_BLOCKS = 200
+
+
+def corpus_to_case(row: dict, *, rpc_url: str) -> tuple[dict | None, str]:
+    """One corpus row as a case the runner can take, or the reason it cannot.
+
+    A stated block is used as given and the window runs forward from it, because
+    that is where the write-up says the theft happened. A day-level window is
+    resolved against the chain. A chain with no endpoint configured is not guessed
+    at: it is refused by name.
+    """
+
+    chain = str(row.get("chain") or "").strip().lower()
+    root = str(row.get("victim_root_address") or "").strip()
+    block = stated_block(row)
+    moment = stated_moment(row)
+    if block is None and moment and chain == "ethereum":
+        block = block_at(rpc_url, moment)
+    if block is None:
+        if chain != "ethereum":
+            return None, f"day-level window on {chain}: no block resolution configured for this chain"
+        start = block_at(rpc_url, str(row.get("window_start_utc") or ""))
+        end = block_at(rpc_url, str(row.get("window_end_utc") or ""))
+        if end <= start:
+            end = start + EXACT_WINDOW_BLOCKS
+    else:
+        start, end = block, block + EXACT_WINDOW_BLOCKS
+    named = [{"address": str(row.get("attacker_address") or "").strip(), "what": "named attacker",
+              "source": str(row.get("source_url") or "")}]
+    for extra in str(row.get("other_named_attacker_addresses") or "").split(";"):
+        address = extra.strip()
+        if address:
+            named.append({"address": address, "what": "also named", "source": str(row.get("source_url") or "")})
+    return {
+        "id": str(row.get("case_id")),
+        "chain": chain,
+        "root": root,
+        "from_block": int(start),
+        "to_block": int(end),
+        "depth": 2,
+        "known_bad": [entry for entry in named if entry["address"]],
+        "source": str(row.get("source_url") or ""),
+        "attribution_confidence": str(row.get("attribution_confidence") or ""),
+        "shadow": chain == "tron",
+        "window_source": "stated block" if block is not None else "day resolved to blocks",
+    }, ""
+
+
 def _rpc(url: str, method: str, params: list) -> dict:
     import urllib.request
 
@@ -154,6 +202,28 @@ def block_at(url: str, moment: str, *, low: int = 1, high: int | None = None) ->
         else:
             high = mid
     return low
+
+
+def stated_moment(row: dict) -> str:
+    """The UTC moment a row states, as an ISO date-time, or an empty string.
+
+    A write-up that gives "1/23/2025 11:49 AM UTC" has given a moment, not a
+    block, and treating it as a day is what made Phemex a 7,166-block window the
+    trace could not read. The moment is resolved to a block instead.
+    """
+
+    text = str(row.get("stated_time_or_block") or "").strip()
+    if not text or text.lower().startswith("block"):
+        return ""
+    from datetime import datetime
+
+    for pattern in ("%m/%d/%Y %I:%M %p %Z", "%m/%d/%Y %H:%M %Z", "%m/%d/%Y %I:%M %p", "%m/%d/%Y %H:%M", "%Y-%m-%d %H:%M"):
+        try:
+            moment = datetime.strptime(text.replace(" UTC", " UTC"), pattern)
+        except ValueError:
+            continue
+        return moment.strftime("%Y-%m-%dT%H:%M:%S")
+    return ""
 
 
 def stated_block(row: dict) -> int | None:
@@ -237,6 +307,7 @@ def score_case(row: dict, case: dict, trained: set[str]) -> dict:
         "attacker_rank_is_one": best_rank == 1,
         "in_top_25": bool(best_rank is not None and best_rank <= 25),
         "ranking_kind": row.get("ranking_kind", "none"),
+        "ranking_note": row.get("ranking_note", ""),
         "ranked_rows": len(order),
         "reason": explanation,
         "exit_hop_is_attacker": any(
@@ -319,15 +390,47 @@ def main(argv: list[str] | None = None) -> int:
 
     payload = json.loads(Path(args.corpus).read_text())
     cases = payload["cases"] if isinstance(payload, dict) else payload
+    trained = training_addresses()
     if isinstance(cases, list) and cases and "case_id" in cases[0]:
         print(json.dumps(plan(cases), indent=1))
         if args.plan or args.validate:
             return 0
-        parser.error("this corpus format needs block resolution and the run path is not wired to it yet")
+        selected = [row for row in cases
+                    if args.all or str(row.get("case_id")) in args.case]
+        if not selected:
+            parser.error("name a case with --case, or --all")
+        built: list[dict] = []
+        skipped: list[dict] = []
+        for row in selected:
+            bucket, why = classify(row)
+            if not bucket.startswith("eligible"):
+                skipped.append({"id": row.get("case_id"), "bucket": bucket, "why": why})
+                continue
+            case, problem = corpus_to_case(row, rpc_url=args.rpc_url)
+            if case is None:
+                skipped.append({"id": row.get("case_id"), "bucket": bucket, "why": problem})
+                continue
+            built.append(case)
+        rows: dict[str, dict] = {}
+        for case in built:
+            window = case["to_block"] - case["from_block"] + 1
+            rows[case["id"]] = run_case(case, rpc_url=args.rpc_url, native_root=True, widen=args.widen,
+                                        estimate_seconds=args.estimate_seconds,
+                                        analysis_timeout=args.analysis_timeout,
+                                        log_budget=args.log_budget,
+                                        address_budget=args.address_budget,
+                                        contract_blocks=max(window, 200))
+        scored = [score_case(rows[case["id"]], case, trained) for case in built if case["id"] in rows]
+        summary = summarise(scored)
+        summary["skipped"] = skipped
+        out = {"summary": summary, "cases": scored, "rejected": []}
+        if args.json:
+            Path(args.json).write_text(json.dumps(out, indent=1))
+        print(json.dumps(out, indent=1))
+        return 0
     if args.shadow_tron:
         enable_shadow_tron()
     accepted, rejected = validate_corpus(cases)
-    trained = training_addresses()
 
     if args.validate:
         print(json.dumps({"accepted": [case["id"] for case in accepted], "rejected": rejected,
