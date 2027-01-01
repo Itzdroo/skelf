@@ -436,6 +436,10 @@ def test_a_token_window_reads_exactly_what_it_read_before(tmp_path, monkeypatch)
         # Attribution rides beside the ranking. This case's exit hop is not in
         # the label file, so the hop says nothing about who controls it.
         "entity": None,
+        # One asset left for that wallet in that block, so the card has no
+        # "one of N" to say. The count is part of the hop since the Relay case
+        # headlined a dust token out of twenty-four that left together.
+        "assets_in_hop": 1,
     }
     assert payload.report.highlights == baseline["highlights"]
     assert payload.report.key_metrics == baseline["key_metrics"]

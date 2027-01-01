@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import networkx as nx
 
+from app.core.addressing import address_key
 from app.models.schemas import DecodedTransferEvent
 
 
@@ -9,14 +10,21 @@ class GraphConstructionFactory:
     def build(self, events: list[DecodedTransferEvent], *, max_depth: int = 4) -> nx.MultiDiGraph:
         capped_depth = min(max_depth, 4)
         graph = nx.MultiDiGraph()
+        # One node per wallet. Providers return the same address checksummed in
+        # one row and lowercase in the next, and keying nodes on the raw string
+        # made two nodes for one wallet: the canvas drew it twice, the recipient
+        # count said three where there were two, and the case file listed it on
+        # two rows with identical value and hops. The first spelling seen is what
+        # the node is called; identity is address_key().
+        node_for: dict[str, str] = {}
         for event in events:
             if event.depth > capped_depth:
                 continue
-            self._ensure_node(graph, event.from_address)
-            self._ensure_node(graph, event.to_address)
+            sender = self._node_for(graph, node_for, event.from_address)
+            recipient = self._node_for(graph, node_for, event.to_address)
             graph.add_edge(
-                event.from_address,
-                event.to_address,
+                sender,
+                recipient,
                 weight=event.amount,
                 token=event.token_symbol,
                 contract_address=event.contract_address,
@@ -30,15 +38,21 @@ class GraphConstructionFactory:
                 transfer_count=1,
                 transfers=[event.model_dump()],
             )
-            graph.nodes[event.from_address]["total_out"] += event.amount
-            graph.nodes[event.to_address]["total_in"] += event.amount
+            graph.nodes[sender]["total_out"] += event.amount
+            graph.nodes[recipient]["total_in"] += event.amount
         return graph
 
     @staticmethod
-    def _ensure_node(graph: nx.DiGraph, address: str) -> None:
-        if address in graph:
-            return
+    def _node_for(graph: nx.MultiDiGraph, node_for: dict[str, str], address: str) -> str:
+        """The node id for a wallet, creating it on the first spelling seen."""
+
+        key = address_key(address)
+        existing = node_for.get(key)
+        if existing is not None:
+            return existing
+        node_for[key] = address
         graph.add_node(address, label=short_address(address), total_in=0.0, total_out=0.0)
+        return address
 
 
 def short_address(address: str) -> str:

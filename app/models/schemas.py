@@ -445,6 +445,10 @@ class ExitHop(BaseModel):
     # What the receiving wallet is, when a source names it. An exit hop that is
     # an exchange hot wallet is where the money stopped, not a suspect.
     entity: WalletEntity | None = None
+    # How many distinct assets left for this wallet in this block. The card names
+    # the one that carries the most value and says how many others went with it,
+    # rather than letting the first row by log index speak for all of them.
+    assets_in_hop: int = Field(default=0, ge=0)
 
 
 class MlRiskDriver(BaseModel):

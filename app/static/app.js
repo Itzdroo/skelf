@@ -962,7 +962,14 @@ function renderMlRisk(ml, metadata = {}) {
     address.textContent = ml.exit_hop.address;
     const meta = document.createElement("span");
     meta.className = "hop-meta";
-    meta.textContent = `${formatAmount(ml.exit_hop.amount)} ${ml.exit_hop.token_symbol}${nativeMark(ml.exit_hop.asset_standard)} left at block ${ml.exit_hop.block_number}`;
+    // The hop is one block and one wallet, and several assets can leave in it.
+    // The line names the one that carries the most value and says how many went
+    // with it: on the Relay case 23 tokens and 1 native transfer left in the
+    // same block, and naming 0.00501 AAVE over the 53.4457 ETH beside it was a
+    // true statement that read as a false one.
+    const together = Number(ml.exit_hop.assets_in_hop || 0);
+    const others = together > 1 ? `, one of ${together} assets that left for this wallet in that block` : "";
+    meta.textContent = `${formatAmount(ml.exit_hop.amount)} ${ml.exit_hop.token_symbol}${nativeMark(ml.exit_hop.asset_standard)} left at block ${ml.exit_hop.block_number}${others}`;
     hopBox.append(eyebrow, address, meta);
     if (ml.exit_hop.entity) {
       // A hop that lands on a named wallet reads as what it is. An exchange hot

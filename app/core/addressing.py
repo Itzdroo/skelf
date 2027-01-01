@@ -93,6 +93,20 @@ def is_tron_address(value: str) -> bool:
     return True
 
 
+def address_key(address: str) -> str:
+    """The identity of a wallet address: what two spellings of it share.
+
+    EVM hex is case-insensitive, so the checksum casing is display and the
+    lowercase form is identity. Base58 is case-sensitive, so a TRON address is
+    its own key. Everything that groups by wallet - the graph's nodes, the
+    recipient count, the dispersal pool - uses this, because two nodes for one
+    wallet drew it twice, counted it twice, and listed it on two rows of a case
+    file with identical value and hops.
+    """
+
+    return address.lower() if address[:2].lower() == "0x" else address
+
+
 def is_evm_address(value: str) -> bool:
     if not isinstance(value, str) or len(value) != 42 or not value.startswith("0x"):
         return False

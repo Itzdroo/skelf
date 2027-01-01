@@ -69,6 +69,8 @@ def point_away_from_a_missing_ranking(actions: list[str]) -> list[str]:
 
 import networkx as nx
 
+from app.core.addressing import address_key
+
 from app.services.heuristics import PARTIAL_NOTE
 from app.models.schemas import (
     AnalysisProfile,
@@ -775,7 +777,7 @@ class UseCaseReportBuilder:
         )
         candidate_count = len(ranked_candidates) if ranked_candidates else len(dispersal_roles)
         blocks = [event.block_number for event in events]
-        unique_recipients = {event.to_address for event in events}
+        unique_recipients = {address_key(event.to_address) for event in events}
         high_findings = [finding for finding in anomalies if finding.severity == "high"]
         narrative = self._reconstruction_narrative(graph, events, anomalies, "exploit dispersal from the traced wallet")
         highlights = [
@@ -986,17 +988,23 @@ class UseCaseReportBuilder:
         # differ: that sender is the counterparty, and ranking from it put the
         # traced wallet in its own dispersal list and measured every hop from
         # the wrong node.
-        root_address = (root_target or events[0].from_address).lower()
-        root_node_in_graph = next((w for w in wallet_nodes if w.lower() == root_address), None)
+        # One entry per wallet. The pool used to hold raw node names, so a wallet
+        # that appeared once checksummed and once lowercase produced two rows with
+        # the same value and hops, and the candidate count said three where there
+        # were two. Keys are address_key(); the node name is what a row displays.
+        node_for = {address_key(w): w for w in wallet_nodes}
+
+        root_address = address_key(root_target or events[0].from_address)
+        root_node_in_graph = node_for.get(root_address)
         if root_node_in_graph is None:
             root_node_in_graph = wallet_nodes[0]
-            root_address = root_node_in_graph.lower()
+            root_address = address_key(root_node_in_graph)
 
         undirected_g = graph.to_undirected()
         hop_distances: dict[str, int] = {}
 
         for w in wallet_nodes:
-            w_lower = w.lower()
+            w_lower = address_key(w)
             try:
                 if root_node_in_graph in undirected_g and w in undirected_g:
                     dist = nx.shortest_path_length(undirected_g, source=root_node_in_graph, target=w)
@@ -1010,24 +1018,24 @@ class UseCaseReportBuilder:
         for w in wallet_nodes:
             data = graph.nodes[w]
             val = float(data.get("total_in", 0.0)) + float(data.get("total_out", 0.0))
-            wallet_values[w.lower()] = val
+            wallet_values[address_key(w)] = val
 
         max_val = max(wallet_values.values()) if wallet_values and max(wallet_values.values()) > 0 else 1.0
 
         candidate_pool: set[str] = set()
         for r in roles:
-            candidate_pool.add(r.address)
+            candidate_pool.add(address_key(r.address))
         for a in anomalies:
             if a.node:
-                candidate_pool.add(a.node)
+                candidate_pool.add(address_key(a.node))
             for p in a.path:
-                candidate_pool.add(p)
+                candidate_pool.add(address_key(p))
 
         # Filter before counting. The old order counted whatever the findings
         # carried, then dropped anything that was not a wallet, so a finding
         # holding transaction hashes could make a pool of three real addresses
         # look full and switch the top-up off.
-        candidate_pool = {w for w in candidate_pool if w.lower() != root_address and w in graph.nodes}
+        candidate_pool = {key for key in candidate_pool if key != root_address and key in node_for}
 
         # Top-up, and only with wallets that moved value in this window. A node
         # that received and sent nothing is not a place the money went, and
@@ -1039,13 +1047,13 @@ class UseCaseReportBuilder:
         top_up: set[str] = set()
         if len(candidate_pool) < 5:
             placeable = [
-                w
-                for w in wallet_nodes
-                if w.lower() != root_address
-                and w not in candidate_pool
-                and wallet_values.get(w.lower(), 0.0) > 0
+                key
+                for key in node_for
+                if key != root_address
+                and key not in candidate_pool
+                and wallet_values.get(key, 0.0) > 0
             ]
-            placeable.sort(key=lambda w: wallet_values.get(w.lower(), 0.0), reverse=True)
+            placeable.sort(key=lambda key: wallet_values.get(key, 0.0), reverse=True)
             for w in placeable:
                 if len(candidate_pool) + len(top_up) >= 5:
                     break
@@ -1053,8 +1061,9 @@ class UseCaseReportBuilder:
             candidate_pool |= top_up
 
         scored_candidates = []
-        for w in candidate_pool:
-            w_lower = w.lower()
+        for key in candidate_pool:
+            w = node_for[key]
+            w_lower = key
             val = wallet_values.get(w_lower, 0.0)
             val_score = min(1.0, val / max_val) if max_val > 0 else 0.0
             hops = hop_distances.get(w_lower, 2)
