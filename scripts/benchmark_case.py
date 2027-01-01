@@ -46,6 +46,8 @@ def main() -> int:
     parser.add_argument("--batch-blocks", type=int, default=50)
     parser.add_argument("--widen", type=int, default=0)
     parser.add_argument("--rpc-url", default=os.environ.get("ETHEREUM_RPC_URL", "https://eth.drpc.org"))
+    parser.add_argument("--print-highlight", action="store_true",
+                        help="include the rendered first highlight, which is the sentence a buyer reads first")
     parser.add_argument("--json", type=Path, default=None)
     args = parser.parse_args()
 
@@ -103,6 +105,9 @@ def main() -> int:
         "hash": digest,
         "decode_cut": any("decoding transfers" in w for w in payload.metadata.warnings),
     }
+    if args.print_highlight:
+        highlights = payload.report.highlights or []
+        row["first_highlight"] = highlights[0] if highlights else None
     print(json.dumps(row, indent=2))
     if args.json:
         args.json.write_text(json.dumps(row, indent=2))
