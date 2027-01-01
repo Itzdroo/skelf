@@ -43,3 +43,35 @@ def test_every_page_that_links_pricing_links_terms_and_privacy() -> None:
         text = page.read_text()
         assert "skelf.vercel.app/terms" in text, page.name
         assert "skelf.vercel.app/privacy" in text, page.name
+
+
+def test_the_export_uses_one_label_rule_everywhere() -> None:
+    """The audit found the placeholder in four more paths than the links.
+
+    Transaction subtitles, the conservation block, the trail, the value-read rows
+    and the per-wallet feature rows all printed TKN-000000 while the links, the
+    caption and the page said Blur Pool. They now all go through display_name.
+    """
+
+    from app.services.conservation import display_name
+
+    assert display_name("TKN-000000", "Blur Pool") == "Blur Pool"
+    assert display_name("TKN-000000", None) == "TKN-000000"
+    assert display_name("USDC", "USD Coin") == "USDC"
+    assert display_name("", "Blur Pool") == "Blur Pool"
+
+
+def test_the_rule_is_the_only_one() -> None:
+    """serializer.asset_label and conservation.display_name must not drift apart."""
+
+    from app.services.conservation import display_name
+    from app.services.serializer import asset_label
+
+    cases = [
+        {"token_symbol": "TKN-000000", "token_name": "Blur Pool"},
+        {"token_symbol": "TKN-000000", "token_name": None},
+        {"token_symbol": "USDC", "token_name": "USD Coin"},
+        {"token_symbol": "", "token_name": "Blur Pool"},
+    ]
+    for transfer in cases:
+        assert asset_label(transfer) == display_name(transfer["token_symbol"], transfer["token_name"])

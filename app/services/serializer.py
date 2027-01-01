@@ -5,6 +5,7 @@ from collections.abc import Iterable
 import networkx as nx
 
 from app.models.schemas import AnomalyFinding, AnalysisMetadata, GraphLink, GraphNode, SankeyPayload, UseCaseReport
+from app.services.conservation import display_name
 
 
 # A node's totals are the case's totals; the drawn edges are what the visible
@@ -30,11 +31,7 @@ def asset_label(transfer: dict) -> str:
     the same transfer. The placeholder stays only where nothing resolves it.
     """
 
-    symbol = str(transfer.get("token_symbol") or "")
-    name = str(transfer.get("token_name") or "")
-    if name and (not symbol or symbol.startswith("TKN-")):
-        return name
-    return symbol or name
+    return display_name(transfer.get("token_symbol"), transfer.get("token_name"))
 
 def _totals_partial(total_in: float, total_out: float, shown_in: float, shown_out: float) -> bool:
     """Whether the drawn edges carry less than the totals claim."""
@@ -271,7 +268,7 @@ def add_tx_node(
     if tx_node_id in visible_graph:
         return
     amount = float(transfer["amount"])
-    token_symbol = str(transfer["token_symbol"])
+    token_symbol = asset_label(transfer)
     block_number = int(transfer["block_number"])
     block_timestamp = int(transfer["block_timestamp"])
     # A native movement prints the chain's own coin, and says so: the symbol

@@ -27,7 +27,7 @@ from typing import Any
 
 from app.services.cases import CaseStore
 from app.services.complaint import ExchangeRegistry
-from app.services.conservation import build_conservation, dominant_token, wallet_flows, wallets_needing_opening_balance
+from app.services.conservation import asset_display_name, build_conservation, dominant_token, wallet_flows, wallets_needing_opening_balance
 from app.services.reporting import amount_unit_line as amount_unit_line_for
 from app.services.attribution import DEFAULT_DUST_THRESHOLD, build_trail
 from app.services.coverage import build_coverage
@@ -520,7 +520,12 @@ def value_read_rows(events) -> list[ValueReadRow]:
         row[0] += 1
         row[1] += float(event.amount)
     return [
-        ValueReadRow(token_symbol=symbol, asset_standard=standard, transfer_count=int(values[0]), amount=round(values[1], 6))
+        ValueReadRow(
+            token_symbol=asset_display_name(symbol, events),
+            asset_standard=standard,
+            transfer_count=int(values[0]),
+            amount=round(values[1], 6),
+        )
         for (symbol, standard), values in sorted(rows.items(), key=lambda item: item[1][1], reverse=True)
     ]
 
@@ -926,7 +931,7 @@ class FlowAnalyzer:
             root=client.normalize_address(request.target) if request.target_type == "address" else request.target,
             max_hops=max(1, min(request.max_depth, 4)),
             dust_threshold=DEFAULT_DUST_THRESHOLD,
-            token_symbol=dominant_token(decoded_events),
+            token_symbol=asset_display_name(dominant_token(decoded_events), decoded_events),
         )
         warnings.extend(_coverage_warnings(coverage, conservation))
         feature_result = self.feature_store.analyze(
@@ -1073,7 +1078,7 @@ class FlowAnalyzer:
             exit_hop=(payload.ml_risk.exit_hop if payload.ml_risk else None),
             trail=trail,
             has_events=bool(decoded_events),
-            token_symbol=dominant_token(decoded_events),
+            token_symbol=asset_display_name(dominant_token(decoded_events), decoded_events),
             protocol_addresses=frozenset(
                 role.address
                 for role in payload.report.protocol_roles
