@@ -585,7 +585,16 @@ function renderGraphBanner(payload) {
   // The report panel below carries the profile's own summary line. Printing it
   // here too put the same sentence on one screen twice, so the banner keeps only
   // what this case adds: the timeline, the reading hint and the counters.
+  // A single-transaction window is the strongest thing this case can say, so it
+  // is said plainly rather than left for the reader to infer from a repeated hash.
+  const single = singleTransaction(payload);
+  const singleText = single
+    ? single.transfers
+      ? `Every link here comes from one transaction: ${single.transfers} transfers read whole and drawn as ${single.links} links, because each transfer is drawn wallet to transaction to wallet.`
+      : `Every link here comes from one transaction, drawn as ${single.links} links.`
+    : "";
   const bannerText = [
+    singleText,
     timelineText,
     "Click a wallet to open its neighbours.",
     openedText,
@@ -2866,6 +2875,31 @@ function chartSize() {
   };
 }
 
+/**
+ * True when every link in the case came out of one transaction.
+ *
+ * A window that holds a single transaction is the strongest thing this tool can
+ * say about a case: 78 links, two tokens and seven wallets, all read from one
+ * on-chain event rather than stitched together from a week of unrelated
+ * transfers. It also answers the question the graph raises by itself, which is why
+ * one hash appears on every edge.
+ */
+function singleTransaction(payload) {
+  const hashes = new Set();
+  for (const link of payload?.links || []) {
+    if (link.tx_hash) hashes.add(String(link.tx_hash));
+    if (hashes.size > 1) return null;
+  }
+  if (hashes.size !== 1) return null;
+  const [hash] = hashes;
+  // The transfers are the decoded events; the links are what the graph draws,
+  // because a transfer is drawn wallet to transaction to wallet. Saying "78
+  // transfer legs" when 45 transfers produced them is the kind of number that
+  // reads precise and is wrong.
+  const transfers = Number(payload?.metadata?.decoded_event_count) || 0;
+  return { hash, transfers, links: (payload?.links || []).length };
+}
+
 function linkTooltip(edge) {
   // The name is the edge's own token, not the case's unit: an edge that carried
   // BSIDE must not be labelled with the fungible token the case is about, which is
@@ -2881,7 +2915,10 @@ function linkTooltip(edge) {
   // A hash on its own line says what it is: without the label it read as the
   // token's contract, which it is not.
   const tx = edge.txHashes?.length ? edge.txHashes.slice(0, 5).map((hash) => `Tx: ${hash}`).join("\n") : "";
-  return `${amount}\nTransfers: ${edge.count}${tx ? `\n${tx}` : ""}`;
+  const transfers = singleTransaction(state.payload)
+    ? `${edge.count} transfer${edge.count === 1 ? "" : "s"}, all in this one transaction`
+    : `Transfers: ${edge.count}`;
+  return `${amount}\n${transfers}${tx ? `\n${tx}` : ""}`;
 }
 
 function nodeTooltip(item) {
