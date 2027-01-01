@@ -980,3 +980,17 @@ html[data-theme="editorial"] .owner-panel {
 .field-full[hidden] {
   display: none;
 }
+
+/* One line under the canvas saying what the numbers on it are denominated in.
+   The amounts themselves carry no suffix: on a narrow canvas the suffix is what
+   pushes a label off its edge, and the unit only has to be said once. */
+.chart-unit {
+  margin: 10px 2px 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+}
+.chart-unit[hidden] {
+  display: none;
+}

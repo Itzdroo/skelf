@@ -213,6 +213,10 @@
           </div>
           <div id="graph-popup" class="graph-popup hidden" aria-live="polite"></div>
         </div>
+        <!-- The canvas prints amounts without a suffix, because a suffix costs the
+             width that decides whether a label fits at all. The unit is said once,
+             here, in the same words the report uses. -->
+        <p class="chart-unit" id="chart-unit" hidden></p>
       </section>
 
       <aside class="side-panel" aria-label="Findings">

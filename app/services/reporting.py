@@ -66,12 +66,25 @@ def native_only(events: list[DecodedTransferEvent]) -> bool:
 
 
 def native_unit(events: list[DecodedTransferEvent]) -> str:
-    """The noun a case's amounts are printed in."""
+    """The noun a case's amounts are printed in.
+
+    A case that moved one fungible token names it, because "9.0000 tokens
+    received" tells a reader nothing about what the 9 is. A case that moved two,
+    or only non-fungible units, keeps the generic word: a name that is right for
+    one row and wrong for the next is worse than no name at all.
+    """
 
     if native_only(events):
         symbols = sorted({event.token_symbol for event in events})
         return symbols[0] if len(symbols) == 1 else "native units"
-    return "tokens"
+    fungible = [
+        event
+        for event in events
+        if str(getattr(event, "asset_standard", "") or "").upper() in {"ERC20", "TRC20"}
+        and str(event.token_symbol or "").strip()
+    ]
+    symbols = sorted({event.token_symbol for event in fungible})
+    return symbols[0] if len(symbols) == 1 else "tokens"
 
 
 class UseCaseReportBuilder:

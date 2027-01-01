@@ -1136,7 +1136,9 @@ function provenanceLines(payload) {
     // placeholder, which is a debugging handle, so it is described instead.
     const symbol = String(trail.token_symbol || "");
     const named = Boolean(symbol) && !symbol.startsWith("TKN-");
-    const followed = named ? symbol : "the token carrying most of this case";
+    // "the token carrying most of this case" named nothing: the unit line under
+    // the canvas names the token, so this sentence uses the same name.
+    const followed = named ? symbol : amountUnitName(payload).name || "the token carrying most of this case";
     const transferNoun = named ? `${symbol} transfer` : "transfer of it";
 
     if (hops && rootOutflow > 0) {
@@ -1886,7 +1888,52 @@ function prefersReducedMotion() {
   return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 }
 
+/**
+ * What the numbers on the canvas are denominated in.
+ *
+ * The canvas prints amounts with no suffix, so the page has to say the unit
+ * somewhere, and it has to be the same words in all three places that mention it:
+ * under the canvas, in the trail sentence, and in the value rows. A token whose
+ * symbol did not resolve arrives as a TKN- placeholder, which is a debugging
+ * handle rather than a name, so the contract is what makes it identifiable.
+ */
+function amountUnitName(payload) {
+  const symbol = String(payload?.trail?.token_symbol || payload?.conservation?.token_symbol || "").trim();
+  let contract = "";
+  for (const link of payload?.links || []) {
+    if (String(link.token || "").toLowerCase() === symbol.toLowerCase() && link.contract_address) {
+      contract = String(link.contract_address);
+      break;
+    }
+  }
+  const named = Boolean(symbol) && !looksPlaceholderToken(symbol);
+  if (named) {
+    return { name: contract ? `${symbol} (${shortAddress(contract)})` : symbol, explained: false };
+  }
+  if (!symbol && !contract) return { name: "", explained: false };
+  return {
+    name: `${symbol || "the token in this case"}${contract ? ` (${shortAddress(contract)})` : ""}`,
+    explained: true,
+  };
+}
+
+function renderChartUnit(payload) {
+  const line = document.querySelector("#chart-unit");
+  if (!line) return;
+  const unit = amountUnitName(payload);
+  if (!unit.name) {
+    line.hidden = true;
+    line.textContent = "";
+    return;
+  }
+  line.hidden = false;
+  line.textContent = unit.explained
+    ? `Amounts are in ${unit.name}, a token with no public symbol.`
+    : `Amounts are in ${unit.name}.`;
+}
+
 function renderChart(rawPayload, options = {}) {
+  renderChartUnit(rawPayload);
   if (!rawPayload?.nodes?.length || !rawPayload?.links?.length) {
     chart.className = "chart empty-state";
     chart.style.height = "";
