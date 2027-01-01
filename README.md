@@ -67,7 +67,7 @@ Written plainly, because the demo is public and people will check:
 
 - **Ethereum works.** The other EVM chains (Polygon, BNB Smart Chain, Arbitrum, Base) are wired through the same registry but have not been run against live RPC beyond a smoke test. Treat them as untested.
 - **TRON works, TRC-20 only.** USDT and other TRC-20 tokens are traced from a wallet address. TRC-721 (NFT) transfers are not read, and a token contract as the trace root returns nothing: on TRON the trace starts from a wallet. See [TRON](#tron).
-- **Block ranges are capped at 5 blocks by default** (`MAX_BLOCK_RANGE`). Wider ranges need a paid RPC plan; the cap is there so a demo request cannot burn a month of quota. Raise it deliberately. The native read is not a log query and is not held to that cap: it is bounded by `NATIVE_MAX_BLOCKS` (2,000) and by `NATIVE_MAX_DEPTH` (one hop past the traced wallet).
+- **The public deployment caps block ranges at 5 blocks** (`MAX_BLOCK_RANGE`; the code default is 400, the deployment sets 5). Wider ranges need a paid RPC plan; the cap is there so a demo request cannot burn a month of quota. Raise it deliberately. The native read is not a log query and is not held to that cap: it is bounded by `NATIVE_MAX_BLOCKS` (2,000) and by `NATIVE_MAX_DEPTH` (one hop past the traced wallet).
 - **Native ETH is read, not inferred.** A window with no token transfer at all is re-read for the chain's own coin: normal and internal transactions from the public explorer, Alchemy, then Etherscan, cached per address and window. Every row is marked `NATIVE` and prints as `ETH (native)`, so a reader can tell it from a token transfer. Mixed windows read the traced wallet's own coin as well, one address and no expansion, because a window that moved both used to hide the coin leg entirely: Bybit's ETH was 78% of its loss and never appeared. That read covers the traced wallet only, so on such a case the coin legs of the other wallets are not read and a value total is a floor rather than a whole. `NATIVE_READ_ROOT_WHEN_TOKENS` turns it off.
 - **The demo is demo-grade.** Render free tier sleeps after idle, saved cases and watchlists are locked on the public instance, and anything stored may be wiped.
 - **The risk model is provisional** and the app says so wherever a score appears. See the next section.
@@ -214,7 +214,7 @@ A first request on TRON, which needs no RPC key at all:
 - Free tier: the instance sleeps when nobody is using it. The first load can take a minute, and a request may time out while it wakes.
 - The demo banner on the page is not decoration: the instance is shared, analyses are not private, and stored data can be wiped.
 - Cases, watchlists and complaint reports are switched off there. Run it locally to use those.
-- Block ranges are capped at 5 blocks on the EVM chains, so pick a window where something happened.
+- Block ranges are capped at 5 blocks on the EVM chains by the deployment's `MAX_BLOCK_RANGE`, not by the code: the same build run locally reads 400, so pick a window where something happened.
   TRON keeps its own default of 50,000 blocks, which is a bit under two days at three seconds a block.
 
 ## API
