@@ -2867,13 +2867,21 @@ function chartSize() {
 }
 
 function linkTooltip(edge) {
-  // A hash with nothing in front of it read as the token's contract, and the
-  // placeholder TKN-000000 read as its name. Both were wrong: the name is the one
-  // the caption under the canvas uses, and a hash on its own line says what it is.
+  // The name is the edge's own token, not the case's unit: an edge that carried
+  // BSIDE must not be labelled with the fungible token the case is about, which is
+  // the same mistake the value rows stopped making. A non-fungible edge is counted
+  // in units, never printed as an amount.
+  const standard = String(edge.asset_standard || "").toUpperCase();
+  const units = standard === "ERC721" || standard === "TRC721";
+  const symbol = String(edge.token || "");
+  const named = symbol && !looksPlaceholderToken(symbol) ? symbol : String(state.amountUnitName || "");
+  const amount = units
+    ? `${edge.count || 1}${named ? ` ${named}` : ""} (ERC-721 units)`
+    : `${formatAmount(edge.amount ?? edge.value)}${named ? ` ${named}` : ""}`;
+  // A hash on its own line says what it is: without the label it read as the
+  // token's contract, which it is not.
   const tx = edge.txHashes?.length ? edge.txHashes.slice(0, 5).map((hash) => `Tx: ${hash}`).join("\n") : "";
-  const unit = state.amountUnitName || (looksPlaceholderToken(edge.token) ? "" : String(edge.token || ""));
-  const token = unit ? `${unit} ` : "";
-  return `${token}${formatAmount(edge.amount ?? edge.value)}\nTransfers: ${edge.count}${tx ? `\n${tx}` : ""}`;
+  return `${amount}\nTransfers: ${edge.count}${tx ? `\n${tx}` : ""}`;
 }
 
 function nodeTooltip(item) {
