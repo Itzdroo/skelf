@@ -265,6 +265,59 @@ def corpus_to_case(row: dict, *, rpc_url: str) -> tuple[dict | None, str]:
     }, ""
 
 
+def _etherscan_logs(params: dict, key: str, tries: int = 4) -> dict:
+    """eth_getLogs through Etherscan's free logs module, shaped like an RPC answer.
+
+    The public RPCs refuse a day-wide log read - 403 after one chunk on two of
+    them, "rpc_call_failed" on a third - and the product's Blockscout chain reads
+    one address's history, not a block range. Etherscan answers the range
+    question on its free tier, so the harness asks it the same question in the
+    same shape and the walk does not care which answered.
+    """
+
+    import time as _time
+    import urllib.parse
+    import urllib.request
+
+    query = {
+        "chainid": "1",
+        "module": "logs",
+        "action": "getLogs",
+        "fromBlock": str(int(params["fromBlock"], 16)),
+        "toBlock": str(int(params["toBlock"], 16)),
+        "apikey": key,
+    }
+    if params.get("address"):
+        query["address"] = params["address"]
+    topics = list(params.get("topics") or [])
+    for index, topic in enumerate(topics[:4]):
+        if topic:
+            query[f"topic{index}"] = topic
+    url = "https://api.etherscan.io/v2/api?" + urllib.parse.urlencode(query)
+    last: dict = {"error": {"message": "unreachable"}}
+    for attempt in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url), timeout=30) as response:
+                payload = json.loads(response.read())
+        except Exception as exc:
+            last = {"error": {"message": f"{type(exc).__name__}: {exc}"}}
+            _time.sleep(1.5 * (attempt + 1))
+            continue
+        status = str(payload.get("status", ""))
+        message = str(payload.get("message") or "")
+        if status == "1":
+            return {"result": payload.get("result") or []}
+        if "no logs" in message.lower() or "no records" in message.lower():
+            # An answer of "nothing here" is an answer, not a refusal.
+            return {"result": []}
+        if "rate" in message.lower() or "too many" in message.lower():
+            last = {"error": {"message": message}}
+            _time.sleep(2.0 * (attempt + 1))
+            continue
+        return {"error": {"message": message or str(payload.get("result"))[:120]}}
+    return last
+
+
 def _rpc(url: str, method: str, params: list, *, tries: int = 4) -> dict:
     """One read, retried through a rate limit instead of being read as empty.
 
@@ -275,6 +328,14 @@ def _rpc(url: str, method: str, params: list, *, tries: int = 4) -> dict:
 
     import time as _time
     import urllib.request
+
+    if url.startswith("etherscan"):
+        key = os.getenv("ETHERSCAN_API_KEY", "").strip()
+        if not key:
+            return {"error": {"message": "no ETHERSCAN_API_KEY in the environment"}}
+        if method == "eth_getLogs":
+            return _etherscan_logs(params[0], key, tries=tries)
+        return {"error": {"message": f"etherscan mode cannot answer {method}"}}
 
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
     last: dict = {"error": {"message": "unreachable"}}
