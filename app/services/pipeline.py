@@ -43,7 +43,16 @@ from app.services.etherscan import EtherscanClient
 from app.services.feature_store import FeatureStore
 from app.services.graph_builder import GraphConstructionFactory
 from app.services.heuristics import ForensicsHeuristicsEngine
-from app.services.ml import MlRiskEngine, ranking_supported
+# The ranking model lives in a private package. This import is deliberately
+# unguarded: a build without it must fail to start, never fall back to serving a
+# case with no ranking at all.
+try:
+    from skelf_ml import MlRiskEngine, ranking_supported
+except ImportError as exc:  # pragma: no cover - a broken build, not a case
+    raise RuntimeError(
+        "skelf_ml is not installed: this build has no ranking model, and a case "
+        "is never served without one. Install the private package (see README)."
+    ) from exc
 from app.services.native_transfers import ChainNativeProvider, NativeTransferCache, NativeTransferProvider
 from app.services.tron_native import TronNativeProvider
 from app.services.wallet_history import HistoryBudget, WalletHistoryCache, WalletHistoryProvider

@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from app.services.caveat import SHIPPED_CAVEAT
+from skelf_ml import MODEL_PATH
 
 from pdf_text import extract_pages, extract_text
 
@@ -29,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PDF = ROOT / "app" / "static" / "skelf-sample-case-file.pdf"
 APP_JS = ROOT / "app" / "static" / "app.js"
 PAYLOAD = ROOT / "app" / "data" / "sample_case.json"
-ARTIFACT = ROOT / "app" / "data" / "ml" / "risk_model.json"
+ARTIFACT = MODEL_PATH
 
 
 def squash(text: str) -> str:

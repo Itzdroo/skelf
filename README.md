@@ -100,10 +100,10 @@ That address was named in a public Chainabuse report of an advance-fee fraud; th
 
 ## The risk model is provisional
 
-The shipped model (`app/data/ml/risk_model.json`, version 0.2.0, trained 2026-12-15) is a logistic model over wallet behaviour. It is a ranking signal, not a probability, and the app prints that line next to every ranked list.
+The shipped model (version 0.2.0, trained 2026-12-15) is a logistic model over wallet behaviour. It ships as the private `skelf_ml` package, installed at build time; the public tree has no ranking code and the app refuses to start without it. It is a ranking signal, not a probability, and the app prints that line next to every ranked list.
 
 - Trained on 147 wallets from the public ScamSniffer scam and phishing blacklist against 135 ordinary wallets whose activity spread was matched to theirs, rebuilt from public Blockscout transfer history.
-- Held-out ROC AUC 0.872, PR AUC 0.904, on 84 held-out Ethereum wallets; both are upper bounds, because the busiest wallets were dropped when their history ran past the fetch page cap and the ones dropped were mostly ordinary. Full metrics and the limits in [`app/data/ml/MODEL_CARD.md`](app/data/ml/MODEL_CARD.md).
+- Held-out ROC AUC 0.872, PR AUC 0.904, on 84 held-out Ethereum wallets; both are upper bounds, because the busiest wallets were dropped when their history ran past the fetch page cap and the ones dropped were mostly ordinary. Full metrics and the limits are in the model card inside the private package.
 - It has been tested against two sources it never saw (Etherscan hack-alert tags, the OFAC sanctions list, both Ethereum address lists) and puts those wallets in its high band about eleven and nine times as often as ordinary wallets, though less often than its own scam class: evidence that the behaviour carries to Ethereum wallets it has not seen, rather than confirmation.
 - It will flag a legitimate wallet that moves value straight through, such as a trader or a bridge user, as suspicious. The sample is small and the negative class is assumed benign, not verified.
 - The caveat text ships inside the model artifact, so the API note and the on-screen note always belong to the model that is actually loaded.
@@ -111,6 +111,17 @@ The shipped model (`app/data/ml/risk_model.json`, version 0.2.0, trained 2026-12
 ## Run it locally
 
 Python 3.10 or newer, and an RPC URL with `eth_getLogs` (an Alchemy, Infura or QuickNode endpoint).
+
+**The ranking model is not in this repository.** It ships as a private package, `skelf-ml`, and the
+app refuses to start without it rather than serve a case with no ranking. A clone of this repository
+alone therefore imports and then stops at startup with a message saying so. Running it needs a
+read-only token for that private repository:
+
+```bash
+pip install "skelf-ml @ git+https://<token>@github.com/Itzdroo/skelf-ml.git"
+```
+
+The deployed service at <https://skelf.onrender.com> runs with the package installed.
 
 ```bash
 git clone https://github.com/Itzdroo/skelf.git
@@ -130,8 +141,12 @@ With Docker:
 
 ```bash
 export ETHEREUM_RPC_URL="https://eth-mainnet.g.alchemy.com/v2/YOUR_KEY"
+export SKELF_ML_TOKEN="<read-only token for Itzdroo/skelf-ml>"
 docker compose up --build
 ```
+
+The image installs the private package from a pinned commit, so `SKELF_ML_TOKEN` is required at
+build time; the build stops with a message naming it if the token is missing.
 
 Settings are environment variables, read at startup. `.env.example` lists every one of them with a
 note on what it is for; copy it to `.env` and fill in what you have:

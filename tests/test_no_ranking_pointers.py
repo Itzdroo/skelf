@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 from app.models.schemas import DecodedTransferEvent
 from app.services.graph_builder import GraphConstructionFactory
-from app.services.ml import ranking_supported
+from skelf_ml import ranking_supported
 from app.services.pipeline import exit_hop_highlight
 from app.services.reporting import UseCaseReportBuilder
 

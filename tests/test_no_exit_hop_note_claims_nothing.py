@@ -6,12 +6,12 @@ scored. The note said "the ranking covers the whole case instead" over an empty
 table.
 """
 
-from app.services.ml.engine import _note
+from skelf_ml.engine import MODEL_PATH, _note
 from pathlib import Path
 
-from app.services.ml.model import RiskModel
+from skelf_ml.model import RiskModel
 
-ARTIFACT = Path(__file__).resolve().parents[1] / "app" / "data" / "ml" / "risk_model.json"
+ARTIFACT = MODEL_PATH
 
 
 def test_no_exit_hop_and_no_ranking_says_so():

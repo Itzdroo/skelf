@@ -97,7 +97,7 @@ def test_the_fallback_sentence_says_the_order_moves_too() -> None:
 
     import inspect
 
-    from app.services.ml.engine import MlRiskEngine
+    from skelf_ml.engine import MlRiskEngine
 
     source = inspect.getsource(MlRiskEngine.assess)
     assert "the order can move with them" in source, "the fallback note does not say the order moves"

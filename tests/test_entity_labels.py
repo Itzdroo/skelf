@@ -206,7 +206,7 @@ def test_an_exchange_hot_wallet_never_reaches_the_lists_the_page_renders() -> No
 
     from app.models.schemas import DecodedTransferEvent
     from app.services.graph_builder import GraphConstructionFactory
-    from app.services.ml.engine import MlRiskEngine
+    from skelf_ml.engine import MlRiskEngine
 
     binance = "0x28c6c06298d514db089934071355e5743bf21d60"
     victim = "0x1111111111111111111111111111111111111111"

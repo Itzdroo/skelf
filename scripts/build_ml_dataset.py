@@ -1,14 +1,14 @@
-"""Superseded by the pipeline in ``scripts/ml/``.
+"""Superseded by the pipeline in the private ``skelf-ml`` repository (``scripts/ml/``).
 
 This script used to build and fit the first version of the risk model. The
 pipeline that replaced it is:
 
-    python scripts/ml/sources.py
-    python scripts/ml/dataset.py --stage positives
-    python scripts/ml/dataset.py --stage negatives
-    python scripts/ml/train.py
+    python -m scripts.ml.sources
+    python -m scripts.ml.dataset --stage positives
+    python -m scripts.ml.dataset --stage negatives
+    python -m scripts.ml.train
 
-See ``app/data/ml/README.md``.
+See the README in the private ``skelf-ml`` repository.
 """
 
 from __future__ import annotations
