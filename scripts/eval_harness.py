@@ -130,6 +130,7 @@ ABSENCE_CAUSES = {
 }
 
 EXACT_WINDOW_BLOCKS = 200
+PACE_SECONDS = 0.6
 
 
 def corpus_to_case(row: dict, *, rpc_url: str) -> tuple[dict | None, str]:
@@ -299,6 +300,13 @@ def find_root_activity(url: str, root: str, start: int, end: int, *, step: int =
     chunks = 0
     for block in range(int(start), int(end) + 1, step):
         chunks += 1
+        if chunks > 1 and PACE_SECONDS:
+            # Two reads per chunk, fifteen chunks a day: without a pause the
+            # provider throttles the log method and the walk reads as a day with
+            # no activity. Slower and right beats fast and empty.
+            import time as _time
+
+            _time.sleep(PACE_SECONDS)
         firsts: list[int] = []
         for topics in (from_topic, to_topic):
             result = _rpc(url, "eth_getLogs", [{
