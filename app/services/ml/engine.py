@@ -359,7 +359,14 @@ class MlRiskEngine:
         # equal - a row here is a candidate, not a finding.
         scored_from_receipts = False
         if not scored and profile == "incident_response":
-            for address, hops in eligible:
+            # `eligible` holds only the wallets downstream of the exit hop, and
+            # the case that reaches this branch is the one where nothing is
+            # downstream. The candidates are every scored wallet the case holds,
+            # with the same exclusions the ranking already applies.
+            for address in profiles:
+                if address in excluded:
+                    continue
+                hops = None
                 profile_row = profiles[address]
                 score, drivers = self.model.score(profile_row.features)
                 scored.append(

@@ -380,6 +380,8 @@ def score_case(row: dict, case: dict, trained: set[str]) -> dict:
     # and the two must not be reported as the same thing.
     recipients = {str(entry.get("address", "")).lower(): entry for entry in row.get("recipients") or []}
     in_recipients = [address for address in named if address in recipients]
+    scores = [round(float(entry.get("score") or 0.0), 6) for entry in order]
+    tie_max = max((scores.count(value) for value in set(scores)), default=0)
     found = [(by_address[address]["rank"], address) for address in named if address in by_address]
     best_rank, best_address = min(found) if found else (None, None)
     explanation = ""
@@ -394,6 +396,7 @@ def score_case(row: dict, case: dict, trained: set[str]) -> dict:
         "in_top_25": bool(best_rank is not None and best_rank <= 25),
         "ranking_kind": row.get("ranking_kind", "none"),
         "ranking_note": row.get("ranking_note", ""),
+        "tie_size_largest": tie_max,
         "attacker_in_graph": any(bool(hit.get("in_graph")) for hit in row.get("known_bad") or []),
         "attacker_is_exit_hop": any(bool(hit.get("is_exit_hop")) for hit in row.get("known_bad") or []),
         "attacker_in_recipients": bool(in_recipients),
