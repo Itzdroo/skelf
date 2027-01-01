@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -134,6 +135,26 @@ ABSENCE_CAUSES = {
     "rekt:thorchain3": "window or asset class: no transfer touching the root in the stated block or 6,000 blocks after it",
 }
 
+# One public endpoint per chain, so a case can be resolved and traced on the chain
+# it was published on rather than only on Ethereum. Each row records which one
+# answered.
+CHAIN_RPC = {
+    "ethereum": "https://ethereum-rpc.publicnode.com",
+    "bsc": "https://bsc-rpc.publicnode.com",
+    "polygon": "https://polygon-bor-rpc.publicnode.com",
+    "arbitrum": "https://arbitrum-one-rpc.publicnode.com",
+    "avalanche": "https://avalanche-c-chain-rpc.publicnode.com",
+    "optimism": "https://mainnet.optimism.io",
+}
+CHAIN_RPC_ENV = {
+    "ethereum": "ETHEREUM_RPC_URL",
+    "bsc": "BSC_RPC_URL",
+    "polygon": "POLYGON_RPC_URL",
+    "arbitrum": "ARBITRUM_RPC_URL",
+    "avalanche": "AVALANCHE_RPC_URL",
+    "optimism": "OPTIMISM_RPC_URL",
+}
+
 EXACT_WINDOW_BLOCKS = 200
 PACE_SECONDS = 1.5
 
@@ -191,10 +212,11 @@ def corpus_to_case(row: dict, *, rpc_url: str) -> tuple[dict | None, str]:
                 "root_is_contract": None,
             }, ""
     if block is None:
-        if chain != "ethereum":
+        chain_url = CHAIN_RPC.get(chain, "")
+        if not chain_url:
             return None, f"day-level window on {chain}: no block resolution configured for this chain"
-        day_start = block_at(rpc_url, str(row.get("window_start_utc") or ""))
-        day_end = block_at(rpc_url, str(row.get("window_end_utc") or ""))
+        day_start = block_at(chain_url, str(row.get("window_start_utc") or ""))
+        day_end = block_at(chain_url, str(row.get("window_end_utc") or ""))
         if day_end <= day_start:
             day_end = day_start + 7_200
         activity = find_root_activity(rpc_url, root, day_start, day_end)
@@ -644,7 +666,12 @@ def main(argv: list[str] | None = None) -> int:
             if case is None:
                 skipped.append({"id": row.get("case_id"), "bucket": bucket, "why": problem})
                 continue
-            case["read_provider"] = (args.rpc_url or "").split("//")[-1].split("/")[0]
+            chain_name = str(case.get("chain") or "ethereum")
+            endpoint = CHAIN_RPC.get(chain_name, args.rpc_url)
+            env_name = CHAIN_RPC_ENV.get(chain_name)
+            if env_name and endpoint:
+                os.environ[env_name] = endpoint
+            case["read_provider"] = (endpoint or "").split("//")[-1].split("/")[0]
             built.append(case)
         rows: dict[str, dict] = {}
         for case in built:
