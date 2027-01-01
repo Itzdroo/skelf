@@ -118,8 +118,13 @@ def enable_shadow_tron() -> None:
     """
 
     from app.services import pipeline as pipeline_module
+    from app.services.ml import engine as engine_module
 
+    # Two places ask the question: the pipeline decides whether to build a
+    # ranking at all, and the engine refuses the chain itself. Patching only the
+    # first left TRON unranked and the shadow measured nothing.
     pipeline_module.ranking_supported = lambda chain: True
+    engine_module.ranking_supported = lambda chain: True
 
 
 # Why the attacker never entered the trace, where it has been established by hand
@@ -149,6 +154,42 @@ def corpus_to_case(row: dict, *, rpc_url: str) -> tuple[dict | None, str]:
     if block is None and moment and chain == "ethereum":
         block = block_at(rpc_url, moment)
     policy: dict = {}
+    if chain == "tron" and block is None:
+        client = _tron_client()
+        if moment:
+            block = tron_block_at(client, moment)
+        else:
+            day_start = tron_block_at(client, str(row.get("window_start_utc") or ""))
+            day_end = tron_block_at(client, str(row.get("window_end_utc") or "")) if row.get("window_end_utc") else day_start + 28_800
+            activity = tron_find_root_activity(client, root, day_start, day_end)
+            policy = {
+                "kind": "whole day walked on TRON, first root transfer",
+                "day_start_block": day_start,
+                "day_end_block": day_end,
+                "chunks_read": activity["chunks_read"],
+                "day_covered": activity["covered"],
+            }
+            if activity["first_block"] is None:
+                return None, (f"no evidence in window: the root shows no token transfer anywhere in the "
+                              f"TRON incident day ({day_start}-{day_end}, {activity['chunks_read']} chunks read)")
+            start = activity["first_block"]
+            end = start + EXACT_WINDOW_BLOCKS
+            return {
+                "id": str(row.get("case_id")),
+                "chain": chain,
+                "root": root,
+                "from_block": int(start),
+                "to_block": int(end),
+                "depth": 2,
+                "known_bad": [{"address": str(row.get("attacker_address") or "").strip(), "what": "named attacker",
+                               "source": str(row.get("source_url") or "")}],
+                "source": str(row.get("source_url") or ""),
+                "attribution_confidence": str(row.get("attribution_confidence") or ""),
+                "shadow": True,
+                "window_source": "day walked to the root's first TRON transfer",
+                "window_policy": policy,
+                "root_is_contract": None,
+            }, ""
     if block is None:
         if chain != "ethereum":
             return None, f"day-level window on {chain}: no block resolution configured for this chain"
@@ -320,6 +361,45 @@ def find_root_activity(url: str, root: str, start: int, end: int, *, step: int =
                 firsts.append(int(log.get("blockNumber", "0x0"), 16))
         if firsts:
             return {"first_block": min(firsts), "chunks_read": chunks, "covered": True, "reason": ""}
+    return {"first_block": None, "chunks_read": chunks, "covered": True, "reason": ""}
+
+
+def _tron_client():
+    """The product's own TRON client, so the harness reads what the product reads."""
+
+    from app.core.config import Settings
+    from app.services.tron_client import TronClient
+
+    settings = Settings()
+    return TronClient(settings, api_url=settings.tron_api_url)
+
+
+def tron_block_at(client, moment: str) -> int:
+    """The first TRON block at or after a UTC moment, resolved against the chain."""
+
+    from datetime import datetime, timezone
+
+    target = int(datetime.fromisoformat(moment.strip()).replace(tzinfo=timezone.utc).timestamp())
+    low, high = 1, int(client.resolve_block_range(1, "latest")[1])
+    while low < high:
+        mid = (low + high) // 2
+        if client.get_block_timestamp(mid) < target:
+            low = mid + 1
+        else:
+            high = mid
+    return low
+
+
+def tron_find_root_activity(client, root: str, start: int, end: int, *, step: int = 2000) -> dict:
+    """The first TRON block in a day where the root moved or received a token."""
+
+    chunks = 0
+    for block in range(int(start), int(end) + 1, step):
+        chunks += 1
+        for log in client.get_transfer_logs_for_participant(root, block, min(block + step - 1, int(end))):
+            number = log.get("blockNumber")
+            if number is not None:
+                return {"first_block": int(number), "chunks_read": chunks, "covered": True, "reason": ""}
     return {"first_block": None, "chunks_read": chunks, "covered": True, "reason": ""}
 
 

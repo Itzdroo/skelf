@@ -133,6 +133,10 @@ def run_case(case: dict, *, rpc_url: str, native_root: bool, widen: int,
                               contract_blocks=contract_blocks)
     flow = FlowAnalyzer(settings)
     request = AnalyzeRequest(
+        # The chain was left out, so a TRON root was validated as an Ethereum
+        # address and refused before the trace began. The harness measures TRON
+        # in shadow, and it cannot measure what it cannot ask for.
+        chain=case.get("chain", "ethereum"),
         target=case["root"],
         from_block=int(case["from_block"]),
         to_block=to_block,
