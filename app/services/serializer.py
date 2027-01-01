@@ -4,6 +4,8 @@ from collections.abc import Iterable
 
 import networkx as nx
 
+from app.core.addressing import address_key
+
 from app.models.schemas import AnomalyFinding, AnalysisMetadata, GraphLink, GraphNode, SankeyPayload, UseCaseReport
 from app.services.conservation import display_name
 
@@ -162,9 +164,13 @@ def build_cctv_graph(
 
     visible_graph = nx.MultiDiGraph()
     wallet_nodes_added: set[str] = set()
+    # The drawn graph is built from the transfers themselves, so it has to settle
+    # each wallet's spelling the same way the traced graph did. Two spellings of
+    # one wallet drew two nodes, and the canvas showed a wallet twice.
+    spelling = {address_key(str(node)): str(node) for node in graph.nodes}
     for transfer in visible_events:
-        source_wallet = transfer["from_address"]
-        target_wallet = transfer["to_address"]
+        source_wallet = spelling.get(address_key(transfer["from_address"]), transfer["from_address"])
+        target_wallet = spelling.get(address_key(transfer["to_address"]), transfer["to_address"])
         tx_node_id = transaction_node_id(transfer["tx_hash"], transfer.get("log_index", 0))
 
         add_wallet_node(visible_graph, graph, source_wallet, suspicious_wallets)
