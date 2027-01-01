@@ -392,9 +392,27 @@ def case_account(request: Request) -> dict[str, Any]:
     )
 
 
+SAVE_PROMISE_DEMO = (
+    "It is saved to your account and only you can read it. On this shared demo the store is not guaranteed: "
+    "a deploy can wipe saved cases."
+)
+SAVE_PROMISE_REAL = "It is saved to your account until you delete it, and only you can read it."
+
+
 @router.get("/demo-status")
-def demo_status(request: Request) -> dict[str, bool]:
-    return {"public_demo": request.app.state.settings.public_demo}
+def demo_status(request: Request) -> dict[str, object]:
+    """What this instance is, and what saving means on it.
+
+    The panel and the API's refusal used to describe the same fact in two
+    different sentences on one screen. The sentence now comes from here, so the
+    page prints the server's words rather than its own opinion of them.
+    """
+
+    public_demo = bool(request.app.state.settings.public_demo)
+    return {
+        "public_demo": public_demo,
+        "save_promise": SAVE_PROMISE_DEMO if public_demo else SAVE_PROMISE_REAL,
+    }
 
 
 @router.post("/signup", status_code=201)

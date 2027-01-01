@@ -631,9 +631,14 @@ async function offerToSaveCase() {
   if (copy) {
     // One fact, one sentence. The panel, the demo banner and the API used to
     // make three different promises about the same store on the same screen.
-    const promise = window.skelfCopy
-      ? window.skelfCopy.savePromise({ publicDemo: Boolean(window.skelfDemo && window.skelfDemo.publicDemo) })
-      : "It is saved to your account until you delete it, and only you can read it.";
+    // The server's sentence when it has one: the panel and the API's refusal are
+    // two surfaces describing one fact, and they disagreed on the same screen.
+    const served = String((window.skelfDemo && window.skelfDemo.save_promise) || "").trim();
+    const promise = served
+      ? served
+      : window.skelfCopy
+        ? window.skelfCopy.savePromise({ publicDemo: Boolean(window.skelfDemo && window.skelfDemo.publicDemo) })
+        : "It is saved to your account until you delete it, and only you can read it.";
     copy.textContent = signedIn
       ? `This trace is not saved yet. ${promise}`
       : `This trace is not saved. Sign in and it is kept on your account. ${promise}`;

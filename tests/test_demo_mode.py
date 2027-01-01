@@ -21,8 +21,16 @@ def normal_client(monkeypatch, tmp_path):
 
 
 def test_demo_status_reports_mode(demo_client, normal_client):
-    assert demo_client.get("/api/demo-status").json() == {"public_demo": True}
-    assert normal_client.get("/api/demo-status").json() == {"public_demo": False}
+    # The endpoint now also carries the sentence about what saving means on this
+    # instance, so the panel and the API's refusal cannot describe one fact in
+    # two different ways on the same screen.
+    demo = demo_client.get("/api/demo-status").json()
+    real = normal_client.get("/api/demo-status").json()
+    assert demo["public_demo"] is True
+    assert real["public_demo"] is False
+    assert "a deploy can wipe saved cases" in demo["save_promise"]
+    assert "until you delete it" in real["save_promise"]
+    assert demo["save_promise"] != real["save_promise"]
 
 
 def test_stateful_endpoints_blocked_in_demo(demo_client):
