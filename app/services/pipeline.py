@@ -61,6 +61,27 @@ logger = logging.getLogger(__name__)
 DECODE_PRIORITY_THRESHOLD = 200
 
 
+def _decode_priority(log: dict[str, Any], root: str) -> tuple[int, int]:
+    """What to decode first when the budget cannot cover every log.
+
+    The root's own transfers come first, always, because they are what the exit
+    hop is chosen from: order them by value and a cut keeps the big transfers and
+    drops a small early one, which moves the exit hop from one asset to another
+    between runs of the same case - measured on WazirX, where a 4.1 GNO transfer
+    at block 20331573 and a 15,298 ETH transfer at 20331578 took turns being named.
+    Everything else is decoded largest first, so a cut keeps the money.
+    """
+
+    root_key = str(root).lower()
+    topics = log.get("topics") or []
+    neighbours = []
+    for topic in topics[1:3]:
+        text = str(topic).removeprefix("0x")
+        if len(text) == 64:
+            neighbours.append("0x" + text[-40:].lower())
+    return (0 if root_key in neighbours else 1, -_transfer_value_of(log))
+
+
 def _transfer_value_of(log: dict[str, Any]) -> int:
     try:
         return int(str(log.get("data", "0x0")), 16)
@@ -68,7 +89,63 @@ def _transfer_value_of(log: dict[str, Any]) -> int:
         return 0
 
 
-def exit_hop_highlight(hop, *, ranking_available: bool = True, native: bool = False) -> str:
+def _asset_total(value: float) -> str:
+    """An amount a reader can check at a glance: no exponent, no false precision."""
+
+    if abs(value) >= 1000:
+        return f"{value:,.0f}"
+    return f"{value:,.6g}"
+
+
+def _hop_totals(events, *, target: str, destination: str) -> dict:
+    """What left the traced wallet for this destination inside the window.
+
+    Per asset, in the asset's own units, because this repository carries no price
+    source: comparing a GNO amount with a SHIB amount would be comparing units.
+
+    Two facts are picked out of it. The largest by token amount is what a reader
+    recognises as the money that left - on WazirX, 5.43 trillion SHIB against a
+    published 5.43 trillion - and the sentence says "by token amount" rather than
+    implying a value comparison it cannot make. The most transferred is the asset
+    the window is mostly made of, which is a different and also useful fact.
+
+    Neither is `dominant_token`: that counts transfers across the whole case and
+    breaks ties arbitrarily, so on a window with two hundred single-transfer
+    assets it returns whichever tie it met first. Here the set is only what the
+    traced wallet sent to one destination, so an airdrop cannot inflate it - an
+    airdrop arrives, it is not paid out by the victim.
+    """
+
+    totals: dict[str, list[float]] = {}
+    target_key = str(target).lower()
+    destination_key = str(destination).lower()
+    for event in events:
+        if event.from_address.lower() != target_key or event.to_address.lower() != destination_key:
+            continue
+        row = totals.setdefault(event.token_symbol or "?", [0.0, 0])
+        row[0] += float(event.amount)
+        row[1] += 1
+    if not totals:
+        return {"assets": 0, "transfers": 0, "largest": None, "most_transferred": None}
+    largest = max(totals.items(), key=lambda item: (item[1][0], item[0]))
+    most = max(totals.items(), key=lambda item: (item[1][1], item[1][0], item[0]))
+    return {
+        "assets": len(totals),
+        "transfers": int(sum(values[1] for values in totals.values())),
+        "largest": (largest[0], largest[1][0], int(largest[1][1])),
+        "most_transferred": (most[0], most[1][0], int(most[1][1])),
+    }
+
+
+def exit_hop_highlight(
+    hop,
+    *,
+    ranking_available: bool = True,
+    native: bool = False,
+    events=None,
+    target: str = "",
+    dominant: str = "",
+) -> str:
     """The first highlight: where the funds went first, and what the two lists are.
 
     The two lists start from different places. The value list measures hops
@@ -81,6 +158,12 @@ def exit_hop_highlight(hop, *, ranking_available: bool = True, native: bool = Fa
 
     On a chain the model does not rank there is no second list, so the pointer
     goes to what the case does carry: the rule findings and the exit hop.
+
+    The hop itself is a structural fact - the first destination that is not
+    infrastructure - and it is named by address and block. What left for it is
+    reported per asset, because the first transfer out is not the case: on
+    WazirX the first was 4.1 GNO while the drain was 5.43 trillion SHIB, and a
+    sentence leading with the GNO made a $235M theft read as a rounding error.
     """
 
     where = (
@@ -93,10 +176,39 @@ def exit_hop_highlight(hop, *, ranking_available: bool = True, native: bool = Fa
     # An ERC-721 "amount" is a count of tokens, not a sum of money: the exit-hop
     # block on the same page says so, and this sentence used to call it funds.
     standard = str(getattr(hop, "asset_standard", "") or "").upper()
+    totals = _hop_totals(events, target=target, destination=hop.address) if events else {}
     if standard in {"ERC721", "TRC721"}:
         lead = (
             f"The first asset out left the traced wallet to {hop.address} at block {hop.block_number} "
             f"({hop.amount:g} {coin}). It is one unit of a non-fungible token, not a sum of money. "
+            "The value list below is in value order, with hops counted from the traced wallet"
+        )
+    elif totals and totals["largest"]:
+        # The hop is the structural fact; the number beside it is the largest
+        # amount that left for it, named as an amount and not as a value, then how
+        # many other assets there were. Listing the assets alphabetically made a
+        # two-hundred-million-dollar theft read as a column of dust, and put the
+        # one figure a buyer checks inside "and 194 other assets".
+        symbol, amount, count = totals["largest"]
+        others = totals["assets"] - 1
+        tail = f", and {others} other asset{'s' if others != 1 else ''}" if others else ""
+        most_symbol, most_amount, most_count = totals["most_transferred"]
+        busiest = ""
+        if most_symbol != symbol and most_count > 1:
+            busiest = (
+                f" The most transferred was {most_symbol}, in {most_count} transfers"
+                f" ({_asset_total(most_amount)} {most_symbol} in all)."
+            )
+        lead = (
+            f"Funds first left the traced wallet for {hop.address} at block {hop.block_number}. Inside "
+            f"this window that destination received {_asset_total(amount)} {symbol} from the traced wallet, "
+            f"the largest amount that left for it{tail}. Amounts are in each asset's own units"
+            + (
+                f"; {symbol} here is the chain's own coin rather than a token"
+                if native and symbol == hop.token_symbol
+                else ""
+            )
+            + f".{busiest} "
             "The value list below is in value order, with hops counted from the traced wallet"
         )
     else:
@@ -705,7 +817,7 @@ class FlowAnalyzer:
         # order below, so nothing downstream can tell the difference.
         raw_logs = list(ingestion_result.raw_logs)
         if len(raw_logs) > DECODE_PRIORITY_THRESHOLD:
-            raw_logs.sort(key=lambda log: _transfer_value_of(log), reverse=True)
+            raw_logs.sort(key=lambda log: _decode_priority(log, request.target))
         # Every log needs its block's timestamp and its token's name and
         # decimals, and asking for them one at a time inside this loop was 45 of
         # one trace's 67 seconds. They are fetched once, in batches, before the
@@ -978,6 +1090,9 @@ class FlowAnalyzer:
                     payload.ml_risk.exit_hop,
                     ranking_available=ranking_supported(request.chain),
                     native=str(payload.ml_risk.exit_hop.asset_standard or "").upper() == "NATIVE",
+                    events=decoded_events,
+                    target=request.target,
+                    dominant=dominant_token(decoded_events),
                 ),
             )
         if self.settings.cache_enabled and request.use_cache:
