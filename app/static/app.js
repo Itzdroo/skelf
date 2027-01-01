@@ -932,7 +932,34 @@ function renderMlRisk(ml, metadata = {}) {
   caveat.textContent = ml.window_only_note || "";
   caveat.hidden = !ml.window_only_note;
 
-  list.replaceChildren(...(ml.ranking || []).map(renderRankRow));
+  // Where the model cannot separate wallets, the page does not number them. The
+  // order among equal scores is the engine's tie-break, and printing 1..n turns
+  // that into a finding the model never made.
+  const ranking = ml.ranking || [];
+  const tieGroups = window.skelfCopy ? window.skelfCopy.tiedRanks(ranking).groups : [];
+  const bandAt = new Map();
+  tieGroups.forEach((ranks) => bandAt.set(ranks[0], ranks));
+  const ordered = [];
+  ranking.forEach((row, position) => {
+    const rank = position + 1;
+    const band = bandAt.get(rank);
+    if (band) {
+      const note = document.createElement("li");
+      note.className = "rank-heading rank-band-note";
+      note.textContent = `Indistinguishable to the model: ${band.length} wallets on the same score, shown in no order.`;
+      ordered.push(note);
+    }
+    const rendered = renderRankRow(row);
+    if (band) {
+      // Every row in the band loses its number, so nothing in the band reads as
+      // first, second or third.
+      const index = rendered.querySelector(".rank-index");
+      if (index) index.textContent = "\u2013";
+      rendered.classList.add("rank-tied");
+    }
+    ordered.push(rendered);
+  });
+  list.replaceChildren(...ordered);
   // The band is a false-positive budget, not a severity grade: five rows can all
   // read "high risk" and still be in an order. The line says where the order
   // comes from, and it uses the share the caveat already prints rather than a
@@ -1005,15 +1032,9 @@ function renderMlRisk(ml, metadata = {}) {
     provisional.textContent = ranked && ml.provisional ? PROVISIONAL_SENTENCE : "";
     // A page that numbers wallets 1 to 7 where the model cannot separate them is
     // the same defect as a sentence that names a token the payload does not have.
-    if (ranked && window.skelfCopy) {
-      const ties = window.skelfCopy.tiedRanks(ml.ranking || []);
-      if (ties.sentence) {
-        const note = document.createElement("p");
-        note.className = "rank-tie-note";
-        note.textContent = ties.sentence;
-        provisional.after(note);
-      }
-    }
+    // The band note is printed beside the rows that lost their numbers, by the
+    // same code that removed them, so the disclosure and the numbers change
+    // together rather than one before the other.
     provisional.hidden = !(ranked && ml.provisional);
     // The share that qualifies "high risk" belongs beside the sentence that says
     // to read the order, not 1,400px below it in the panel. Same element, moved.

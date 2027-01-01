@@ -1128,3 +1128,15 @@ html[data-theme="editorial"] .owner-panel {
 .case-outcome-status {
   color: var(--muted);
 }
+
+/* A band of wallets the model cannot separate: no order inside it, so the rows
+   lose their numbers and share one heading. */
+.rank-band-note {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 6px 0 2px;
+}
+
+.rank-tied .rank-index {
+  color: var(--muted);
+}
