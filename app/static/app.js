@@ -2999,6 +2999,15 @@ function buildExportPackage(payload) {
     // travels inside it: ml_risk.note carries the model's own words about what a
     // score is and is not, so the list can never arrive without them.
     ml_risk: payload.ml_risk,
+    // And so do the two things behind that ranking, which the file used to drop.
+    // value_read is what the decoder read per asset, and wallet_features is the
+    // per-wallet input each score was computed from; without them a reader can
+    // see the order and not check it. The methods page promises exactly this -
+    // the per-feature contributions behind each score are meant to be checkable -
+    // and a file that carries the judgement while withholding its inputs breaks
+    // that promise in the one artifact a buyer hands to someone else.
+    value_read: payload.value_read,
+    wallet_features: payload.wallet_features,
   };
 }
 

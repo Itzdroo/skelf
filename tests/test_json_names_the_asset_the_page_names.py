@@ -96,3 +96,21 @@ def test_the_provisional_figure_says_where_it_came_from() -> None:
         assert "7.3%" in text
     assert "30 December 2026" in app_js
     assert "not a figure this case produced" in app_js
+
+
+def test_the_exported_file_carries_what_the_ranking_was_computed_from() -> None:
+    """The case file is handed to someone else; it must let them check the order.
+
+    buildExportPackage whitelisted eleven fields and dropped value_read and
+    wallet_features, so the exported file carried the ranking and not its inputs.
+    """
+
+    from pathlib import Path
+
+    app_js = (Path(__file__).resolve().parents[1] / "app" / "static" / "app.js").read_text()
+    start = app_js.index("function buildExportPackage")
+    end = app_js.index("function buildReportHtml")
+    body = app_js[start:end]
+    assert "value_read: payload.value_read" in body
+    assert "wallet_features: payload.wallet_features" in body
+    assert "ml_risk: payload.ml_risk" in body
