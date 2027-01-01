@@ -38,6 +38,68 @@ FROZEN_SET = Path(__file__).resolve().parents[1] / "app" / "data" / "ml" / "froz
 TOP_N = 5
 
 
+EVM_CHAINS = {"ethereum", "bsc", "polygon", "optimism", "arbitrum", "avalanche"}
+CORPUS_FIELDS = (
+    "case_id", "name", "chain", "victim_root_address", "attacker_address",
+    "other_named_attacker_addresses", "incident_date", "window_start_utc", "window_end_utc",
+    "window_precision", "stated_time_or_block", "amount_usd", "source_url", "evidence_quote",
+    "attribution_confidence", "status", "onchain_verified",
+)
+
+
+def load_labelled_corpus(path: Path) -> list[dict]:
+    """The corpus as the mining agent publishes it, row for row.
+
+    The format is fixed: one row per case-chain leg, one labelled positive, no
+    negatives, a source URL and a verbatim quote per row. A row missing either is
+    kept in the file and refused by name here, so the corpus cannot quietly grow a
+    case nobody can check.
+    """
+
+    payload = json.loads(Path(path).read_text())
+    rows = payload if isinstance(payload, list) else payload.get("cases") or payload.get("rows") or []
+    return [dict(row) for row in rows if isinstance(row, dict)]
+
+
+def classify(row: dict) -> tuple[str, str]:
+    """Why a row can or cannot be scored, in one bucket each.
+
+    Out of scope is not a miss. An attacker wallet on a chain we cannot trace, or
+    a row with no victim address to trace from, is counted separately and never
+    folded into a rate - a case we could not run says nothing about the ordering.
+    """
+
+    chain = str(row.get("chain") or "").strip().lower()
+    root = str(row.get("victim_root_address") or "").strip()
+    attacker = str(row.get("attacker_address") or "").strip()
+    if not attacker:
+        return "rejected_no_attacker", ""
+    if not str(row.get("source_url") or "").strip():
+        return "rejected_no_source", ""
+    if chain == "tron":
+        return "out_of_scope_tron_no_ranking", "TRON has no fitted model; the ordering there is structural"
+    if chain not in EVM_CHAINS:
+        return f"out_of_scope_chain_{chain or 'unknown'}", "no trace client for this chain"
+    if not root:
+        return "out_of_scope_no_victim_root", "no root address to trace from; attacker-only row"
+    if not str(row.get("stated_time_or_block") or "").strip():
+        return "eligible_day_level_window", "window is a day, not a block range; needs block resolution"
+    return "eligible_exact_window", ""
+
+
+def plan(rows: list[dict]) -> dict:
+    buckets: dict[str, list[str]] = {}
+    for row in rows:
+        bucket, why = classify(row)
+        buckets.setdefault(bucket, []).append(str(row.get("case_id") or row.get("name") or "?"))
+    eligible = sum(len(ids) for name, ids in buckets.items() if name.startswith("eligible"))
+    return {
+        "rows": len(rows),
+        "eligible": eligible,
+        "buckets": {name: {"count": len(ids), "cases": ids[:10]} for name, ids in sorted(buckets.items())},
+    }
+
+
 def training_addresses() -> set[str]:
     """Every address the shipped model was fitted on.
 
@@ -152,13 +214,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--widen", type=int, default=25)
     parser.add_argument("--log-budget", type=int, default=5_000)
     parser.add_argument("--address-budget", type=int, default=400)
+    parser.add_argument("--estimate-seconds", type=int, default=900,
+                        help="the trace-size estimate's own allowance; a published window is larger than a demo one")
+    parser.add_argument("--analysis-timeout", type=int, default=900)
     parser.add_argument("--validate", action="store_true", help="check the corpus and stop")
+    parser.add_argument("--plan", action="store_true",
+                        help="report which corpus rows are eligible and why the rest are not, and stop")
     parser.add_argument("--from-results", type=Path, help="score an existing results file")
     parser.add_argument("--json", type=Path)
     args = parser.parse_args(argv)
 
     payload = json.loads(Path(args.corpus).read_text())
     cases = payload["cases"] if isinstance(payload, dict) else payload
+    if isinstance(cases, list) and cases and "case_id" in cases[0]:
+        print(json.dumps(plan(cases), indent=1))
+        if args.plan or args.validate:
+            return 0
+        parser.error("this corpus format needs block resolution and the run path is not wired to it yet")
     accepted, rejected = validate_corpus(cases)
     trained = training_addresses()
 
@@ -176,9 +248,15 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("name a case with --case, or --all")
         rows = {}
         for case in selected:
+            # A published window is longer than the deployed contract-root cap,
+            # and the harness is measuring the model on the window the case was
+            # published with, not on the first 200 blocks of it.
+            window = int(case["to_block"]) - int(case["from_block"]) + 1
             row = run_case(case, rpc_url=args.rpc_url, native_root=True, widen=args.widen,
-                           estimate_seconds=90, analysis_timeout=180, log_budget=args.log_budget,
-                           address_budget=args.address_budget)
+                           estimate_seconds=args.estimate_seconds,
+                           analysis_timeout=args.analysis_timeout, log_budget=args.log_budget,
+                           address_budget=args.address_budget,
+                           contract_blocks=max(window, 200))
             rows[case["id"]] = row
 
     scored = [score_case(rows[case["id"]], case, trained) for case in accepted if case["id"] in rows]
