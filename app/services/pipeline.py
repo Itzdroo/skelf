@@ -590,7 +590,11 @@ class FlowAnalyzer:
             self.cache.backend,
             bool(settings.database_url),
         )
-        self.cases = CaseStore(settings.persistence_path)
+        # Cases go to the configured database when there is one. A saved case on
+        # an ephemeral disk does not survive the next deploy, and two cases were
+        # saved and gone within minutes tonight.
+        self.cases = CaseStore(settings.persistence_path, database_url=settings.database_url)
+        logger.info("case_store_backend=%s", self.cases.backend)
         # The cursor for a batched walk, in the same file as the case store.
         self.walk_jobs = WalkJobStore(settings.persistence_path)
         self.watchlist = WatchlistStore(settings.persistence_path)

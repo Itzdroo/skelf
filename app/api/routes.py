@@ -35,6 +35,7 @@ from app.core.exceptions import (
 )
 from app.services import quota_guard
 from app.models.schemas import (
+    CaseOutcome,
     AnalysisProfile,
     AnalyzeRequest,
     CaseCreateRequest,
@@ -1147,6 +1148,26 @@ def get_case(
     if record is None:
         raise HTTPException(status_code=404, detail={"message": "Case not found", "details": {"case_id": case_id}})
     return record
+
+
+@router.post("/cases/{case_id}/outcome", response_model=CaseOutcome)
+def record_case_outcome(
+    case_id: str,
+    body: CaseOutcome,
+    analyzer: FlowAnalyzer = Depends(get_analyzer),
+    account: dict[str, Any] = Depends(case_account),
+) -> CaseOutcome:
+    """Record what the case turned out to be.
+
+    The judgement belongs to the person who worked the case, and it is stored
+    with the case rather than in a table of its own: the corpus reads it back
+    beside the trace it describes.
+    """
+
+    stored = analyzer.cases.record_outcome(case_id, str(account["email"]), body)
+    if stored is None:
+        raise HTTPException(status_code=404, detail={"message": "Case not found", "details": {"case_id": case_id}})
+    return stored
 
 
 @router.delete("/cases/{case_id}")

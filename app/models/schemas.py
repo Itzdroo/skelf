@@ -339,6 +339,29 @@ class UseCaseReport(BaseModel):
     report_version: str = "1.1.0"
 
 
+class CaseOutcome(BaseModel):
+    """What a case turned out to be, recorded by the person who worked it.
+
+    Nothing in this product recorded a judgement until now, which is why the risk
+    model can only ever learn from public post-mortems: every case solved in the
+    tool produced data and labelled none of it. This is the smallest honest place
+    for that judgement to go - who was the attacker, who was flagged and was not,
+    and whether the case was decided at all.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    verdict: Literal["solved", "inconclusive"] = "inconclusive"
+    # The wallets the investigator concluded took the money. Not a guess and not
+    # a ranking: a named conclusion.
+    attacker_wallets: list[str] = Field(default_factory=list)
+    # Wallets the tool ranked or flagged that the investigator cleared. These are
+    # the labels a false-positive measurement needs.
+    cleared_wallets: list[str] = Field(default_factory=list)
+    notes: str | None = Field(default=None, max_length=4000)
+    recorded_at: datetime | None = None
+
+
 class AnalysisMetadata(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
