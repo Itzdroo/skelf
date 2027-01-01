@@ -28,7 +28,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from app.services.ml.caveat import PROVISIONAL, SHIPPED_CAVEAT  # noqa: E402
+from app.services.caveat import PROVISIONAL, SHIPPED_CAVEAT  # noqa: E402
 from app.services.ml.features import FEATURE_LABELS, FEATURE_NAMES, FEATURE_SCHEMA_VERSION  # noqa: E402
 from scripts.ml import metrics as M  # noqa: E402
 

@@ -40,7 +40,7 @@ from app.models.schemas import (
     MlWalletRisk,
 )
 from app.services.heuristics import PARTIAL_NOTE
-from app.services.ml.exit_hop import resolve_exit_hop
+from app.services.exit_hop import resolve_exit_hop
 from app.services.ml.features import build_profiles
 from app.services.ml.model import Driver, RiskModel
 from app.services.wallet_history import HISTORY_PAGE_CAP

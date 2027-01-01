@@ -5,7 +5,7 @@ import pytest
 from app.models.schemas import DecodedTransferEvent
 from app.services.graph_builder import GraphConstructionFactory
 from app.services.ml.engine import MODEL_PATH, MlRiskEngine
-from app.services.ml.exit_hop import resolve_exit_hop
+from app.services.exit_hop import resolve_exit_hop
 from app.services.ml.features import FEATURE_NAMES, build_profiles
 from app.services.ml.model import RiskModel
 
@@ -339,7 +339,7 @@ def test_the_exit_hop_does_not_depend_on_the_order_the_events_arrived_in() -> No
 
     import random
 
-    from app.services.ml.exit_hop import resolve_exit_hop
+    from app.services.exit_hop import resolve_exit_hop
 
     first_by_hash = event(VICTIM, HOP, 1.0, 100, log_index=9)
     first_by_hash.tx_hash = "0x" + "0" * 64

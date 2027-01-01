@@ -15,7 +15,7 @@ from app.models.schemas import AnalyzeRequest, DecodedTransferEvent, TokenMetada
 from app.services.decoder import TransferDecoder
 from app.models.schemas import AnomalyFinding
 from app.services.heuristics import ForensicsHeuristicsEngine, restore_display_addresses
-from app.services.ml.exit_hop import resolve_exit_hop
+from app.services.exit_hop import resolve_exit_hop
 from app.services.tron_client import TronClient, stable_log_index
 
 

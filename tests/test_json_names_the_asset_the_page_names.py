@@ -89,7 +89,7 @@ def test_the_provisional_figure_says_where_it_came_from() -> None:
     from pathlib import Path
 
     app_js = (Path(__file__).resolve().parents[1] / "app" / "static" / "app.js").read_text()
-    caveat = (Path(__file__).resolve().parents[1] / "app" / "services" / "ml" / "caveat.py").read_text()
+    caveat = (Path(__file__).resolve().parents[1] / "app" / "services" / "caveat.py").read_text()
 
     for text in (app_js, caveat):
         assert "177" in text

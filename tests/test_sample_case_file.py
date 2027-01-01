@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.ml.caveat import SHIPPED_CAVEAT
+from app.services.caveat import SHIPPED_CAVEAT
 
 from pdf_text import extract_pages, extract_text
 

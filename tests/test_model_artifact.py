@@ -12,7 +12,7 @@ import json
 import re
 from pathlib import Path
 
-from app.services.ml.caveat import PROVISIONAL, SHIPPED_CAVEAT
+from app.services.caveat import PROVISIONAL, SHIPPED_CAVEAT
 
 ARTIFACT = Path(__file__).resolve().parents[1] / "app" / "data" / "ml" / "risk_model.json"
 TRAINER = Path(__file__).resolve().parents[1] / "scripts" / "ml" / "train.py"
@@ -51,7 +51,7 @@ def test_trainer_writes_the_constants_rather_than_its_own_text() -> None:
     """A source check, because the trainer needs labelled rows to run at all."""
 
     source = TRAINER.read_text()
-    assert "from app.services.ml.caveat import PROVISIONAL, SHIPPED_CAVEAT" in source
+    assert "from app.services.caveat import PROVISIONAL, SHIPPED_CAVEAT" in source
     assert '"caveat": SHIPPED_CAVEAT' in source
     assert '"provisional": PROVISIONAL' in source
 
