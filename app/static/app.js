@@ -35,12 +35,44 @@ function runDocumentedCase() {
   const profile = document.querySelector("#analysis-profile");
   if (!target || !from || !to) return;
   target.value = DOCUMENTED_CASE.target;
+  // Assigning value from code fires no input event, so the line under the field
+  // that shows both ends of a long address would stay empty on the documented
+  // case, which is the one path a first-time buyer takes.
+  target.dispatchEvent(new Event("input", { bubbles: true }));
+  syncTargetEnds();
   from.value = String(DOCUMENTED_CASE.from_block);
   to.value = String(DOCUMENTED_CASE.to_block);
   if (profile) profile.value = DOCUMENTED_CASE.profile;
   if (profileChosenInput) profileChosenInput.value = "false";
   form.requestSubmit();
 }
+// The address field shows about thirty of forty-two characters, so the end of a
+// pasted address is out of sight on the one field where a wrong value means a
+// wrong case. Both ends are repeated under the field. Wired at load rather than
+// inside the chain hints, because the documented-case button sets the value from
+// code and that is the first path a buyer takes.
+function syncTargetEnds() {
+  const input = document.querySelector("#target");
+  const line = document.querySelector("#target-full");
+  if (!input || !line) return;
+  const value = String(input.value || "").trim();
+  if (value.length <= 24) {
+    line.hidden = true;
+    line.textContent = "";
+    return;
+  }
+  line.hidden = false;
+  line.textContent = `${value.slice(0, 10)}...${value.slice(-8)} (${value.length} characters)`;
+}
+{
+  const input = document.querySelector("#target");
+  if (input) {
+    input.addEventListener("input", syncTargetEnds);
+    input.addEventListener("change", syncTargetEnds);
+    syncTargetEnds();
+  }
+}
+
 const statusPill = document.querySelector("#status-pill");
 const submitButton = document.querySelector("#submit-button");
 const chart = document.querySelector("#chart");
