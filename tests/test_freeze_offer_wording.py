@@ -48,7 +48,10 @@ def test_the_report_action_offers_the_letter_instead_of_denying_it() -> None:
     assert "no touchpoint" not in joined, (
         "the freeze block already states that this trace has no touchpoint; the action must not repeat it"
     )
-    assert "A case with a confirmed touchpoint carries the freeze letter with the report." in joined
+    # The condition comes before the promise: this line used to sit above the
+    # sentence saying no touchpoint was found and read as a promise the next line
+    # withdrew.
+    assert "Where a touchpoint was confirmed above, the case carries the freeze letter" in joined
     assert "we will send you one" not in joined, (
         "a published report promises a follow-up that nothing in the product tracks"
     )

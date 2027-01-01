@@ -1003,6 +1003,17 @@ function renderMlRisk(ml, metadata = {}) {
   // chain with no ranking has no score to qualify.
   if (provisional) {
     provisional.textContent = ranked && ml.provisional ? PROVISIONAL_SENTENCE : "";
+    // A page that numbers wallets 1 to 7 where the model cannot separate them is
+    // the same defect as a sentence that names a token the payload does not have.
+    if (ranked && window.skelfCopy) {
+      const ties = window.skelfCopy.tiedRanks(ml.ranking || []);
+      if (ties.sentence) {
+        const note = document.createElement("p");
+        note.className = "rank-tie-note";
+        note.textContent = ties.sentence;
+        provisional.after(note);
+      }
+    }
     provisional.hidden = !(ranked && ml.provisional);
     // The share that qualifies "high risk" belongs beside the sentence that says
     // to read the order, not 1,400px below it in the panel. Same element, moved.

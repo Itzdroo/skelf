@@ -1326,8 +1326,12 @@ def _coverage_warnings(coverage: Any, conservation: Any) -> list[str]:
         return warnings
     if conservation.wallets_needing_opening_balance and not conservation.balance_lookups:
         warnings.append(
+            # The quantity is named: the report has another sentence about wallets
+            # whose outflow exceeds their inflow, counted over a different set, and
+            # two "5 wallets" lines that agree today by coincidence are a trap.
             f"{count(conservation.wallets_needing_opening_balance, 'wallet')} "
-            f"{agree(conservation.wallets_needing_opening_balance, 'shows', 'show')} more outflow than visible inflow. "
+            f"{agree(conservation.wallets_needing_opening_balance, 'shows', 'show')} more outflow than visible "
+            "inflow in the transfers read, with no opening balance to explain the difference. "
             "Opening balances are not available on this chain, so "
             f"{agree(conservation.wallets_needing_opening_balance, 'its', 'their')} conservation is unknown rather than broken."
         )

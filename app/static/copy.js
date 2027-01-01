@@ -172,7 +172,34 @@
     return problems;
   }
 
-  const api = { trailSentence, multiAssetSentence, savePromise, statedLimits, exportContradictions, formatAmount };
+  /**
+   * Where the ranking stops being a ranking.
+   *
+   * The model's output is a probability, and at the top of a case several
+   * wallets land on the same four decimals. The engine then breaks the tie by
+   * address, so the page numbers wallets 1 to 7 where the model has said
+   * nothing about their order. This returns the groups the page must not
+   * present as an order, and the sentence that says so.
+   */
+  function tiedRanks(ranking) {
+    const rows = ranking || [];
+    const groups = new Map();
+    rows.forEach((row, index) => {
+      const key = Number(row.score).toFixed(6);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(index + 1);
+    });
+    const ties = [...groups.values()].filter((ranks) => ranks.length > 1);
+    if (!ties.length) return { groups: [], sentence: "" };
+    const wallets = ties.reduce((sum, ranks) => sum + ranks.length, 0);
+    const first = ties[0];
+    const sentence =
+      `${wallets} of these wallets share a score to four decimals, so their order is the tie-break and not the model. ` +
+      (first.length > 1 ? `Ranks ${first[0]} to ${first[first.length - 1]} are indistinguishable.` : "");
+    return { groups: ties, sentence };
+  }
+
+  const api = { trailSentence, multiAssetSentence, savePromise, statedLimits, exportContradictions, tiedRanks, formatAmount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.skelfCopy = api;
 })(typeof window !== "undefined" ? window : globalThis);

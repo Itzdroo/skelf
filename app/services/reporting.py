@@ -491,7 +491,10 @@ class UseCaseReportBuilder:
                 # in the wording that reads better. Saying it again here made the
                 # same paragraph appear twice on one screen. The action keeps only
                 # what an action can carry: what the letter needs.
-                "A case with a confirmed touchpoint carries the freeze letter with the report."
+                # The condition has to be visible before the promise: this line
+                # used to sit above the sentence saying no touchpoint was found,
+                # and read as a promise the next line withdrew.
+                "Where a touchpoint was confirmed above, the case carries the freeze letter with the report."
             )
         if bridge_roles:
             actions.append(
@@ -724,9 +727,14 @@ class UseCaseReportBuilder:
         if blocks:
             first_block, last_block = min(blocks), max(blocks)
             highlights.append(
-                f"Activity confined to block {first_block}."
+                # A reader who asked for a range and is told "confined to block
+                # 16905894" cannot see that this sentence describes the transfers
+                # that were read, not the window that was requested.
+                f"Every transfer read in this case sits in block {first_block}; the requested window is printed "
+                "in the header."
                 if first_block == last_block
-                else f"Transfer activity spans blocks {first_block} through {last_block}."
+                else f"The transfers read in this case span blocks {first_block} through {last_block}; the requested "
+                "window is printed in the header."
             )
         if exchange_roles:
             highlights.append(self._exchange_tag_line(exchange_roles, exchange_addresses))

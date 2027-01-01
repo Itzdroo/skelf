@@ -170,3 +170,19 @@ def test_a_consistent_payload_exports_clean() -> None:
         }
     )
     assert problems == []
+
+
+def test_a_tied_ranking_says_the_order_is_a_tie_break() -> None:
+    if NODE is None:  # pragma: no cover
+        pytest.skip("node is not available to run the copy module")
+    script = (
+        f"const copy = require({json.dumps(str(COPY))});"
+        "process.stdout.write(JSON.stringify(copy.tiedRanks(["
+        "{score: 0.9991991913}, {score: 0.9991991913}, {score: 0.9989506786}, {score: 0.995452583}])));"
+    )
+    result = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    tied = json.loads(result.stdout)
+    assert tied["groups"] == [[1, 2]]
+    assert "indistinguishable" in tied["sentence"]
+    assert "tie-break" in tied["sentence"]

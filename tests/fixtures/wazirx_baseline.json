@@ -1,135 +1,135 @@
 {
- "note": "The payload the live demo returned for the WazirX case on 30 December 2026, before native value ingestion existed, reduced to the facts a trace is: nodes, links, exit hop, findings, report lines and metrics. A token case has to keep returning exactly this.",
- "request": {
-  "target": "0x27fd43babfbe83a81d14665b1a6fb8030a60c9b4",
-  "from_block": 20331571,
-  "to_block": 20331938,
-  "max_depth": 2,
-  "chain": "ethereum",
-  "analysis_profile": "incident_response"
- },
- "nodes": [
-  {
-   "id": "0x27fD43BABfbe83a81d14665b1a6fB8030A60C9b4",
-   "subtitle": "Context",
-   "detail": "In 0.0000 | Out 4.1046",
-   "tags": [
-    "suspicious"
-   ],
-   "risk_score": 0.85,
-   "total_in": 0.0,
-   "total_out": 4.104646231600561,
-   "role": null
+  "note": "The payload the live demo returned for the WazirX case on 30 December 2026, before native value ingestion existed, reduced to the facts a trace is: nodes, links, exit hop, findings, report lines and metrics. A token case has to keep returning exactly this.",
+  "request": {
+    "target": "0x27fd43babfbe83a81d14665b1a6fb8030a60c9b4",
+    "from_block": 20331571,
+    "to_block": 20331938,
+    "max_depth": 2,
+    "chain": "ethereum",
+    "analysis_profile": "incident_response"
   },
-  {
-   "id": "0x04b21735E93Fa3f8df70e2Da89e6922616891a88",
-   "subtitle": "Context",
-   "detail": "In 4.1046 | Out 0.0000",
-   "tags": [
-    "suspicious"
-   ],
-   "risk_score": 0.85,
-   "total_in": 4.104646231600561,
-   "total_out": 0.0,
-   "role": null
+  "nodes": [
+    {
+      "id": "0x27fD43BABfbe83a81d14665b1a6fB8030A60C9b4",
+      "subtitle": "Context",
+      "detail": "In 0.0000 | Out 4.1046",
+      "tags": [
+        "suspicious"
+      ],
+      "risk_score": 0.85,
+      "total_in": 0.0,
+      "total_out": 4.104646231600561,
+      "role": null
+    },
+    {
+      "id": "0x04b21735E93Fa3f8df70e2Da89e6922616891a88",
+      "subtitle": "Context",
+      "detail": "In 4.1046 | Out 0.0000",
+      "tags": [
+        "suspicious"
+      ],
+      "risk_score": 0.85,
+      "total_in": 4.104646231600561,
+      "total_out": 0.0,
+      "role": null
+    },
+    {
+      "id": "tx:0xdc86737cb0d4d9e9196445160adc7495ecca11ebfe17bfaa15092d615bd246d0:687",
+      "subtitle": "4.104646 GNO",
+      "detail": "0x27fD43BABfbe83a81d14665b1a6fB8030A60C9b4 -> 0x04b21735E93Fa3f8df70e2Da89e6922616891a88",
+      "tags": [
+        "transaction",
+        "cctv"
+      ],
+      "risk_score": 0.25,
+      "total_in": 4.104646231600561,
+      "total_out": 4.104646231600561,
+      "role": "transaction"
+    }
+  ],
+  "links": [
+    {
+      "source": 0,
+      "target": 2,
+      "value": 4.104646231600561,
+      "token": "GNO",
+      "contract_address": "0x6810e776880C02933D47DB1b9fc05908e5386b96",
+      "asset_standard": "ERC20",
+      "event_type": "erc20_transfer",
+      "timestamp": 1721283563,
+      "block_number": 20331573,
+      "tx_hash": "0xdc86737cb0d4d9e9196445160adc7495ecca11ebfe17bfaa15092d615bd246d0"
+    },
+    {
+      "source": 2,
+      "target": 1,
+      "value": 4.104646231600561,
+      "token": "GNO",
+      "contract_address": "0x6810e776880C02933D47DB1b9fc05908e5386b96",
+      "asset_standard": "ERC20",
+      "event_type": "erc20_transfer",
+      "timestamp": 1721283563,
+      "block_number": 20331573,
+      "tx_hash": "0xdc86737cb0d4d9e9196445160adc7495ecca11ebfe17bfaa15092d615bd246d0"
+    }
+  ],
+  "exit_hop": {
+    "address": "0x04b21735E93Fa3f8df70e2Da89e6922616891a88",
+    "tx_hash": "0xdc86737cb0d4d9e9196445160adc7495ecca11ebfe17bfaa15092d615bd246d0",
+    "block_number": 20331573,
+    "amount": 4.104646231600561,
+    "token_symbol": "GNO",
+    "skipped_addresses": []
   },
-  {
-   "id": "tx:0xdc86737cb0d4d9e9196445160adc7495ecca11ebfe17bfaa15092d615bd246d0:687",
-   "subtitle": "4.104646 GNO",
-   "detail": "0x27fD43BABfbe83a81d14665b1a6fB8030A60C9b4 -> 0x04b21735E93Fa3f8df70e2Da89e6922616891a88",
-   "tags": [
-    "transaction",
-    "cctv"
-   ],
-   "risk_score": 0.25,
-   "total_in": 4.104646231600561,
-   "total_out": 4.104646231600561,
-   "role": "transaction"
-  }
- ],
- "links": [
-  {
-   "source": 0,
-   "target": 2,
-   "value": 4.104646231600561,
-   "token": "GNO",
-   "contract_address": "0x6810e776880C02933D47DB1b9fc05908e5386b96",
-   "asset_standard": "ERC20",
-   "event_type": "erc20_transfer",
-   "timestamp": 1721283563,
-   "block_number": 20331573,
-   "tx_hash": "0xdc86737cb0d4d9e9196445160adc7495ecca11ebfe17bfaa15092d615bd246d0"
+  "anomalies": [],
+  "protocol_roles": [],
+  "ranked": [
+    [
+      "0x04b21735E93Fa3f8df70e2Da89e6922616891a88",
+      0.75,
+      4.104646231600561,
+      1,
+      "4.1046 tokens received, nothing sent on in 1 hop. It received this from the traced wallet and sent nothing on in this window, so it is a holding place rather than a hand-off; no rule flagged it.",
+      true
+    ]
+  ],
+  "highlights": [
+    "Funds first left the traced wallet for 0x04b21735E93Fa3f8df70e2Da89e6922616891a88 at block 20331573. Inside this window that destination received 4.10465 GNO from the traced wallet, the largest amount that left for it. Amounts are in each asset's own units. The value list below is in value order, with hops counted from the traced wallet, so it is not the same list as the risk ranking, which is the one that says which wallet to read first.",
+    "1 unique recipient addresses observed.",
+    "0 high-severity findings identified for escalation.",
+    "Reconstructed exploit dispersal from the traced wallet, within block 20331573, around 0x27fD43BABfbe83a81d14665b1a6fB8030A60C9b4.",
+    "Every transfer read in this case sits in block 20331573; the requested window is printed in the header."
+  ],
+  "key_metrics": {
+    "recipient_count": 1,
+    "high_severity_findings": 0,
+    "dispersal_candidate_count": 1,
+    "first_block": 20331573,
+    "last_block": 20331573
   },
-  {
-   "source": 2,
-   "target": 1,
-   "value": 4.104646231600561,
-   "token": "GNO",
-   "contract_address": "0x6810e776880C02933D47DB1b9fc05908e5386b96",
-   "asset_standard": "ERC20",
-   "event_type": "erc20_transfer",
-   "timestamp": 1721283563,
-   "block_number": 20331573,
-   "tx_hash": "0xdc86737cb0d4d9e9196445160adc7495ecca11ebfe17bfaa15092d615bd246d0"
-  }
- ],
- "exit_hop": {
-  "address": "0x04b21735E93Fa3f8df70e2Da89e6922616891a88",
-  "tx_hash": "0xdc86737cb0d4d9e9196445160adc7495ecca11ebfe17bfaa15092d615bd246d0",
-  "block_number": 20331573,
-  "amount": 4.104646231600561,
-  "token_symbol": "GNO",
-  "skipped_addresses": []
- },
- "anomalies": [],
- "protocol_roles": [],
- "ranked": [
-  [
-   "0x04b21735E93Fa3f8df70e2Da89e6922616891a88",
-   0.75,
-   4.104646231600561,
-   1,
-   "4.1046 tokens received, nothing sent on in 1 hop. It received this from the traced wallet and sent nothing on in this window, so it is a holding place rather than a hand-off; no rule flagged it.",
-   true
-  ]
- ],
- "highlights": [
-  "Funds first left the traced wallet for 0x04b21735E93Fa3f8df70e2Da89e6922616891a88 at block 20331573. Inside this window that destination received 4.10465 GNO from the traced wallet, the largest amount that left for it. Amounts are in each asset's own units. The value list below is in value order, with hops counted from the traced wallet, so it is not the same list as the risk ranking, which is the one that says which wallet to read first.",
-  "1 unique recipient addresses observed.",
-  "0 high-severity findings identified for escalation.",
-  "Reconstructed exploit dispersal from the traced wallet, within block 20331573, around 0x27fD43BABfbe83a81d14665b1a6fB8030A60C9b4.",
-  "Activity confined to block 20331573."
- ],
- "key_metrics": {
-  "recipient_count": 1,
-  "high_severity_findings": 0,
-  "dispersal_candidate_count": 1,
-  "first_block": 20331573,
-  "last_block": 20331573
- },
- "warnings": [
-  "Block range capped to 5 blocks per analysis on this deployment (requested 368). Adjust From/To block to scan a different window.",
-  "1 wallet shows more outflow than visible inflow. Opening balances are not available on this chain, so its conservation is unknown rather than broken."
- ],
- "metadata": {
-  "from_block": 20331571,
-  "to_block": 20331575,
-  "raw_log_count": 1,
-  "decoded_event_count": 1,
-  "graph_node_count": 3,
-  "graph_link_count": 2,
-  "max_depth": 2
- },
- "coverage": {
-  "requested_depth": 2,
-  "depth_reached": 1,
-  "wallets_discovered": 2,
-  "wallets_queried": 2,
-  "wallets_not_queried": 0,
-  "inflow_from_unqueried_wallets": 0.0,
-  "inflow_from_unqueried_share": 0.0,
-  "truncated": []
- },
- "conservation_token": "GNO",
- "trail_token": "GNO"
+  "warnings": [
+    "Block range capped to 5 blocks per analysis on this deployment (requested 368). Adjust From/To block to scan a different window.",
+    "1 wallet shows more outflow than visible inflow in the transfers read, with no opening balance to explain the difference. Opening balances are not available on this chain, so its conservation is unknown rather than broken."
+  ],
+  "metadata": {
+    "from_block": 20331571,
+    "to_block": 20331575,
+    "raw_log_count": 1,
+    "decoded_event_count": 1,
+    "graph_node_count": 3,
+    "graph_link_count": 2,
+    "max_depth": 2
+  },
+  "coverage": {
+    "requested_depth": 2,
+    "depth_reached": 1,
+    "wallets_discovered": 2,
+    "wallets_queried": 2,
+    "wallets_not_queried": 0,
+    "inflow_from_unqueried_wallets": 0.0,
+    "inflow_from_unqueried_share": 0.0,
+    "truncated": []
+  },
+  "conservation_token": "GNO",
+  "trail_token": "GNO"
 }
