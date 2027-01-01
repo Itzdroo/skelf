@@ -1001,3 +1001,19 @@ html[data-theme="editorial"] .owner-panel {
 .chart-unit[hidden] {
   display: none;
 }
+
+/* The line under every page: pricing, terms and privacy. It had no rule at all,
+   so its links fell back to the browser's blue underline while every other link
+   in the product is ink or accent with no underline. It is the last thing on
+   every page, which is the wrong place to look unfinished. */
+.app-footer {
+  margin: 44px 0 0;
+  padding: 18px 2px 40px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.app-footer p { margin: 0; max-width: 62ch; }
+.app-footer a { color: var(--accent); text-decoration: none; }
+.app-footer a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
