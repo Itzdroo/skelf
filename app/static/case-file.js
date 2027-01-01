@@ -1,0 +1,187 @@
+/* The case file, built in the browser from the payload the page is already
+ * showing. Nothing is fetched: the PDF is the same numbers the reader is looking
+ * at, and an export that needs the network is an export that fails on a plane or
+ * behind a court's firewall. pdf-lib is loaded on the click that asks for a file,
+ * never on page load, so a visitor who never exports never downloads it.
+ */
+(function (global) {
+  "use strict";
+
+  const PAGE = { width: 595.28, height: 841.89 }; // A4 at 72dpi
+  const MARGIN = 54;
+  const BODY = 9.5;
+  const SMALL = 8;
+
+  function wrap(text, font, size, width) {
+    const words = String(text || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+    const lines = [];
+    let line = "";
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word;
+      if (font.widthOfTextAtSize(next, size) <= width) {
+        line = next;
+        continue;
+      }
+      if (line) lines.push(line);
+      line = word;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function formatAmount(value) {
+    const number = Number(value) || 0;
+    if (number >= 1000) return number.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    return String(Number(number.toPrecision(6)));
+  }
+
+  async function build(payload) {
+    const { PDFDocument, StandardFonts, rgb } = global.PDFLib;
+    const doc = await PDFDocument.create();
+    const body = await doc.embedFont(StandardFonts.Helvetica);
+    const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const meta = payload.metadata || {};
+    const report = payload.report || {};
+    const ink = rgb(0.09, 0.09, 0.1);
+    const muted = rgb(0.42, 0.42, 0.45);
+    const accent = rgb(0.72, 0.32, 0.1);
+
+    let page = doc.addPage([PAGE.width, PAGE.height]);
+    let y = PAGE.height - MARGIN;
+    const width = PAGE.width - MARGIN * 2;
+
+    const newPage = () => {
+      page = doc.addPage([PAGE.width, PAGE.height]);
+      y = PAGE.height - MARGIN;
+    };
+    const space = (needed) => {
+      if (y - needed < MARGIN) newPage();
+    };
+    const text = (value, opts) => {
+      const size = (opts && opts.size) || BODY;
+      const font = (opts && opts.font) || body;
+      const colour = (opts && opts.colour) || ink;
+      const indent = (opts && opts.indent) || 0;
+      const lines = wrap(value, font, size, width - indent);
+      for (const line of lines) {
+        space(size * 1.5);
+        page.drawText(line, { x: MARGIN + indent, y, size, font, color: colour });
+        y -= size * 1.45;
+      }
+    };
+    const heading = (value) => {
+      space(30);
+      y -= 8;
+      text(value, { size: 11, font: bold });
+      y -= 2;
+    };
+
+    // Cover block: what this is, and what it is about.
+    text(report.title || "Wallet trace", { size: 20, font: bold });
+    y -= 2;
+    text(`Address ${meta.target || ""}`, { size: 10, colour: muted });
+    text(
+      `${(meta.chain || "").toUpperCase()} - blocks ${meta.from_block} to ${meta.to_block} - depth ${meta.max_depth}` +
+        ` - ${meta.graph_node_count || 0} nodes, ${meta.graph_link_count || 0} links`,
+      { size: 10, colour: muted },
+    );
+    text(`Built by Skelf from the payload this page shows. Profile: ${meta.analysis_profile || "incident_response"}.`, {
+      size: SMALL,
+      colour: muted,
+    });
+
+    if (report.plain_summary) {
+      heading("What happened to the money");
+      text(report.plain_summary);
+    }
+
+    const candidates = report.ranked_dispersal_candidates || [];
+    if (candidates.length) {
+      heading("Wallets ranked for triage");
+      text("Ranked by where the money went, not by a probability. The score is a position in this case.", {
+        size: SMALL,
+        colour: muted,
+      });
+      y -= 4;
+      const columns = [
+        { label: "#", width: 22 },
+        { label: "Wallet", width: 210 },
+        { label: "Value", width: 80 },
+        { label: "Hops", width: 40 },
+      ];
+      space(20);
+      let x = MARGIN;
+      for (const column of columns) {
+        page.drawText(column.label, { x, y, size: SMALL, font: bold, color: muted });
+        x += column.width;
+      }
+      y -= 12;
+      for (const row of candidates) {
+        space(16);
+        const cells = [
+          String(row.rank || ""),
+          String(row.address || ""),
+          formatAmount(row.total_value),
+          row.hops == null ? "" : String(row.hops),
+        ];
+        x = MARGIN;
+        cells.forEach((cell, index) => {
+          page.drawText(cell.slice(0, 44), { x, y, size: SMALL, font: body, color: ink });
+          x += columns[index].width;
+        });
+        y -= 13;
+        if (row.justification) {
+          text(row.justification, { size: SMALL, colour: muted, indent: 22 });
+        }
+      }
+    }
+
+    const actions = report.recommended_actions || [];
+    if (actions.length) {
+      heading("Recommended actions");
+      for (const action of actions) text(`- ${action}`, { indent: 8 });
+    }
+
+    const highlights = report.highlights || [];
+    if (highlights.length) {
+      heading("Highlights");
+      for (const line of highlights) text(`- ${line}`, { indent: 8 });
+    }
+
+    const warnings = meta.warnings || [];
+    heading("Warnings");
+    if (warnings.length) for (const line of warnings) text(`- ${line}`, { indent: 8 });
+    else text("No warnings for this case.", { colour: muted });
+
+    // The section that keeps the rest honest, and the reason the file can be
+    // handed to someone who will not see the page it came from.
+    heading("What this trace does not prove");
+    const caveats = payload.coverage && payload.coverage.notes ? payload.coverage.notes : [];
+    if (caveats.length) for (const line of caveats) text(`- ${line}`, { indent: 8 });
+    else text("No coverage notes recorded for this case.", { colour: muted });
+
+    const pages = doc.getPages();
+    pages.forEach((each, index) => {
+      each.drawText(`${index + 1} of ${pages.length}`, {
+        x: PAGE.width - MARGIN - 40,
+        y: MARGIN / 2,
+        size: SMALL,
+        font: body,
+        color: muted,
+      });
+      each.drawText("Skelf - " + (meta.target || ""), {
+        x: MARGIN,
+        y: MARGIN / 2,
+        size: SMALL,
+        font: body,
+        color: muted,
+      });
+    });
+    doc.setTitle(`${report.title || "Wallet trace"} - ${meta.target || ""}`);
+    doc.setProducer("Skelf");
+    return doc.save();
+  }
+
+  global.buildCaseFilePdf = build;
+  if (typeof module !== "undefined" && module.exports) module.exports = { build };
+})(typeof window !== "undefined" ? window : globalThis);

@@ -3247,7 +3247,77 @@ function buildReportHtml(payload) {
 </html>`;
 }
 
+// The case file is a file. It used to open the browser's print dialog and leave
+// the buyer to find "Save as PDF" and name it themselves, which is not an export
+// and is not what a document handed to a lawyer should depend on.
+//
+// pdf-lib is fetched on the click and never on page load: a visitor who does not
+// export does not download it. The print view stays as the fallback for a browser
+// that refuses the download, so the worst case is the behaviour we already had.
+const PDF_LIB_SRC = "/static/vendor/pdf-lib.min.js";
+const CASE_FILE_SRC = "/static/case-file.js";
+let caseFileLoading = null;
+
+// The paid tier wraps this. Export is one of the things paid buys, so the gate is
+// a single function that returns true or false and can be replaced without
+// touching the builder.
+function exportAllowed() {
+  return true;
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const tag = document.createElement("script");
+    tag.src = src;
+    tag.onload = () => resolve();
+    tag.onerror = () => reject(new Error(`Could not load ${src}`));
+    document.head.appendChild(tag);
+  });
+}
+
+function loadCaseFileBuilder() {
+  if (window.buildCaseFilePdf) return Promise.resolve(window.buildCaseFilePdf);
+  if (!caseFileLoading) {
+    caseFileLoading = loadScript(PDF_LIB_SRC)
+      .then(() => loadScript(CASE_FILE_SRC))
+      .then(() => window.buildCaseFilePdf)
+      .catch((error) => {
+        caseFileLoading = null;
+        throw error;
+      });
+  }
+  return caseFileLoading;
+}
+
 function exportPdf(payload) {
+  if (!exportAllowed()) {
+    setStatus("The case file is part of the paid tiers. Ask for one and it is free during beta.", true);
+    return;
+  }
+  setStatus("Building the case file...");
+  loadCaseFileBuilder()
+    .then((build) => build(payload))
+    .then((bytes) => {
+      const blob = new Blob([bytes], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${reportFileName(payload)}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      setStatus(`Case file downloaded: ${reportFileName(payload)}.pdf`);
+    })
+    .catch((error) => {
+      // The download path failed: hand the buyer the document the old way rather
+      // than a dead button, and say which happened.
+      setStatus("Could not build the file, opening the print view instead", true);
+      printReport(payload);
+    });
+}
+
+function printReport(payload) {
   const printWindow = window.open("", "_blank", "width=900,height=1200");
   if (!printWindow) {
     setStatus("Popup blocked", true);
