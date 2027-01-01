@@ -527,13 +527,17 @@ class IngestionEngine:
                 break
             end = min(start + blocks_this_batch - 1, int(to_block))
             batch_started = time.monotonic()
+            # Phase one: the root's own transfers for this batch, and nothing
+            # below it. Expanding here is what made a bigger window produce a
+            # smaller case - an address expanded over this batch's blocks was
+            # never asked about the next batch's.
             part = self._trace_address(
                 client=client,
                 chain=chain,
                 root_address=root_address,
                 from_block=start,
                 to_block=end,
-                max_depth=max_depth,
+                max_depth=0,
                 max_logs=max_logs,
                 clock=clock,
             )
@@ -558,6 +562,49 @@ class IngestionEngine:
                 break
             start = end + 1
 
+        # Phase two: expand what phase one found, once, over the whole window.
+        # Batched by address rather than by block, so every address is asked
+        # about every block of the window exactly once.
+        root_key = client.normalize_address(root_address).lower()
+        neighbours: list[str] = []
+        for log in merged.values():
+            for neighbour in extract_transfer_neighbors(log):
+                if neighbour.lower() == root_key:
+                    continue
+                if neighbour.lower() not in {n.lower() for n in neighbours}:
+                    neighbours.append(neighbour)
+        budget = max(1, int(getattr(client, "max_trace_addresses", 1)))
+        expanded = 0
+        cut_addresses: list[str] = []
+        for address in neighbours[:budget]:
+            if clock is not None and getattr(clock, "expired", False):
+                cut_addresses = neighbours[expanded:]
+                break
+            if max_depth <= 1:
+                break
+            part = self._trace_address(
+                client=client,
+                chain=chain,
+                root_address=root_address,
+                from_block=int(from_block),
+                to_block=int(to_block),
+                max_depth=1,
+                max_logs=max_logs,
+                clock=clock,
+                frontier_in=[(address, 1)],
+            )
+            expanded += 1
+            queried |= part.queried_addresses
+            discovered |= part.discovered_addresses
+            depth_reached = max(depth_reached, 1)
+            for log in part.raw_logs:
+                key = (client.log_tx_hash(log), int(log.get("logIndex", 0)))
+                merged.setdefault(key, log)
+        if cut_addresses:
+            warnings.append(
+                f"phase two read {expanded} of {len(neighbours)} addresses one hop out: the rest were not "
+                "asked about this window, so anything they moved here is not on the graph"
+            )
         logs = sorted(merged.values(), key=lambda item: (int(item["blockNumber"]), int(item["logIndex"])))
         if len(logs) > max_logs:
             kept = _largest_by_transfer_value(logs, max_logs)
@@ -595,6 +642,7 @@ class IngestionEngine:
         max_logs: int,
         clock: Any = None,
         chain: str = "ethereum",
+        frontier_in: list[tuple[str, int]] | None = None,
     ) -> IngestionResult:
         """Breadth-first walk out from the root, one depth level at a time.
 
@@ -643,7 +691,9 @@ class IngestionEngine:
 
         if clock is not None:
             clock.check("before the walk")
-        frontier: list[tuple[str, int]] = [(root, 0)]
+        # A second-phase read starts at the addresses the first phase found, not
+        # at the root: the whole point is to expand them over the whole window.
+        frontier: list[tuple[str, int]] = list(frontier_in) if frontier_in else [(root, 0)]
         while frontier:
             next_level: dict[str, tuple[str, int, float]] = {}
             # Decide who this level reads first, in the same order as before, so

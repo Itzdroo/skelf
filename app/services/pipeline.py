@@ -60,6 +60,27 @@ logger = logging.getLogger(__name__)
 DECODE_PRIORITY_THRESHOLD = 200
 
 
+def _decode_priority(log: dict[str, Any], root: str) -> tuple[int, int]:
+    """What to decode first when the budget cannot cover every log.
+
+    The root's own transfers come first, always, because they are what the exit
+    hop is chosen from: order them by value and a cut keeps the big transfers and
+    drops a small early one, which moves the exit hop from one asset to another
+    between runs of the same case - measured on WazirX, where a 4.1 GNO transfer
+    at block 20331573 and a 15,298 ETH transfer at 20331578 took turns being named.
+    Everything else is decoded largest first, so a cut keeps the money.
+    """
+
+    root_key = str(root).lower()
+    topics = log.get("topics") or []
+    neighbours = []
+    for topic in topics[1:3]:
+        text = str(topic).removeprefix("0x")
+        if len(text) == 64:
+            neighbours.append("0x" + text[-40:].lower())
+    return (0 if root_key in neighbours else 1, -_transfer_value_of(log))
+
+
 def _transfer_value_of(log: dict[str, Any]) -> int:
     try:
         return int(str(log.get("data", "0x0")), 16)
@@ -704,7 +725,7 @@ class FlowAnalyzer:
         # order below, so nothing downstream can tell the difference.
         raw_logs = list(ingestion_result.raw_logs)
         if len(raw_logs) > DECODE_PRIORITY_THRESHOLD:
-            raw_logs.sort(key=lambda log: _transfer_value_of(log), reverse=True)
+            raw_logs.sort(key=lambda log: _decode_priority(log, request.target))
         # Every log needs its block's timestamp and its token's name and
         # decimals, and asking for them one at a time inside this loop was 45 of
         # one trace's 67 seconds. They are fetched once, in batches, before the
