@@ -360,10 +360,16 @@ def require_not_demo(request: Request) -> None:
         )
 
 
-DEMO_CASES_OFF = (
-    "Cases are off on this public demo for anyone not signed in. Sign in and a case you save stays on your "
-    "account."
+SAVE_PROMISE_DEMO = (
+    "It is saved to your account and only you can read it. On this shared demo the store is not guaranteed: "
+    "a deploy can wipe saved cases."
 )
+SAVE_PROMISE_REAL = "It is saved to your account until you delete it, and only you can read it."
+
+
+#: The refusal a signed-out visitor gets. It ends with the same sentence the panel
+#: prints, because both describe one fact: what saving means on this instance.
+DEMO_CASES_OFF = "Sign in to save or open a case. " + SAVE_PROMISE_DEMO
 
 
 def case_account(request: Request) -> dict[str, Any]:
@@ -390,13 +396,6 @@ def case_account(request: Request) -> dict[str, Any]:
         status_code=401,
         detail={"message": "Sign in to save or open a case", "details": {}},
     )
-
-
-SAVE_PROMISE_DEMO = (
-    "It is saved to your account and only you can read it. On this shared demo the store is not guaranteed: "
-    "a deploy can wipe saved cases."
-)
-SAVE_PROMISE_REAL = "It is saved to your account until you delete it, and only you can read it."
 
 
 @router.get("/demo-status")

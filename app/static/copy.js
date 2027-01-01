@@ -129,7 +129,50 @@
     );
   }
 
-  const api = { trailSentence, multiAssetSentence, savePromise, statedLimits, formatAmount };
+  /**
+   * Facts the document would state that the payload does not support.
+   *
+   * The export is the artifact that leaves the building, and the one defect that
+   * lived longest - a placeholder token name printed in 36 places - was invisible
+   * because nothing compared the document to the payload it came from. This
+   * returns the contradictions instead of rendering them.
+   */
+  function exportContradictions(payload) {
+    const problems = [];
+    const metadata = (payload && payload.metadata) || {};
+    const assets = ((payload && payload.value_read) || []).filter((row) => row && row.token_symbol);
+
+    if (assets.length === 1 && !String(metadata.amount_unit_name || "").trim()) {
+      problems.push(
+        `the case moves one asset (${assets[0].token_symbol}) but the payload names no unit, so the document would print amounts with nothing beside them`,
+      );
+    }
+
+    const excluded = metadata.exclusions || {};
+    const listed = (metadata.excluded_transfers || []).length;
+    const counted = Object.values(excluded).reduce((sum, value) => sum + (Number(value) || 0), 0);
+    if (counted && listed && listed !== counted && listed < 50) {
+      problems.push(`the payload counts ${counted} excluded transfers but lists ${listed}`);
+    }
+    if (counted && !metadata.graph_excluded_note) {
+      problems.push("the payload excludes transfers but says nothing about what the graph left out");
+    }
+
+    const requestedTo = Number(metadata.requested_to_block);
+    const readTo = Number(metadata.to_block);
+    if (Number.isFinite(requestedTo) && Number.isFinite(readTo) && readTo < requestedTo) {
+      const said = (metadata.warnings || []).some((line) => /were read and blocks/.test(String(line)));
+      if (!said) problems.push(`blocks ${readTo + 1}-${requestedTo} were requested and not read, and nothing says so`);
+    }
+
+    const text = JSON.stringify(payload || {});
+    if (text.includes("TKN-000000")) {
+      problems.push("the payload still carries the TKN-000000 placeholder name");
+    }
+    return problems;
+  }
+
+  const api = { trailSentence, multiAssetSentence, savePromise, statedLimits, exportContradictions, formatAmount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.skelfCopy = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -341,6 +341,16 @@ exportReportButton.addEventListener("click", () => {
   if (!state.payload?.report) {
     return;
   }
+  // The document leaves the building and a client reads it. Before it is built,
+  // the payload is asked whether every fact the document would state is actually
+  // in it. A document that contradicts its own payload is worse than no document.
+  const contradictions = window.skelfCopy ? window.skelfCopy.exportContradictions(state.payload) : [];
+  if (contradictions.length) {
+    setFormMessage(
+      `This case cannot be exported yet, because the document would contradict the data behind it: ${contradictions.join("; ")}.`,
+    );
+    return;
+  }
   if (exportFormat.value === "freeze") {
     exportFreezeRequest(state.payload);
     return;

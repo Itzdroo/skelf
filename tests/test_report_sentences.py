@@ -32,6 +32,18 @@ def say(function: str, payload: dict) -> str:
     return result.stdout.strip()
 
 
+def say_export(payload: dict) -> list:
+    if NODE is None:  # pragma: no cover
+        pytest.skip("node is not available to run the copy module")
+    script = (
+        f"const copy = require({json.dumps(str(COPY))});"
+        f"process.stdout.write(JSON.stringify(copy.exportContradictions({json.dumps(payload)})));"
+    )
+    result = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
 def test_a_wallet_that_sent_none_of_the_token_is_not_described_as_filtering_it() -> None:
     # The published defect: the sentence read the dust threshold and never
     # checked that anything had been filtered, so a wallet that sent no Blur Pool
@@ -118,3 +130,43 @@ def test_the_unread_standard_is_stated() -> None:
 
     assert "ERC-1155" in sentence
     assert "not read" in sentence
+
+
+def test_the_export_refuses_to_contradict_its_payload() -> None:
+    # The defect that lived longest: a placeholder token name printed in 36 places
+    # in the one artifact that leaves the building.
+    problems = say_export(
+        {
+            "metadata": {"amount_unit_name": None, "to_block": 5, "requested_to_block": 5},
+            "value_read": [{"token_symbol": "USDT", "amount": 1, "transfer_count": 1}],
+        }
+    )
+    assert any("names no unit" in line for line in problems)
+
+
+def test_a_cut_window_must_be_stated_in_the_document() -> None:
+    problems = say_export(
+        {
+            "metadata": {"amount_unit_name": "USDT", "to_block": 100, "requested_to_block": 368, "warnings": []},
+            "value_read": [{"token_symbol": "USDT", "amount": 1, "transfer_count": 1}],
+        }
+    )
+    assert any("were requested and not read" in line for line in problems)
+
+
+def test_a_consistent_payload_exports_clean() -> None:
+    problems = say_export(
+        {
+            "metadata": {
+                "amount_unit_name": "TRX",
+                "to_block": 68994720,
+                "requested_to_block": 68994720,
+                "exclusions": {"zero_amount": 2},
+                "excluded_transfers": [{"reason": "zero_amount"}, {"reason": "zero_amount"}],
+                "graph_excluded_note": "Left out: 2 transfers of zero.",
+                "warnings": [],
+            },
+            "value_read": [{"token_symbol": "TRX", "amount": 1, "transfer_count": 1}],
+        }
+    )
+    assert problems == []

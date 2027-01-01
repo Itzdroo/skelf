@@ -158,8 +158,11 @@ def test_on_the_demo_a_signed_in_account_keeps_its_case_and_a_visitor_cannot(app
     visitor = _client(app, None)
     refused = _create(visitor, "Nobody's case")
     assert refused.status_code == 403
-    assert "Sign in" in refused.json()["detail"]["message"]
-    assert "off on this public demo" in refused.json()["detail"]["message"]
+    message = refused.json()["detail"]["message"]
+    assert "Sign in to save or open a case" in message
+    # The refusal ends with the same sentence the panel prints, so the two cannot
+    # describe one fact in two different ways on the same screen.
+    assert "a deploy can wipe saved cases" in message
 
     alice = _client(app, "refresh-alice")
     created = _create(alice, "Alice case")
