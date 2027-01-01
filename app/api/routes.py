@@ -7,7 +7,7 @@ import os
 import secrets
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -662,6 +662,9 @@ def parse_optional_datetime(value: str | None) -> datetime | None:
     return datetime.fromisoformat(trimmed)
 
 
+PROCESS_STARTED_AT = datetime.now(timezone.utc).isoformat()
+
+
 @router.get("/health")
 def health(
     response: Response,
@@ -684,6 +687,9 @@ def health(
     # change before it warms, so a deploy is warmed against the build that will
     # serve visitors rather than against the instance it is replacing.
     state["build"] = BUILD_ID or None
+    # Two instances can answer while a deploy rolls, and a build id alone cannot
+    # tell them apart. The start time can.
+    state["process_started_at"] = PROCESS_STARTED_AT
     if state["status"] == "stuck":
         # A process that is up but cannot serve anyone is not healthy. The
         # budget means this should never be reached; if it is, the instance is
