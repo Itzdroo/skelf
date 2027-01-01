@@ -113,6 +113,34 @@ class RiskModel:
     def medium_band(self) -> float:
         return self.bands.get("medium", 0.5)
 
+    def weighted_contributions(self, features: dict[str, float]) -> list[Driver]:
+        """Every feature that carries a weight, in feature order.
+
+        The score is a sum over these and nothing else: a feature with a zero
+        weight contributes exactly nothing and listing it beside the others would
+        put seven terms at +0.000 under a sentence that says every weighted
+        contribution. Feature order, not absolute contribution, because the
+        document prints them as the model's terms rather than as a ranking.
+        """
+
+        terms: list[Driver] = []
+        for name in FEATURE_NAMES:
+            weight = self.weights[name]
+            if abs(weight) <= 1e-12:
+                continue
+            value = float(features.get(name, 0.0))
+            standardised = (value - self.means[name]) / self.scales[name]
+            terms.append(
+                Driver(
+                    feature=name,
+                    label=FEATURE_LABELS[name],
+                    value=value,
+                    weight=weight,
+                    contribution=weight * standardised,
+                )
+            )
+        return terms
+
     def score(self, features: dict[str, float]) -> tuple[float, list[Driver]]:
         """Return (probability, drivers sorted by absolute contribution)."""
 

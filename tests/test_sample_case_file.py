@@ -310,3 +310,73 @@ def test_the_published_pdf_does_not_carry_a_sentence_the_app_no_longer_says() ->
             "the exit hop is a non-fungible token, so the first highlight must call it an asset, not funds"
         )
         assert "thefirstassetout" in text
+
+
+def test_the_committed_file_is_what_the_build_renders_today(tmp_path) -> None:
+    """Render the document again and compare its text with the committed one.
+
+    The old checks read the PDF and looked for a handful of strings, so a file
+    built before a copy change passed as long as it still carried the caveat - it
+    reported green over six sentences the payload had stopped saying. Chrome
+    stamps a creation time and a document id, so bytes will never match; the text
+    will, and the text is where every copy change lands.
+    """
+
+    import subprocess
+    import sys
+
+    fresh = tmp_path / "fresh.pdf"
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "build_sample_case_file.py"), "--out", str(fresh)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, f"the build could not render the document: {result.stderr[-800:]}"
+    def without_the_clock(text: str) -> str:
+        # The masthead prints the moment of printing, so two renders seconds apart
+        # differ by design. Everything else in the document is the build's own
+        # text, and that is what has to match.
+        return re.sub(r"\d{2}\s*[A-Z]{3}\s*\d{4}\s*,?\s*\d{2}:\d{2}", "", squash(text))
+
+    assert without_the_clock(extract_text(fresh)) == without_the_clock(extract_text(PDF)), (
+        "the committed sample case file is not what this build renders from the stored payload; "
+        "regenerate it with scripts/build_sample_case_file.py"
+    )
+
+
+def test_the_file_does_not_claim_the_model_separated_tied_rows(served_text: str) -> None:
+    """The sentence that credited the model with a tie-break it never makes."""
+
+    assert squash("separated by the model's own order") not in squash(served_text)
+    ranking = (json.loads(PAYLOAD.read_text()).get("ml_risk") or {}).get("ranking") or []
+    scores = [round(float(row.get("score") or 0.0), 4) for row in ranking]
+    if len(scores) != len(set(scores)):
+        assert squash("shown in a fixed order that is not the model's ranking") in squash(served_text)
+
+
+def test_the_file_carries_every_rule_and_warning_the_payload_holds(served_text: str) -> None:
+    """A document that drops the rules or the warnings is not the case."""
+
+    payload = json.loads(PAYLOAD.read_text())
+    flat = squash(served_text)
+    for outcome in payload.get("rule_outcomes") or []:
+        # The table prints the note when there is one and the declined_by line
+        # when there is not, so the test asks for the line the document actually
+        # shows rather than for both.
+        line = str(outcome.get("note") or outcome.get("declined_by") or "").strip()
+        if len(line) > 20:
+            assert squash(line) in flat, f"the document is missing the rule line: {line[:60]}"
+    for warning in (payload.get("metadata") or {}).get("warnings") or []:
+        text = str(warning).strip()
+        if len(text) > 20:
+            assert squash(text) in flat, f"the document is missing the warning: {text[:60]}"
+
+
+def test_the_file_says_which_build_made_it(served_text: str) -> None:
+    """Staleness has to be provable from the document, not inferred from it."""
+
+    payload = json.loads(PAYLOAD.read_text())
+    build = str((payload.get("metadata") or {}).get("build") or "unknown")
+    assert squash(f"build {build}").lower() in squash(served_text).lower(), (
+        "the document does not print the build that produced it; a stale file cannot be told from a fresh one"
+    )

@@ -19,12 +19,33 @@ SCHEMA_VERSION = "tool-b-cache-v3-report-copy-v1"
 # the build the process is running goes into the key: a new build misses, and the
 # boot warm fills it again. Without a build id (local runs, tests) the schema
 # version alone keys the cache, as before.
-BUILD_ID = (
-    os.environ.get("RENDER_GIT_COMMIT")
-    or os.environ.get("GIT_COMMIT")
-    or os.environ.get("SOURCE_VERSION")
-    or ""
-).strip()
+def _build_id() -> str:
+    """The commit this image was built from.
+
+    Read from the file written at image build time first. The runtime environment
+    is not enough on its own: a Docker ENV set at build time shadows the value
+    Render passes at runtime, so /api/health reported the previous build while a
+    newer one was serving, and a stale document was shipped behind a green deploy.
+    """
+
+    for name in ("BUILD_ID_FILE",):
+        path = Path(os.environ.get(name, "/app/BUILD_ID"))
+        try:
+            if path.is_file():
+                text = path.read_text().strip()
+                if text:
+                    return text
+        except OSError:
+            continue
+    return (
+        os.environ.get("RENDER_GIT_COMMIT")
+        or os.environ.get("GIT_COMMIT")
+        or os.environ.get("SOURCE_VERSION")
+        or ""
+    ).strip()
+
+
+BUILD_ID = _build_id()
 
 
 class AnalysisCache:

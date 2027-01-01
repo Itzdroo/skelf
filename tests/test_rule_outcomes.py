@@ -81,7 +81,9 @@ def test_a_single_token_case_says_the_rug_rule_could_not_look() -> None:
 
     rug = outcomes["rug_pull"]
     assert rug.findings == 0
-    assert rug.declined_by == "no protocol role in the case"
+    # The section heading lists every protocol role; the rug rule looks only at
+    # liquidity pools and swap routers, so its note names its own narrow set.
+    assert rug.declined_by == "no liquidity-pool or swap-router candidate in the case"
     assert "needs two or more distinct tokens" in rug.note
     assert rug.counts["distinct_tokens"] == 1
 

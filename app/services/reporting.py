@@ -526,7 +526,12 @@ class UseCaseReportBuilder:
             pointer = RANKING_POINTER if ranking_available else NO_RANKING_ON_CHAIN_POINTER
             actions.append(
                 f"{count(len(ranked_candidates), 'dispersal candidate')} "
-                f"{agree(len(ranked_candidates), 'is', 'are')} listed in value order, largest transfer first."
+                # The list mixes assets, so "value order" has no single meaning
+                # across it: 500 of one token above 3 of another says nothing
+                # about which wallet matters. The order is by amount of the token
+                # this case followed, and the sentence says so.
+                f"{agree(len(ranked_candidates), 'is', 'are')} listed largest first by the amount of the token "
+                f"this case followed, so the order is not comparable across different assets."
                 f"{top_up_str} {pointer}"
             )
         actions.append("Export the report payload before widening the block range.")
