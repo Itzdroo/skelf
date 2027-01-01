@@ -1,0 +1,22 @@
+# The deployed service, written down so its configuration is not a mystery later.
+#
+# This file documents the service as it is set up in the dashboard; the service
+# was not created from this blueprint, so editing it here does not change the
+# running service. Change it here and in the dashboard together, or the two
+# disagree.
+services:
+  - type: web
+    name: skelf
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    envVars:
+      # This is a deployment, not a clone: it must refuse to start if the private
+      # ranking package is missing, rather than serve cases with no ranking.
+      - key: SKELF_REQUIRE_MODEL
+        value: "1"
+      # Everything else (RPC URLs, keys, the persistence path) is set in the
+      # dashboard. The private package's token is a secret file, not a variable:
+      # the Dockerfile mounts it as the BuildKit secret skelf_ml_token.
+    secretFiles:
+      - name: skelf_ml_token
+        mountPath: /etc/secrets/skelf_ml_token

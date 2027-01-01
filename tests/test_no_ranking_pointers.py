@@ -9,11 +9,14 @@ found in a day, so the check here is the class, not the three strings.
 
 from __future__ import annotations
 
+import pytest
+
 from pathlib import Path
 from types import SimpleNamespace
 
 from app.models.schemas import DecodedTransferEvent
 from app.services.graph_builder import GraphConstructionFactory
+pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
 from skelf_ml import ranking_supported
 from app.services.pipeline import exit_hop_highlight
 from app.services.reporting import UseCaseReportBuilder

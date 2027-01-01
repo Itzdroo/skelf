@@ -29,6 +29,9 @@ class Settings(BaseModel):
     etherscan_base_url: str = Field(default="https://api.etherscan.io/api")
     etherscan_calls_per_second: int = Field(default=5, ge=1, le=5)
     cache_enabled: bool = True
+    #: The deployed service sets this, so a build without the private ranking
+    #: package refuses to start. A clone leaves it unset and runs unranked.
+    require_model: bool = False
     cache_ttl_seconds: int = Field(default=900, ge=0)
     persistence_path: Path = Field(default=APP_DIR.parent / "data" / "analyzer_cache.sqlite3")
     public_demo: bool = Field(default=False)
@@ -196,6 +199,7 @@ class Settings(BaseModel):
             cache_ttl_seconds=int(os.getenv("CACHE_TTL_SECONDS", "900")),
             persistence_path=Path(os.getenv("PERSISTENCE_PATH", str(APP_DIR.parent / "data" / "analyzer_cache.sqlite3"))),
             public_demo=os.getenv("PUBLIC_DEMO", "false").lower() in {"1", "true", "yes", "on"},
+            require_model=os.getenv("SKELF_REQUIRE_MODEL", "false").lower() in {"1", "true", "yes", "on"},
             max_block_range=int(os.getenv("MAX_BLOCK_RANGE", "400")),
             contract_root_max_blocks=int(os.getenv("CONTRACT_ROOT_MAX_BLOCKS", "400")),
             analysis_timeout_seconds=int(os.getenv("ANALYSIS_TIMEOUT_SECONDS", "120")),

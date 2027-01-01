@@ -23,6 +23,7 @@ from app.core.config import STATIC_DIR, Settings
 from app.core.logging_config import configure_structured_logging, request_id_context
 from app.services.alchemy_reread_probe import start_reread_probe
 from app.services.analytics import EVENT_VISIT, AnalyticsStore
+from app.services.model_gate import require_model
 from app.services.pipeline import AnalysisBudget, FlowAnalyzer
 from app.services.token_check import TokenChecker
 
@@ -186,6 +187,10 @@ def _warm_documented_case(analyzer, settings) -> None:
 def create_app() -> FastAPI:
     configure_structured_logging()
     settings = Settings.from_env()
+    # The deployed service sets SKELF_REQUIRE_MODEL=1 and must never serve a
+    # case with no ranking. A clone leaves it unset, runs, and says on the page
+    # that it does not rank. One code path, one switch.
+    require_model(settings.require_model)
     if settings.public_demo:
         # Public demo: hide the auto-generated API docs so the disabled
         # case/watchlist/complaint endpoints are not advertised.

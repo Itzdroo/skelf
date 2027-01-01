@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+
+pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
 from app.core.addressing import EVM_CODEC
 from app.core.config import Settings
 from app.models.schemas import AnalyzeRequest, TokenMetadata

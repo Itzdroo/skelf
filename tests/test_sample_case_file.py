@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from app.services.caveat import SHIPPED_CAVEAT
+pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
 from skelf_ml import MODEL_PATH
 
 from pdf_text import extract_pages, extract_text

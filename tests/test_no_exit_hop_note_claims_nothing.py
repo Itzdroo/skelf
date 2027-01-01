@@ -6,6 +6,9 @@ scored. The note said "the ranking covers the whole case instead" over an empty
 table.
 """
 
+import pytest
+
+pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
 from skelf_ml.engine import MODEL_PATH, _note
 from pathlib import Path
 

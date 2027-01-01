@@ -581,6 +581,10 @@ class MlRiskAssessment(BaseModel):
     # The artifact's own flag, carried so a machine reading this response can
     # tell a provisional ranking from a settled one without reading the card.
     provisional: bool = False
+    # False when this build has no ranking model at all, which is a different
+    # statement from "this chain is not ranked": one is a missing install, the
+    # other is a decision about the chain.
+    ranking_installed: bool = True
     note: str
 
 

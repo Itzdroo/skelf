@@ -112,16 +112,28 @@ The shipped model (version 0.2.0, trained 2026-12-15) is a logistic model over w
 
 Python 3.10 or newer, and an RPC URL with `eth_getLogs` (an Alchemy, Infura or QuickNode endpoint).
 
-**The ranking model is not in this repository.** It ships as a private package, `skelf-ml`, and the
-app refuses to start without it rather than serve a case with no ranking. A clone of this repository
-alone therefore imports and then stops at startup with a message saying so. Running it needs a
-read-only token for that private repository:
+**The ranking model is not in this repository.** It ships as a private package, `skelf-ml`. Without
+it the app runs unranked: it traces the case, draws the graph, finds the exit hop and writes the
+report, and the page says in the ranking panel that no wallet is scored and why. Nothing is hidden
+and nothing is invented - there is simply no model in the checkout.
+
+```bash
+git clone https://github.com/Itzdroo/skelf.git && cd skelf
+pip install -r requirements.txt
+export ETHEREUM_RPC_URL="https://eth-mainnet.g.alchemy.com/v2/YOUR_KEY"
+python -m uvicorn app.main:app --reload     # runs unranked, and says so on the page
+```
+
+To get a ranking, install the private package first; it needs a read-only token for
+`Itzdroo/skelf-ml`:
 
 ```bash
 pip install "skelf-ml @ git+https://<token>@github.com/Itzdroo/skelf-ml.git"
 ```
 
-The deployed service at <https://skelf.onrender.com> runs with the package installed.
+The deployed service at <https://skelf.onrender.com> runs with the package installed and sets
+`SKELF_REQUIRE_MODEL=1`, so a build there that loses the package refuses to start instead of serving
+cases with no ranking.
 
 ```bash
 git clone https://github.com/Itzdroo/skelf.git

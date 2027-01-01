@@ -12,6 +12,10 @@ RANKING_POINTER = (
     "to open first is the top of the risk ranking, not the top of this list."
 )
 NO_RANKING_ON_CHAIN_POINTER = "On this chain the report ranks nothing, so read the rule findings and the exit hop."
+MODEL_NOT_INSTALLED_POINTER = (
+    "No wallet is scored in this build - the ranking model is not installed - so read the exit hop "
+    "and the rule findings rather than a ranking."
+)
 CASE_NOT_RANKED_POINTER = (
     "The report scores no wallet on this case, so read the structural order and the rule findings rather "
     "than a ranking."
@@ -243,6 +247,7 @@ class UseCaseReportBuilder:
         partial_wallets: frozenset[str] = frozenset(),
         coverage: Any | None = None,
         ranking_available: bool = True,
+        model_installed: bool = True,
         exchange_addresses: frozenset[str] = frozenset(),
         profile_chosen: bool = True,
     ) -> UseCaseReport:
@@ -273,6 +278,7 @@ class UseCaseReportBuilder:
             partial_wallets=partial_wallets,
             coverage=coverage,
             ranking_available=ranking_available,
+            model_installed=model_installed,
             exchange_addresses=exchange_addresses,
             profile_chosen=profile_chosen,
         )
@@ -489,6 +495,7 @@ class UseCaseReportBuilder:
         events: list[DecodedTransferEvent],
         coverage: Any | None = None,
         ranking_available: bool = True,
+        model_installed: bool = True,
     ) -> list[str]:
         if not events:
             return [
@@ -563,7 +570,12 @@ class UseCaseReportBuilder:
             # Where to start reading is only a ranking when one was produced. On
             # a chain the model does not rank, the pointer goes to what the case
             # does carry rather than to a list the reader will not find.
-            pointer = RANKING_POINTER if ranking_available else NO_RANKING_ON_CHAIN_POINTER
+            if ranking_available:
+                pointer = RANKING_POINTER
+            elif model_installed:
+                pointer = NO_RANKING_ON_CHAIN_POINTER
+            else:
+                pointer = MODEL_NOT_INSTALLED_POINTER
             actions.append(
                 f"{count(len(ranked_candidates), 'dispersal candidate')} "
                 # The list mixes assets, so "value order" has no single meaning
@@ -751,6 +763,7 @@ class UseCaseReportBuilder:
         partial_wallets: frozenset[str] = frozenset(),
         coverage: Any | None = None,
         ranking_available: bool = True,
+        model_installed: bool = True,
         exchange_addresses: frozenset[str] = frozenset(),
         profile_chosen: bool = True,
     ) -> UseCaseReport:
@@ -831,6 +844,7 @@ class UseCaseReportBuilder:
                 events=events,
                 coverage=coverage,
                 ranking_available=ranking_available,
+                model_installed=model_installed,
             ),
             protocol_roles=dispersal_roles + exchange_roles + bridge_roles,
             ranked_dispersal_candidates=ranked_candidates,

@@ -35,7 +35,9 @@ from app.services.admission import admit
 from app.services.attribution import DEFAULT_DUST_THRESHOLD, build_trail
 from app.services.coverage import build_coverage
 from app.services.plain_summary import build_plain_summary
+from app.core.addressing import codec_for_family
 from app.services.entity_labels import annotate_assessment, annotate_candidates, annotate_graph, attribution_highlights
+from app.services.exit_hop import resolve_exit_hop
 from app.services.walk_jobs import WalkJobStore
 from app.services.watchlist import WatchlistStore
 from app.services.decoder import TransferDecoder
@@ -43,22 +45,23 @@ from app.services.etherscan import EtherscanClient
 from app.services.feature_store import FeatureStore
 from app.services.graph_builder import GraphConstructionFactory
 from app.services.heuristics import ForensicsHeuristicsEngine
-# The ranking model lives in a private package. This import is deliberately
-# unguarded: a build without it must fail to start, never fall back to serving a
-# case with no ranking at all.
-try:
-    from skelf_ml import MlRiskEngine, ranking_supported
-except ImportError as exc:  # pragma: no cover - a broken build, not a case
-    raise RuntimeError(
-        "skelf_ml is not installed: this build has no ranking model, and a case "
-        "is never served without one. Install the private package (see README)."
-    ) from exc
+# The ranking model lives in a private package. This module works either way: the
+# deployed service sets SKELF_REQUIRE_MODEL=1 and refuses to start without it,
+# while a clone runs unranked and says so on the page.
+from app.services.model_gate import (
+    MODEL_INSTALLED,
+    MlRiskEngine,
+    MODEL_NOT_INSTALLED_POINTER,
+    ranking_supported,
+    unranked_assessment,
+)
 from app.services.native_transfers import ChainNativeProvider, NativeTransferCache, NativeTransferProvider
 from app.services.tron_native import TronNativeProvider
 from app.services.wallet_history import HistoryBudget, WalletHistoryCache, WalletHistoryProvider
 from app.services.ingestion import IngestionEngine
 from app.services.persistence import AnalysisCache, provider_fingerprint
 from app.services.reporting import (
+    CASE_NOT_RANKED_POINTER,
     UseCaseReportBuilder,
     point_away_from_a_missing_ranking,
     point_away_from_an_indistinct_ranking,
@@ -622,7 +625,7 @@ class FlowAnalyzer:
         self.graph_factory = GraphConstructionFactory()
         self.heuristics = ForensicsHeuristicsEngine()
         self.feature_store = FeatureStore(self.heuristics)
-        self.ml_risk = MlRiskEngine()
+        self.ml_risk = MlRiskEngine() if MODEL_INSTALLED else None
         self.wallet_history = WalletHistoryProvider(
             # The database URL when the deployment has one, so the history rows
             # survive a restart the way the analysis cache's do; the SQLite file
@@ -1069,6 +1072,7 @@ class FlowAnalyzer:
             partial_wallets=partial_wallets,
             coverage=coverage,
             ranking_available=ranking_supported(request.chain),
+            model_installed=MODEL_INSTALLED,
             exchange_addresses=frozenset(self.exchange_registry.addresses(request.chain)),
             profile_chosen=request.profile_chosen,
         )
@@ -1130,32 +1134,51 @@ class FlowAnalyzer:
         payload.wallet_features = feature_result.wallet_features
         payload.rule_outcomes = feature_result.rule_outcomes
         payload.value_read = value_read_rows(decoded_events)
-        payload.ml_risk = self.ml_risk.assess(
-            graph,
-            decoded_events,
-            anomalies,
-            target=request.target,
-            profile=request.analysis_profile,
-            exchange_addresses=self.exchange_registry.addresses(request.chain),
-            protocol_addresses={
-                role.address
-                for role in report.protocol_roles
-                if role.role in {"swap_router_candidate", "liquidity_pool_candidate"}
-            },
-            narrow_block_window=window_blocks,
-            chain=request.chain,
-            history_provider=self.wallet_history,
-            # Widening asks a second provider for the history of up to 25 wallets,
-            # two pages each. On a case that has already spent its budget that is
-            # another minute of the slot for a ranking nobody will see, so it is
-            # skipped and said so rather than run past the deadline.
-            widen_limit=(
-                0
-                if budget is not None and budget.remaining() < 20
-                else self.settings.ml_history_wallets
-            ),
-            partial_addresses=frozenset(ingestion_result.native_cut_addresses),
-        )
+        if self.ml_risk is None:
+            # A build with no model still finds the exit hop, because that is a
+            # reading of the transfers rather than a judgement about a wallet.
+            codec = codec_for_family(get_chain_config(request.chain).family)
+            payload.ml_risk = unranked_assessment(
+                request.chain,
+                exit_hop=resolve_exit_hop(
+                    decoded_events,
+                    target=request.target,
+                    exchange_addresses=self.exchange_registry.addresses(request.chain),
+                    protocol_addresses={
+                        role.address
+                        for role in report.protocol_roles
+                        if role.role in {"swap_router_candidate", "liquidity_pool_candidate"}
+                    },
+                    burn_addresses=codec.burn_addresses,
+                ),
+            )
+        else:
+            payload.ml_risk = self.ml_risk.assess(
+                graph,
+                decoded_events,
+                anomalies,
+                target=request.target,
+                profile=request.analysis_profile,
+                exchange_addresses=self.exchange_registry.addresses(request.chain),
+                protocol_addresses={
+                    role.address
+                    for role in report.protocol_roles
+                    if role.role in {"swap_router_candidate", "liquidity_pool_candidate"}
+                },
+                narrow_block_window=window_blocks,
+                chain=request.chain,
+                history_provider=self.wallet_history,
+                # Widening asks a second provider for the history of up to 25 wallets,
+                # two pages each. On a case that has already spent its budget that is
+                # another minute of the slot for a ranking nobody will see, so it is
+                # skipped and said so rather than run past the deadline.
+                widen_limit=(
+                    0
+                    if budget is not None and budget.remaining() < 20
+                    else self.settings.ml_history_wallets
+                ),
+                partial_addresses=frozenset(ingestion_result.native_cut_addresses),
+            )
         stages.mark("ml")
         if budget is not None and budget.remaining() < 20 and self.settings.ml_history_wallets:
             warnings.append(
@@ -1169,10 +1192,17 @@ class FlowAnalyzer:
             if not payload.ml_risk.ranking:
                 # The actions were written before the assessment existed, so they
                 # point at a ranking on the chain's reputation alone. A case that
-                # produced none must not be told to read one.
-                payload.report.recommended_actions = point_away_from_a_missing_ranking(
-                    payload.report.recommended_actions
-                )
+                # produced none must not be told to read one, and a build with no
+                # model at all says that instead of blaming the chain.
+                actions = point_away_from_a_missing_ranking(payload.report.recommended_actions)
+                if not MODEL_INSTALLED:
+                    actions = [
+                        action.replace(CASE_NOT_RANKED_POINTER, MODEL_NOT_INSTALLED_POINTER)
+                        if CASE_NOT_RANKED_POINTER in action
+                        else action
+                        for action in actions
+                    ]
+                payload.report.recommended_actions = actions
             else:
                 # Two rows printing the same score at four decimals are a band,
                 # and "open the top of the ranking" then sends a reader to a

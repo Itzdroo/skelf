@@ -15,6 +15,9 @@ services:
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-900}
       PERSISTENCE_PATH: /app/data/analyzer_cache.sqlite3
+      # The image installs the private ranking package, so this container is a
+      # deployment: it must refuse to start if the package is missing.
+      SKELF_REQUIRE_MODEL: ${SKELF_REQUIRE_MODEL:-1}
       ETHERSCAN_API_KEY: ${ETHERSCAN_API_KEY:-}
     volumes:
       - analyzer-data:/app/data

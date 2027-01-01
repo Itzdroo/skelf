@@ -20,6 +20,8 @@ Two things are pinned:
 
 from __future__ import annotations
 
+import pytest
+
 from pathlib import Path
 
 APP_JS = Path(__file__).resolve().parents[1] / "app" / "static" / "app.js"
@@ -97,6 +99,7 @@ def test_the_fallback_sentence_says_the_order_moves_too() -> None:
 
     import inspect
 
+    pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
     from skelf_ml.engine import MlRiskEngine
 
     source = inspect.getsource(MlRiskEngine.assess)

@@ -124,6 +124,7 @@ def _peeling_case() -> list[DecodedTransferEvent]:
 
 def test_engine_scores_the_widened_profile_when_history_is_available() -> None:
     from app.services.graph_builder import GraphConstructionFactory
+    pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
     from skelf_ml.engine import MlRiskEngine
 
     case = _peeling_case()
@@ -151,6 +152,7 @@ def test_engine_scores_the_widened_profile_when_history_is_available() -> None:
 
 def test_engine_asks_for_history_only_for_wallets_it_can_rank() -> None:
     from app.services.graph_builder import GraphConstructionFactory
+    pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
     from skelf_ml.engine import MlRiskEngine
 
     case = _peeling_case()
@@ -180,6 +182,7 @@ def test_overlapping_history_is_not_counted_twice() -> None:
     """
 
     from app.services.graph_builder import GraphConstructionFactory
+    pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
     from skelf_ml.engine import MlRiskEngine
 
     case = _peeling_case()
@@ -227,6 +230,7 @@ def test_disabled_budget_supports_nothing(tmp_path: Path) -> None:
 
 def test_engine_does_not_fetch_or_rank_on_a_chain_the_model_was_not_fitted_on() -> None:
     from app.services.graph_builder import GraphConstructionFactory
+    pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
     from skelf_ml.engine import MlRiskEngine
 
     case = _peeling_case()
@@ -253,6 +257,7 @@ def test_engine_does_not_fetch_or_rank_on_a_chain_the_model_was_not_fitted_on() 
 
 def test_engine_spends_the_widening_budget_on_the_wallets_it_would_rank() -> None:
     from app.services.graph_builder import GraphConstructionFactory
+    pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
     from skelf_ml.engine import MlRiskEngine
 
     # A root paying eight leaves: nine wallets are eligible in an audit profile.
@@ -269,6 +274,7 @@ def test_engine_spends_the_widening_budget_on_the_wallets_it_would_rank() -> Non
 
 def test_engine_widening_is_off_at_zero() -> None:
     from app.services.graph_builder import GraphConstructionFactory
+    pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
     from skelf_ml.engine import MlRiskEngine
 
     case = _peeling_case()
@@ -657,6 +663,7 @@ def test_a_fallback_read_is_labelled_in_the_payload(tmp_path: Path) -> None:
     """A ranking assembled from two sources says so, rather than passing as one."""
 
     from app.services.graph_builder import GraphConstructionFactory
+    pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
     from skelf_ml.engine import MlRiskEngine
     from app.services.wallet_history import (
         ALCHEMY_SOURCE,
@@ -799,6 +806,7 @@ def test_a_retried_read_is_labelled_in_the_payload() -> None:
     """A ranking assembled with retries says so, in the payload and not only in a log."""
 
     from app.services.graph_builder import GraphConstructionFactory
+    pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
     from skelf_ml.engine import MlRiskEngine
     from app.services.wallet_history import WalletHistory
 
@@ -840,6 +848,7 @@ def test_a_wallet_read_from_the_fallback_is_not_counted_as_a_retry() -> None:
     """
 
     from app.services.graph_builder import GraphConstructionFactory
+    pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
     from skelf_ml.engine import MlRiskEngine
     from app.services.wallet_history import ALCHEMY_SOURCE, WalletHistory
 
@@ -872,6 +881,7 @@ def test_the_fallback_note_names_the_wallets_and_the_payload_carries_their_sourc
     """Counting the second-source rows is not something a reader can act on."""
 
     from app.services.graph_builder import GraphConstructionFactory
+    pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
     from skelf_ml.engine import MlRiskEngine
     from app.services.wallet_history import ALCHEMY_SOURCE, WalletHistory
 
@@ -907,6 +917,7 @@ def test_a_retried_read_that_was_cut_at_the_cap_says_partial_not_complete() -> N
     """The retry sentence reads the status, not the retry count."""
 
     from app.services.graph_builder import GraphConstructionFactory
+    pytest.importorskip("skelf_ml", reason="the private ranking package is not installed")
     from skelf_ml.engine import MlRiskEngine
     from app.services.wallet_history import HISTORY_PAGE_CAP, WalletHistory
 
