@@ -534,6 +534,9 @@ def score_case(row: dict, case: dict, trained: set[str]) -> dict:
         "confidence": str(case.get("attribution_confidence") or ""),
         "chain": str(case.get("chain") or ""),
         "shadow": bool(case.get("shadow")),
+        # Which endpoint answered this case. A rate is only as good as the reads
+        # behind it, and a second provider changes what a row means.
+        "read_provider": case.get("read_provider", ""),
         "root_is_contract": case.get("root_is_contract"),
         "held_out": not leaked,
         "attacker_in_training": leaked,
@@ -635,6 +638,7 @@ def main(argv: list[str] | None = None) -> int:
             if case is None:
                 skipped.append({"id": row.get("case_id"), "bucket": bucket, "why": problem})
                 continue
+            case["read_provider"] = (args.rpc_url or "").split("//")[-1].split("/")[0]
             built.append(case)
         rows: dict[str, dict] = {}
         for case in built:
