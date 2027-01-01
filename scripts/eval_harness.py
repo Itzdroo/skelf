@@ -370,6 +370,13 @@ def score_case(row: dict, case: dict, trained: set[str]) -> dict:
         for bad in case.get("known_bad", [])
         if str(bad.get("address", "")).strip()
     ]
+    # A wallet that received value and did nothing else is listed as a recipient
+    # with no score, by design: every wallet in that shape carries the same
+    # features, so a number on it would be a number on all of them. A case whose
+    # attacker sits there has not been ranked low, it has not been ranked at all,
+    # and the two must not be reported as the same thing.
+    recipients = {str(entry.get("address", "")).lower(): entry for entry in row.get("recipients") or []}
+    in_recipients = [address for address in named if address in recipients]
     found = [(by_address[address]["rank"], address) for address in named if address in by_address]
     best_rank, best_address = min(found) if found else (None, None)
     explanation = ""
@@ -384,6 +391,14 @@ def score_case(row: dict, case: dict, trained: set[str]) -> dict:
         "in_top_25": bool(best_rank is not None and best_rank <= 25),
         "ranking_kind": row.get("ranking_kind", "none"),
         "ranking_note": row.get("ranking_note", ""),
+        "attacker_in_graph": any(bool(hit.get("in_graph")) for hit in row.get("known_bad") or []),
+        "attacker_is_exit_hop": any(bool(hit.get("is_exit_hop")) for hit in row.get("known_bad") or []),
+        "attacker_in_recipients": bool(in_recipients),
+        "recipients_total": int(row.get("recipients_total") or 0),
+        "attacker_amount_rank_among_recipients": (
+            next((index + 1 for index, entry in enumerate(row.get("recipients") or [])
+                  if str(entry.get("address", "")).lower() in in_recipients), None)
+        ),
         "ranked_rows": len(order),
         "reason": explanation,
         "exit_hop_is_attacker": any(
