@@ -44,8 +44,10 @@ def test_stateful_endpoints_blocked_in_demo(demo_client):
 
 
 def test_stateful_endpoints_open_when_not_demo(normal_client):
-    # Read-only listing endpoints work without touching the chain.
-    assert normal_client.get("/api/cases").status_code == 200
+    # Not the demo guard, then. Cases belong to an account, so a caller with no
+    # session is told to sign in rather than told the feature is switched off;
+    # the point of this test is that the deployment is not blocking it.
+    assert normal_client.get("/api/cases").status_code == 401
     assert normal_client.get("/api/watchlist").status_code == 200
     assert normal_client.get("/api/watchlist/alerts").status_code == 200
 

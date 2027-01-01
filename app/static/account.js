@@ -78,3 +78,71 @@ window.skelfAccount = {
   signedIn: () => ready.then((session) => Boolean(session && session.signed_in)),
   refresh: refreshAccountLink,
 };
+
+// The account's cases, on the settings page. A case belongs to the account that
+// saved it, so this asks for the caller's list and nothing else.
+async function paintCases(session) {
+  const list = document.getElementById("case-list");
+  const empty = document.getElementById("cases-empty");
+  const signedOut = document.getElementById("cases-signed-out");
+  if (!list || !empty || !signedOut) return;
+  if (!session || !session.signed_in) {
+    list.hidden = true;
+    empty.hidden = true;
+    signedOut.hidden = false;
+    return;
+  }
+  signedOut.hidden = true;
+  let cases = [];
+  try {
+    const response = await fetch("/api/cases", { headers: { Accept: "application/json" } });
+    if (response.ok) cases = await response.json();
+  } catch {
+    cases = [];
+  }
+  list.replaceChildren();
+  if (!cases.length) {
+    list.hidden = true;
+    empty.hidden = false;
+    return;
+  }
+  empty.hidden = true;
+  list.hidden = false;
+  for (const item of cases) {
+    const row = document.createElement("li");
+    row.className = "case-row";
+    const when = new Date(item.created_at * 1000).toLocaleDateString(undefined, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+    const open = document.createElement("a");
+    open.className = "case-open";
+    open.href = `/?case=${encodeURIComponent(item.case_id)}`;
+    open.textContent = item.name;
+    const facts = document.createElement("span");
+    facts.className = "case-facts";
+    facts.textContent = `${item.chain} · ${item.target} · ${when}`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "case-delete";
+    remove.textContent = "Delete";
+    remove.addEventListener("click", async () => {
+      remove.disabled = true;
+      const response = await fetch(`/api/cases/${encodeURIComponent(item.case_id)}`, { method: "DELETE" });
+      if (response.ok) {
+        row.remove();
+        if (!list.children.length) {
+          list.hidden = true;
+          empty.hidden = false;
+        }
+      } else {
+        remove.disabled = false;
+      }
+    });
+    row.append(open, facts, remove);
+    list.append(row);
+  }
+}
+
+ready.then((session) => paintCases(session));

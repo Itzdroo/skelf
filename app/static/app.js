@@ -445,6 +445,7 @@ async function fetchAnalysis() {
       throw new Error(errorMessageFromPayload(data));
     }
     state.payload = data;
+    state.lastRequest = caseRequestFromParams(params);
     state.expanded.clear();
     state.pinned.clear();
     state.selected = null;
@@ -489,12 +490,123 @@ async function fetchAnalysis() {
 
 // The case exists only in this tab. Say so, and say what signing in would change.
 // The offer is advice, never a gate: the trace has already run and is all there.
+const PENDING_CASE_KEY = "skelf.pendingCase";
+
+/** The AnalyzeRequest behind a trace, rebuilt from the form it was run with. */
+function caseRequestFromParams(params) {
+  const request = { chain: params.get("chain") || "ethereum" };
+  const target = params.get("target");
+  if (target) request.target = target;
+  const from = Number(params.get("from_block"));
+  request.from_block = Number.isFinite(from) ? from : 0;
+  const to = params.get("to_block");
+  request.to_block = to && to !== "latest" ? Number(to) : "latest";
+  const depth = Number(params.get("max_depth"));
+  if (Number.isFinite(depth)) request.max_depth = depth;
+  return request;
+}
+
+function caseName(request) {
+  const target = String(request.target || "case");
+  const short = target.length > 12 ? `${target.slice(0, 6)}…${target.slice(-4)}` : target;
+  const when = new Date().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return `${short} · ${when}`;
+}
+
+/** Keep the trace through the sign-in round trip, so it can be saved on return. */
+function stashPendingCase() {
+  if (!state.payload || !state.lastRequest) return false;
+  try {
+    localStorage.setItem(PENDING_CASE_KEY, JSON.stringify({ request: state.lastRequest, attempts: 0 }));
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+/** After sign-in: save the trace the visitor just ran, and open it. */
+async function resumePendingCase() {
+  let pending = null;
+  try {
+    pending = JSON.parse(localStorage.getItem(PENDING_CASE_KEY) || "null");
+  } catch (error) {
+    pending = null;
+  }
+  if (!pending || !pending.request) return;
+  const account = window.skelfAccount;
+  const signedIn = account ? await account.signedIn() : false;
+  if (!signedIn) return;
+  // Three tries, then the entry goes. A save that keeps failing on every page
+  // load is a stale key that re-runs an analysis forever, and a visitor who has
+  // to sign in three times to clear it is worse served than one who loses it.
+  const attempts = Number(pending.attempts || 0) + 1;
+  const forget = () => localStorage.removeItem(PENDING_CASE_KEY);
+  try {
+    const response = await fetch("/api/cases", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ name: caseName(pending.request), request: pending.request }),
+    });
+    if (!response.ok) {
+      if (attempts >= 3 || (response.status >= 400 && response.status < 500)) forget();
+      else localStorage.setItem(PENDING_CASE_KEY, JSON.stringify({ ...pending, attempts }));
+      return;
+    }
+    const record = await response.json();
+    forget();
+    await openCase(record.case_id);
+    setFormMessage("Saved to your account. It stays there until you delete it.");
+  } catch (error) {
+    // The trace is still on screen; a failed save is not worth an error banner.
+    if (attempts >= 3) forget();
+    else localStorage.setItem(PENDING_CASE_KEY, JSON.stringify({ ...pending, attempts }));
+  }
+}
+
+/** Show a saved case in the tracer. */
+async function openCase(caseId) {
+  const response = await fetch(`/api/cases/${encodeURIComponent(caseId)}`, {
+    headers: { Accept: "application/json" },
+    credentials: "same-origin",
+  });
+  if (!response.ok) return false;
+  const record = await response.json();
+  state.payload = record.payload;
+  state.lastRequest = record.request;
+  state.expanded.clear();
+  state.pinned.clear();
+  state.selected = null;
+  state.transform = null;
+  exportReportButton.disabled = false;
+  setStatus("Saved case");
+  setFormMessage("");
+  renderPayload(record.payload);
+  hideSaveCaseOffer();
+  return true;
+}
+
+async function openCaseFromUrl() {
+  const caseId = new URLSearchParams(window.location.search).get("case");
+  if (!caseId) return;
+  await openCase(caseId);
+}
+
 async function offerToSaveCase() {
   const offer = document.getElementById("save-case-offer");
   if (!offer) return;
   const account = window.skelfAccount;
   const signedIn = account ? await account.signedIn() : false;
   offer.hidden = signedIn;
+}
+
+// The offer used to be a link to /login with the trace only in memory, so the
+// round trip lost the very thing it was offering to keep. The click keeps it.
+const saveCaseLink = document.querySelector(".save-case-link");
+if (saveCaseLink) {
+  saveCaseLink.addEventListener("click", () => {
+    stashPendingCase();
+  });
 }
 
 function hideSaveCaseOffer() {
@@ -4302,3 +4414,8 @@ window.addEventListener("keydown", (event) => {
   ownerToggle.setAttribute("aria-expanded", "true");
   ownerKey.focus();
 });
+
+// A saved case can be opened by link, and a trace run before signing in is
+// saved on return. Both run once the page is up; neither blocks the tracer.
+openCaseFromUrl();
+resumePendingCase();

@@ -1030,3 +1030,31 @@ html[data-theme="editorial"] .owner-panel {
   color: inherit;
 }
 .topbar-button:disabled { opacity: 0.6; cursor: default; }
+
+/* The account's saved cases: one row each, the name opening it, the facts
+   quiet, and the delete at the end where a destructive control belongs. */
+.case-list { list-style: none; margin: 0; padding: 0; }
+.case-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.case-open { color: var(--accent); text-decoration: none; }
+.case-open:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.case-facts { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.case-delete {
+  margin-left: auto;
+  font: inherit;
+  font-size: 12px;
+  background: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 3px 10px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.case-delete:hover { color: var(--ink); border-color: var(--ink); }

@@ -1048,33 +1048,86 @@ async def _run_analysis(
         analytics.safe_record_event(EVENT_ANALYSIS, visitor_hash=visitor)
     return payload
 
+def current_account(request: Request) -> dict[str, Any] | None:
+    """The account behind the session cookie, or None. Never raises.
+
+    The cookie holds a refresh token, so this costs one call to the identity
+    provider. It is used by the case routes, which must answer 404 rather than
+    403 for someone else's id: a reader who is not the owner learns nothing about
+    whether the case exists.
+    """
+
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return None
+    settings = getattr(request.app.state, "settings", None)
+    if settings is None:
+        return None
+    try:
+        return user_for_token(settings, token)
+    except Exception:  # noqa: BLE001 - a failed lookup is nobody, not a crash
+        return None
+
+
+def require_account(request: Request) -> dict[str, Any]:
+    account = current_account(request)
+    if account is None:
+        raise HTTPException(
+            status_code=401,
+            detail={"message": "Sign in to save or open a case", "details": {}},
+        )
+    return account
+
+
 @router.post("/cases", response_model=CaseSummary, status_code=201)
 async def create_case(
     body: CaseCreateRequest,
     analyzer: FlowAnalyzer = Depends(get_analyzer),
     _: None = Depends(require_not_demo),
+    account: dict[str, Any] = Depends(require_account),
 ) -> CaseSummary:
     payload = await _run_analysis(analyzer, body.request)
-    record = analyzer.cases.create(name=body.name, request=body.request, payload=payload, notes=body.notes)
+    record = analyzer.cases.create(
+        name=body.name,
+        request=body.request,
+        payload=payload,
+        owner_email=str(account["email"]),
+        owner_provider=str(account.get("provider") or ""),
+        notes=body.notes,
+    )
     return record
 
 
 @router.get("/cases", response_model=list[CaseSummary])
-def list_cases(analyzer: FlowAnalyzer = Depends(get_analyzer), _: None = Depends(require_not_demo)) -> list[CaseSummary]:
-    return analyzer.cases.list()
+def list_cases(
+    analyzer: FlowAnalyzer = Depends(get_analyzer),
+    _: None = Depends(require_not_demo),
+    account: dict[str, Any] = Depends(require_account),
+) -> list[CaseSummary]:
+    return analyzer.cases.list(str(account["email"]))
 
 
 @router.get("/cases/{case_id}", response_model=CaseRecord)
-def get_case(case_id: str, analyzer: FlowAnalyzer = Depends(get_analyzer), _: None = Depends(require_not_demo)) -> CaseRecord:
-    record = analyzer.cases.get(case_id)
+def get_case(
+    case_id: str,
+    analyzer: FlowAnalyzer = Depends(get_analyzer),
+    _: None = Depends(require_not_demo),
+    account: dict[str, Any] = Depends(require_account),
+) -> CaseRecord:
+    record = analyzer.cases.get(case_id, str(account["email"]))
     if record is None:
         raise HTTPException(status_code=404, detail={"message": "Case not found", "details": {"case_id": case_id}})
     return record
 
 
 @router.delete("/cases/{case_id}")
-def delete_case(case_id: str, analyzer: FlowAnalyzer = Depends(get_analyzer), _: None = Depends(require_not_demo)) -> dict[str, object]:
-    if not analyzer.cases.delete(case_id):
+def delete_case(
+    case_id: str,
+    analyzer: FlowAnalyzer = Depends(get_analyzer),
+    _: None = Depends(require_not_demo),
+    account: dict[str, Any] = Depends(require_account),
+) -> dict[str, object]:
+    if not analyzer.cases.delete(case_id, str(account["email"])):
         raise HTTPException(status_code=404, detail={"message": "Case not found", "details": {"case_id": case_id}})
     return {"deleted": True, "case_id": case_id}
 
