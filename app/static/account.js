@@ -19,12 +19,21 @@ function paintSignOutLink(link, signedIn) {
     return;
   }
   if (existing) return;
-  const control = document.createElement("a");
+  // A control, not a link to /login. The link pointed at a page that shows the
+  // real sign-out and then redirects a signed-in visitor to /subscription, so
+  // clicking "Sign out" in the header landed them on their subscription page,
+  // still signed in. This posts the same endpoint /login's button does.
+  const control = document.createElement("button");
+  control.type = "button";
   control.id = SIGNOUT_ID;
-  control.className = "topbar-link";
-  control.href = "/login";
+  control.className = "topbar-link topbar-button";
   control.textContent = "Sign out";
-  control.title = "Sign out on your account page";
+  control.title = "Sign out of this account";
+  control.addEventListener("click", async () => {
+    control.disabled = true;
+    await fetch("/api/auth/signout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+    window.location.assign("/");
+  });
   link.after(control);
 }
 

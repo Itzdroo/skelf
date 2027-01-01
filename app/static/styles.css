@@ -1017,3 +1017,16 @@ html[data-theme="editorial"] .owner-panel {
 .app-footer p { margin: 0; max-width: 62ch; }
 .app-footer a { color: var(--accent); text-decoration: none; }
 .app-footer a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+
+/* The header's sign-out is a button because it has to POST, and a button arrives
+   with the browser's own chrome. This makes it sit in the row exactly as the
+   links beside it do. */
+.topbar-button {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+}
+.topbar-button:disabled { opacity: 0.6; cursor: default; }

@@ -48,7 +48,11 @@ def test_the_login_page_keeps_the_same_nav_as_the_rest() -> None:
 def test_a_signed_in_reader_gets_a_control_beside_the_address() -> None:
     source = (STATIC / "account.js").read_text()
     assert 'control.textContent = "Sign out"' in source
-    assert 'control.href = "/login"' in source
+    # It used to be a link to /login, which shows the real sign-out and then
+    # redirects a signed-in visitor to /subscription: the header control left
+    # them signed in. It posts the endpoint now.
+    assert 'control.href = "/login"' not in source
+    assert '"/api/auth/signout"' in source
     assert "paintSignOutLink(link, signedIn)" in source
     # And it is taken away again when the session goes.
     assert "if (existing) existing.remove()" in source
