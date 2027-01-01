@@ -143,6 +143,11 @@ class Settings(BaseModel):
     # exempt, and a connection is never exempt, only an account.
     trace_exempt_emails: frozenset[str] = frozenset()
     native_read_root_when_tokens: bool = True
+    # Follow the value through a contract the walk refuses, by amount match only:
+    # same token, amount within two percent, capped at three hops. Off by default
+    # until Dhruv decides, because it changes what a graph means - an edge found
+    # by amount match is an inference, not a wallet-to-wallet transfer.
+    value_following_through_contracts: bool = False
     native_max_blocks: int = Field(default=2000, ge=1, le=100_000)
     # Every address in the native walk is up to two account-API calls per page, so
     # the walk is bounded tighter than the log walk: a trace that spends its whole
@@ -222,6 +227,7 @@ class Settings(BaseModel):
                 if email.strip()
             ),
             walk_batch_blocks=int(os.getenv("WALK_BATCH_BLOCKS", "50")),
+            value_following_through_contracts=os.getenv("VALUE_FOLLOWING_THROUGH_CONTRACTS", "false").lower() in {"1", "true", "yes", "on"},
             native_max_blocks=int(os.getenv("NATIVE_MAX_BLOCKS", "2000")),
             native_max_addresses=int(os.getenv("NATIVE_MAX_ADDRESSES", "25")),
             native_max_depth=int(os.getenv("NATIVE_MAX_DEPTH", "1")),

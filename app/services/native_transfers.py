@@ -70,6 +70,7 @@ ALCHEMY_MAX_PAGE_SIZE = 1000
 DEFAULT_NATIVE_PAGES = 3
 MAX_NATIVE_PAGES = 10
 DEFAULT_NATIVE_TTL_SECONDS = 24 * 3600
+ETHERSCAN_RETRY_SECONDS = 0.45
 FETCH_TIMEOUT_SECONDS = 20.0
 
 
@@ -272,6 +273,36 @@ def _explorer_status(payload: dict) -> tuple[list[dict], str]:
     return [], HISTORY_READ_ERROR
 
 
+def _explorer_page(url: str, *, timeout: float, retry_delay: float) -> tuple[list[dict], str]:
+    """One page, asked again once when the provider says it is going too fast.
+
+    Etherscan's free tier allows three calls a second and a walk asks for two per
+    address, so a throttle is the ordinary case rather than an incident. One
+    retry after a short wait turns most of them into a read; a second throttle is
+    returned as a refusal, and a refusal is reported as unavailable rather than as
+    an empty window. A page that is not finished is never passed off as the
+    window, so a partial list cannot be read as the whole of it.
+    """
+
+    for attempt in (0, 1):
+        try:
+            payload = _get_json(url, timeout=timeout)
+        except urllib.error.HTTPError as exc:
+            status = HISTORY_RATE_LIMITED if exc.code == 429 else HISTORY_READ_ERROR
+            if status == HISTORY_RATE_LIMITED and not attempt:
+                time.sleep(retry_delay)
+                continue
+            return [], status
+        except (urllib.error.URLError, OSError, ValueError):
+            return [], HISTORY_READ_ERROR
+        items, page_status = _explorer_status(payload)
+        if page_status == HISTORY_RATE_LIMITED and not attempt:
+            time.sleep(retry_delay)
+            continue
+        return items, page_status
+    return [], HISTORY_RATE_LIMITED
+
+
 def fetch_explorer_native(
     address: str,
     from_block: int,
@@ -283,6 +314,7 @@ def fetch_explorer_native(
     chain_id: int | None = None,
     timeout: float = FETCH_TIMEOUT_SECONDS,
     source: str = ETHERSCAN_SOURCE,
+    retry_delay: float = ETHERSCAN_RETRY_SECONDS,
 ) -> NativeFetch:
     """Native movements for one address over one window, from an explorer API.
 
@@ -312,14 +344,11 @@ def fetch_explorer_native(
                 params["chainid"] = str(chain_id)
             if api_key:
                 params["apikey"] = api_key
-            try:
-                payload = _get_json(f"{base_url}?{urllib.parse.urlencode(params)}", timeout=timeout)
-            except urllib.error.HTTPError as exc:
-                status = HISTORY_RATE_LIMITED if exc.code == 429 else HISTORY_READ_ERROR
-                return NativeFetch(rows=[], source=source, status=status)
-            except (urllib.error.URLError, OSError, ValueError):
-                return NativeFetch(rows=[], source=source, status=HISTORY_READ_ERROR)
-            items, page_status = _explorer_status(payload)
+            items, page_status = _explorer_page(
+                f"{base_url}?{urllib.parse.urlencode(params)}",
+                timeout=timeout,
+                retry_delay=retry_delay,
+            )
             if page_status != HISTORY_COMPLETE:
                 return NativeFetch(rows=[], source=source, status=page_status)
             rows.extend(row for row in (explorer_row(item, kind=kind) for item in items) if row is not None)
@@ -646,17 +675,22 @@ class NativeTransferProvider:
             rows, source, status = cached
             return NativeFetch(rows=rows, source=source, status=status)
         fetched = self._fetch(address, chain, from_block, to_block)
-        key = f"{requested}+fallback:{fetched.source}" if fetched.fallback_from else requested
-        # A refusal is not cached: the next trace should ask again rather than
-        # serve "nobody could read this wallet" for the whole TTL.
-        if fetched.status != HISTORY_READ_ERROR:
+        # Written under the key the lookup reads. The composite key this used to
+        # write ("blockscout:eth+fallback:etherscan:eth") was never asked for
+        # again, so every ask for an address went back to the providers: two
+        # calls each time, which on Etherscan's free tier (three calls a second)
+        # turned the second ask into a rate limit and the rate limit into "no
+        # transfer out of it carries on the value". The provider that answered is
+        # kept in the row, so a read through the backup is still named as one.
+        # Only a read that finished is cached: a refusal is asked again.
+        if fetched.status in (HISTORY_COMPLETE, HISTORY_PAGE_CAP):
             self.cache.put(
                 address,
                 chain,
                 from_block,
                 to_block,
                 fetched.rows,
-                provider=key,
+                provider=requested,
                 source=fetched.source,
                 status=fetched.status,
             )
