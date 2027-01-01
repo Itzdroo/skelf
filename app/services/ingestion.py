@@ -582,24 +582,20 @@ class IngestionEngine:
                 break
             if max_depth <= 1:
                 break
-            part = self._trace_address(
-                client=client,
-                chain=chain,
-                root_address=root_address,
-                from_block=int(from_block),
-                to_block=int(to_block),
-                max_depth=1,
-                max_logs=max_logs,
-                clock=clock,
-                frontier_in=[(address, 1)],
-            )
+            # One participant read per address over the whole window. Asking
+            # through _trace_address would also read the address contract-scoped,
+            # which for a wallet is a second set of chunked calls that returns
+            # nothing: on the WazirX window that doubled phase two's cost.
+            part_logs = client.get_transfer_logs_for_participant(address, int(from_block), int(to_block))
             expanded += 1
-            queried |= part.queried_addresses
-            discovered |= part.discovered_addresses
+            queried.add(_address_key(client, address))
             depth_reached = max(depth_reached, 1)
-            for log in part.raw_logs:
+            for log in part_logs:
+                log["analysisDepth"] = 1
                 key = (client.log_tx_hash(log), int(log.get("logIndex", 0)))
                 merged.setdefault(key, log)
+                for neighbour in extract_transfer_neighbors(log):
+                    discovered.add(_address_key(client, neighbour))
         if cut_addresses:
             warnings.append(
                 f"phase two read {expanded} of {len(neighbours)} addresses one hop out: the rest were not "
