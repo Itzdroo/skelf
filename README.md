@@ -141,12 +141,14 @@ With Docker:
 
 ```bash
 export ETHEREUM_RPC_URL="https://eth-mainnet.g.alchemy.com/v2/YOUR_KEY"
-export SKELF_ML_TOKEN="<read-only token for Itzdroo/skelf-ml>"
+printf '%s' "<read-only token for Itzdroo/skelf-ml>" > ~/.skelf-ml-token
+export SKELF_ML_TOKEN_FILE=~/.skelf-ml-token
 docker compose up --build
 ```
 
-The image installs the private package from a pinned commit, so `SKELF_ML_TOKEN` is required at
-build time; the build stops with a message naming it if the token is missing.
+The image installs the private package from a pinned commit, with the token passed as a build
+secret rather than a build argument, so it never lands in the image. The build stops if the secret
+is missing.
 
 Settings are environment variables, read at startup. `.env.example` lists every one of them with a
 note on what it is for; copy it to `.env` and fill in what you have:

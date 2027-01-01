@@ -2,9 +2,10 @@ services:
   analyzer:
     build:
       context: .
-      args:
-        # The ranking model is a private package; the build cannot run without it.
-        SKELF_ML_TOKEN: ${SKELF_ML_TOKEN:?Set SKELF_ML_TOKEN to a read-only token for Itzdroo/skelf-ml}
+      secrets:
+        # The ranking model is a private package; the build cannot run without
+        # a token that can read Itzdroo/skelf-ml. The file holds the token alone.
+        - skelf_ml_token
     ports:
       - "${APP_PORT:-8000}:8000"
     environment:
@@ -31,3 +32,7 @@ services:
 
 volumes:
   analyzer-data:
+
+secrets:
+  skelf_ml_token:
+    file: ${SKELF_ML_TOKEN_FILE:?Set SKELF_ML_TOKEN_FILE to a file holding a read-only token for Itzdroo/skelf-ml}

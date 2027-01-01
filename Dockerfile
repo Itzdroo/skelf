@@ -27,20 +27,19 @@ RUN python -m pip install --no-cache-dir --upgrade pip \
     && chown analyzer:analyzer /app/BUILD_ID
 
 # The ranking model is a private package (Itzdroo/skelf-ml), pinned to a commit.
-# The token arrives as a build argument, is used for one install and is not
-# written into the image environment. Both arguments are required: without them
-# the build stops here rather than shipping a service that cannot rank a case.
-ARG SKELF_ML_TOKEN=""
+# The token arrives as a build secret, not a build argument, so it is never part
+# of the image's environment or history; Render mounts secret files as BuildKit
+# secrets and fails the build when the secret is missing (required=true).
+# Without the secret the build stops here rather than shipping a service that
+# cannot rank a case.
 ARG SKELF_ML_COMMIT="06f98ceef43f1e174a15729f92ffad6c12dac895"
-RUN if [ -z "${SKELF_ML_TOKEN}" ]; then \
-        echo "SKELF_ML_TOKEN is not set: the private ranking package cannot be installed" >&2; \
-        exit 1; \
-    fi \
-    && apt-get update \
+RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
-    && rm -rf /var/lib/apt/lists/* \
-    && python -m pip install --no-cache-dir \
-        "skelf-ml @ git+https://x-access-token:${SKELF_ML_TOKEN}@github.com/Itzdroo/skelf-ml.git@${SKELF_ML_COMMIT}"
+    && rm -rf /var/lib/apt/lists/*
+
+RUN --mount=type=secret,id=skelf_ml_token,required=true \
+    python -m pip install --no-cache-dir \
+        "skelf-ml @ git+https://x-access-token:$(cat /run/secrets/skelf_ml_token)@github.com/Itzdroo/skelf-ml.git@${SKELF_ML_COMMIT}"
 
 COPY --chown=analyzer:analyzer app ./app
 COPY --chown=analyzer:analyzer scripts ./scripts
