@@ -100,6 +100,50 @@ def plan(rows: list[dict]) -> dict:
     }
 
 
+def _rpc(url: str, method: str, params: list) -> dict:
+    import urllib.request
+
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+    request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.loads(response.read())
+
+
+def block_at(url: str, moment: str, *, low: int = 1, high: int | None = None) -> int:
+    """The first block at or after a UTC date, resolved against the chain itself.
+
+    A day-level window is a published fact, not a licence to widen: this turns the
+    published day into the blocks it covers and leaves the reading limits to the
+    pipeline, which refuses and says so when the window is too big for a trace.
+    """
+
+    from datetime import datetime, timezone
+
+    stamp = moment.strip()
+    when = datetime.fromisoformat(stamp[:10]).replace(tzinfo=timezone.utc)
+    target = int(when.timestamp())
+    if high is None:
+        high = int(_rpc(url, "eth_blockNumber", []).get("result", "0x0"), 16)
+    while low < high:
+        mid = (low + high) // 2
+        block = _rpc(url, "eth_getBlockByNumber", [hex(mid), False]).get("result") or {}
+        if int(block.get("timestamp", "0x0"), 16) < target:
+            low = mid + 1
+        else:
+            high = mid
+    return low
+
+
+def stated_block(row: dict) -> int | None:
+    """The block a row states, when it states one rather than a time."""
+
+    text = str(row.get("stated_time_or_block") or "").strip().lower()
+    if text.startswith("block"):
+        digits = "".join(ch for ch in text if ch.isdigit())
+        return int(digits) if digits else None
+    return None
+
+
 def training_addresses() -> set[str]:
     """Every address the shipped model was fitted on.
 
