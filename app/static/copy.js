@@ -1,0 +1,135 @@
+// Sentences that describe a trace, built from the payload's own numbers.
+//
+// These live in their own file, with no DOM in reach, for one reason: every copy
+// defect this product has had came from a sentence interpolating a field whose
+// meaning had changed underneath it, and none of them was caught by a test. A
+// pure function can be handed a fixture payload and asked what it says, which is
+// the only way a sentence can be tested at all.
+//
+// Two rules every function here follows:
+//   * a clause is emitted only when its precondition holds. No sentence explains
+//     a filtering event that did not happen.
+//   * a number is named for what it is now, not for what it used to be.
+
+(function (root) {
+  function formatAmount(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return "0";
+    if (Math.abs(number) >= 1000) {
+      return number.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    }
+    return String(Math.round(number * 1e6) / 1e6);
+  }
+
+  function countText(value, noun) {
+    const number = Number(value) || 0;
+    return `${number} ${noun}${number === 1 ? "" : "s"}`;
+  }
+
+  /**
+   * The sentence about what the trail did, or did not, follow.
+   *
+   * The case this was written for: a wallet that sent no Blur Pool at all was
+   * described as having sent some below a dust threshold, because the sentence
+   * read the threshold and never checked that anything had been filtered. A
+   * threshold of zero then printed as "above its dust threshold of 0".
+   */
+  function trailSentence(input) {
+    const hops = Number(input.hops) || 0;
+    const rootOutflow = Number(input.rootOutflow) || 0;
+    const attributed = Number(input.attributedValue) || 0;
+    const transfersRead = Number(input.transfersRead) || 0;
+    const dust = Number(input.dustThreshold) || 0;
+    const followed = input.followed || "the token carrying most of this case";
+    const transferNoun = input.named ? `${input.tokenSymbol} transfer` : "transfer of it";
+
+    if (transfersRead === 0) {
+      return (
+        "The trail follows one token at a time, and it was not tested here: no transfer was read in this " +
+        "window, so there is nothing to follow and nothing to place."
+      );
+    }
+    if (hops && rootOutflow > 0) {
+      return (
+        `Following ${followed}, ${formatAmount(attributed)} of the ${formatAmount(rootOutflow)} that left the ` +
+        `traced wallet is placed on a specific transfer, ${countText(input.attributedDepth, "hop")} out. ` +
+        "The rest stops at an earlier hop or is still sitting in a wallet."
+      );
+    }
+    if (!hops && rootOutflow === 0) {
+      // Nothing left the wallet in this token. There is no filtering event to
+      // explain, and saying there was one invents a fact about the case.
+      return (
+        `The trail follows one token at a time. It followed ${followed}, and no ${transferNoun} left the traced ` +
+        "wallet in this window, so there was nothing to place."
+      );
+    }
+    if (!hops && dust > 0) {
+      return (
+        `The trail follows one token at a time. It followed ${followed}, and every ${transferNoun} out of the ` +
+        `traced wallet in this window was dust: the largest amount it called dust was ${formatAmount(dust)}, ` +
+        "so it placed nothing."
+      );
+    }
+    if (!hops) {
+      return `Following ${followed}, no payout out of the traced wallet could be linked to the inflow that funded it.`;
+    }
+    return "";
+  }
+
+  /**
+   * What a case spanning several assets can and cannot say.
+   *
+   * There is no price source in this product, so a case with more than one asset
+   * can rank amounts inside an asset and cannot rank assets against each other.
+   * Any sentence implying a total is inventing a price.
+   */
+  function multiAssetSentence(input) {
+    const assets = (input.valueRead || []).filter((row) => row && row.token_symbol);
+    if (assets.length <= 1) return "";
+    const stable = assets.filter((row) => (input.stablecoins || []).includes(String(row.token_symbol).toUpperCase()));
+    const stableTotal = stable.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+    const stableTransfers = stable.reduce((sum, row) => sum + (Number(row.transfer_count) || 0), 0);
+    const parts = [
+      `This case moved ${assets.length} distinct assets. This report carries no price source, so it cannot rank ` +
+        "them by value, compare them with each other, or state what the case was worth.",
+    ];
+    if (stable.length) {
+      parts.push(
+        `The only priced line it can state is the stablecoin subtotal: ${countText(stableTransfers, "transfer")} ` +
+          `totalling ${formatAmount(stableTotal)}.`,
+      );
+    }
+    return parts.join(" ");
+  }
+
+  /**
+   * What "saved" means where this page is printed.
+   *
+   * Three sentences used to describe one fact on one screen: the panel promised
+   * the case stays until deleted, the banner said saved data may be wiped at any
+   * time, and the API said cases were off. On a shared demo the panel was the
+   * one that was wrong.
+   */
+  function savePromise(input) {
+    if (input.publicDemo) {
+      return (
+        "It is saved to your account and only you can read it. On this shared demo the store is not guaranteed: " +
+        "a deploy can wipe saved cases."
+      );
+    }
+    return "It is saved to your account until you delete it, and only you can read it.";
+  }
+
+  /** The stated limits of what this trace reads at all. */
+  function statedLimits() {
+    return (
+      "This report reads ERC-20 transfers and the chain's own coin. ERC-1155 movements are not read, " +
+      "so they do not appear here."
+    );
+  }
+
+  const api = { trailSentence, multiAssetSentence, savePromise, statedLimits, formatAmount };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.skelfCopy = api;
+})(typeof window !== "undefined" ? window : globalThis);

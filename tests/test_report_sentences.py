@@ -1,0 +1,120 @@
+"""Every sentence the report prints, held to the payload it is printed on.
+
+Three false sentences shipped in one afternoon and the suite never saw any of
+them, because the sentences were built inline in a file with no way to hand them
+a payload. The builders now live in app/static/copy.js with no DOM in reach, and
+these tests run them under node against fixtures.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+COPY = Path(__file__).resolve().parents[1] / "app" / "static" / "copy.js"
+
+NODE = shutil.which("node")
+
+
+def say(function: str, payload: dict) -> str:
+    if NODE is None:  # pragma: no cover - node is present in the workspace box
+        pytest.skip("node is not available to run the copy module")
+    script = (
+        f"const copy = require({json.dumps(str(COPY))});"
+        f"process.stdout.write(copy.{function}({json.dumps(payload)}));"
+    )
+    result = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    return result.stdout.strip()
+
+
+def test_a_wallet_that_sent_none_of_the_token_is_not_described_as_filtering_it() -> None:
+    # The published defect: the sentence read the dust threshold and never
+    # checked that anything had been filtered, so a wallet that sent no Blur Pool
+    # was described as having sent some below the line.
+    sentence = say(
+        "trailSentence",
+        {
+            "hops": 0,
+            "rootOutflow": 0.0,
+            "attributedValue": 0.0,
+            "transfersRead": 12,
+            "dustThreshold": 0.0,
+            "followed": "Blur Pool",
+            "named": True,
+            "tokenSymbol": "Blur Pool",
+        },
+    )
+
+    assert "no Blur Pool transfer left the traced wallet" in sentence
+    assert "dust" not in sentence.lower()
+    assert "threshold" not in sentence.lower()
+
+
+def test_a_dust_line_names_the_largest_amount_it_called_dust() -> None:
+    sentence = say(
+        "trailSentence",
+        {
+            "hops": 0,
+            "rootOutflow": 500.0,
+            "attributedValue": 0.0,
+            "transfersRead": 12,
+            "dustThreshold": 37_206.68,
+            "followed": "USDT",
+            "named": True,
+            "tokenSymbol": "USDT",
+        },
+    )
+
+    assert "the largest amount it called dust was 37,206.68" in sentence
+    assert "threshold" not in sentence.lower()
+
+
+def test_nothing_read_says_there_was_nothing_to_follow() -> None:
+    sentence = say(
+        "trailSentence",
+        {"hops": 0, "rootOutflow": 0, "attributedValue": 0, "transfersRead": 0, "dustThreshold": 0},
+    )
+
+    assert "no transfer was read in this window" in sentence
+
+
+def test_a_multi_asset_case_does_not_imply_a_total() -> None:
+    sentence = say(
+        "multiAssetSentence",
+        {
+            "valueRead": [
+                {"token_symbol": "SHIB", "amount": 5.4e12, "transfer_count": 1},
+                {"token_symbol": "PEPE", "amount": 1.9e12, "transfer_count": 1},
+                {"token_symbol": "USDT", "amount": 12_697_481.77, "transfer_count": 6},
+            ],
+            "stablecoins": ["USDT", "USDC", "DAI"],
+        },
+    )
+
+    assert "3 distinct assets" in sentence
+    assert "no price source" in sentence
+    assert "6 transfers totalling 12,697,481.77" in sentence
+    # It must not add the assets together and call it a value.
+    assert "7.3" not in sentence
+
+
+def test_the_save_promise_is_true_on_a_demo_and_strong_off_it() -> None:
+    demo = say("savePromise", {"publicDemo": True})
+    real = say("savePromise", {"publicDemo": False})
+
+    assert "a deploy can wipe saved cases" in demo
+    assert "wipe" not in real
+    assert "until you delete it" in real
+    assert "only you can read it" in demo and "only you can read it" in real
+
+
+def test_the_unread_standard_is_stated() -> None:
+    sentence = say("statedLimits", {})
+
+    assert "ERC-1155" in sentence
+    assert "not read" in sentence

@@ -605,19 +605,38 @@ async function openCaseFromUrl() {
   await openCase(caseId);
 }
 
+// Whether this instance keeps its store. Read once, from the endpoint the page
+// already has, so the sentence about saving can be true where it is printed.
+async function demoStatus() {
+  if (window.skelfDemo) return window.skelfDemo;
+  try {
+    const response = await fetch("/api/demo-status", { headers: { Accept: "application/json" } });
+    window.skelfDemo = response.ok ? await response.json() : { publicDemo: false };
+  } catch (error) {
+    window.skelfDemo = { publicDemo: false };
+  }
+  return window.skelfDemo;
+}
+
 async function offerToSaveCase() {
   const offer = document.getElementById("save-case-offer");
   if (!offer) return;
   const account = window.skelfAccount;
   const signedIn = account ? await account.signedIn() : false;
+  await demoStatus();
   const copy = document.getElementById("save-case-copy");
   const link = offer.querySelector(".save-case-link");
   const button = document.getElementById("save-case-button");
   offer.hidden = false;
   if (copy) {
+    // One fact, one sentence. The panel, the demo banner and the API used to
+    // make three different promises about the same store on the same screen.
+    const promise = window.skelfCopy
+      ? window.skelfCopy.savePromise({ publicDemo: Boolean(window.skelfDemo && window.skelfDemo.publicDemo) })
+      : "It is saved to your account until you delete it, and only you can read it.";
     copy.textContent = signedIn
-      ? "This trace is not saved yet. Save it and it stays on your account until you delete it, and only you can read it."
-      : "This trace is not saved. Sign in and it stays on your account until you delete it, and only you can read it.";
+      ? `This trace is not saved yet. ${promise}`
+      : `This trace is not saved. Sign in and it is kept on your account. ${promise}`;
   }
   if (link) link.hidden = signedIn;
   if (button) button.hidden = !signedIn;
@@ -1227,6 +1246,17 @@ function partialNote(note) {
  */
 function provenanceLines(payload) {
   const lines = [];
+  // What this trace reads at all, and what a case spanning several assets can
+  // say. Both are stated limits rather than findings, and both were silent
+  // before: an unread standard looked like a case with nothing in it.
+  if (window.skelfCopy) {
+    lines.push(window.skelfCopy.statedLimits());
+    const multi = window.skelfCopy.multiAssetSentence({
+      valueRead: payload.value_read || [],
+      stablecoins: ["USDT", "USDC", "DAI", "TUSD", "BUSD", "FDUSD", "USDD", "PYUSD", "USDP", "GUSD", "USDE"],
+    });
+    if (multi) lines.push(multi);
+  }
   const coverage = payload.coverage || null;
   const conservation = payload.conservation || null;
   const trail = payload.trail || null;
@@ -1338,28 +1368,24 @@ function provenanceLines(payload) {
     const followed = named ? symbol : amountUnitName(payload).name || "the token carrying most of this case";
     const transferNoun = named ? `${symbol} transfer` : "transfer of it";
 
-    if (hops && rootOutflow > 0) {
-      lines.push(
-        `Following ${followed}, ${formatAmount(attributed)} of the ${formatAmount(rootOutflow)} that left the traced wallet is ` +
-          `placed on a specific transfer, ${countText(trail.attributed_depth, "hop")} out. The rest stops at an earlier hop or is still sitting in a wallet.`,
-      );
-    } else if (!hops && !rootOutflow && transfersRead === 0) {
-      // "The token carrying most of this case" implies there is one. On a window
-      // with nothing read there is no token to name and no trail to test.
-      lines.push(
-        "The trail follows one token at a time, and it was not tested here: no transfer was read in this window, so there " +
-          "is nothing to follow and nothing to place.",
-      );
-    } else if (!hops && !rootOutflow) {
-      lines.push(
-        `The trail follows one token at a time. It followed ${followed}, and no ${transferNoun} out of the traced wallet in this ` +
-          `window was above its dust threshold of ${formatAmount(trail.dust_threshold)}, so it placed nothing.`,
-      );
-    } else if (!hops) {
-      lines.push(
-        `Following ${followed}, no payout out of the traced wallet could be linked to the inflow that funded it.`,
-      );
-    }
+    // Built by a pure function so a test can hand it a payload and read what it
+    // says. Every sentence this report has got wrong was one that interpolated
+    // a field whose meaning had changed, and none of them was reachable by a test
+    // while it was inline here.
+    const trailLine = window.skelfCopy
+      ? window.skelfCopy.trailSentence({
+          hops,
+          rootOutflow,
+          attributedValue: attributed,
+          attributedDepth: trail.attributed_depth,
+          transfersRead,
+          dustThreshold: trail.dust_threshold,
+          followed,
+          named,
+          tokenSymbol: symbol,
+        })
+      : "";
+    if (trailLine) lines.push(trailLine);
 
     // What the wallet moved in tokens the trail did not follow. Without this the
     // line above reads as "the wallet sent nothing", which is what it claimed on
