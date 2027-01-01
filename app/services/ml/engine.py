@@ -358,11 +358,17 @@ class MlRiskEngine:
         # and the note says the order is a tie-break wherever the scores are
         # equal - a row here is a candidate, not a finding.
         scored_from_receipts = False
-        if not scored and profile == "incident_response":
+        if not scored:
             # `eligible` holds only the wallets downstream of the exit hop, and
             # the case that reaches this branch is the one where nothing is
             # downstream. The candidates are every scored wallet the case holds,
             # with the same exclusions the ranking already applies.
+            #
+            # This used to fire only on incident_response, so any other profile
+            # reached the note's "the ranking covers the whole case instead" line
+            # with an empty table under it - apecoin's thief was in the graph and
+            # was never scored. The sentence and the code have to agree, so the
+            # fallback is not gated on a profile any more.
             for address in profiles:
                 if address in excluded:
                     continue
