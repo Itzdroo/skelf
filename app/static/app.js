@@ -3913,7 +3913,10 @@ function exportPdf(payload) {
   // and keeping the case are. A gate here made the page a promise the app broke.
   setStatus("Building the case file...");
   loadCaseFileBuilder()
-    .then((build) => build(payload))
+    // The caveats are built once, from the payload, and passed to the exporter:
+    // the PDF's "What this trace does not prove" section is the same list the page
+    // shows, rather than a second lookup that can find nothing.
+    .then((build) => build(payload, { caveats: provenanceLines(payload) }))
     .then((bytes) => {
       const blob = new Blob([bytes], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);

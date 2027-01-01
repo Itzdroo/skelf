@@ -35,7 +35,7 @@
     return String(Number(number.toPrecision(6)));
   }
 
-  async function build(payload) {
+  async function build(payload, options) {
     const { PDFDocument, StandardFonts, rgb } = global.PDFLib;
     const doc = await PDFDocument.create();
     const body = await doc.embedFont(StandardFonts.Helvetica);
@@ -155,10 +155,25 @@
 
     // The section that keeps the rest honest, and the reason the file can be
     // handed to someone who will not see the page it came from.
+    //
+    // It used to read payload.coverage.notes, a field the payload has never had,
+    // so every case file exported from the app printed "No coverage notes recorded
+    // for this case." under a heading that promises to state the limits. The page
+    // builds those lines in provenanceLines(); the exporter now passes them in, so
+    // the file and the page say the same thing.
     heading("What this trace does not prove");
-    const caveats = payload.coverage && payload.coverage.notes ? payload.coverage.notes : [];
-    if (caveats.length) for (const line of caveats) text(`- ${line}`, { indent: 8 });
-    else text("No coverage notes recorded for this case.", { colour: muted });
+    const caveats = (options && Array.isArray(options.caveats) && options.caveats.length)
+      ? options.caveats
+      : (payload.coverage && Array.isArray(payload.coverage.notes) ? payload.coverage.notes : []);
+    if (caveats.length) {
+      for (const line of caveats) text(`- ${line}`, { indent: 8 });
+    } else {
+      // Nothing to declare is itself worth a sentence a person wrote. It means the
+      // caller passed no limits, which is a wiring fault rather than a clean case,
+      // and the reader is told that instead of being handed a missing field.
+      text("No limit was recorded for this case. That is unusual: the page states the limits of every trace, so "
+        + "check the case on the site before relying on this file.", { colour: muted });
+    }
 
     const pages = doc.getPages();
     pages.forEach((each, index) => {
