@@ -20,6 +20,22 @@ TOTALS_PARTIAL_NOTE = (
 _TOTALS_EPSILON = 1e-6
 
 
+def asset_label(transfer: dict) -> str:
+    """The name an edge carries: the symbol when it has one, else the contract's own name.
+
+    A contract that answers no symbol is given a placeholder (TKN-000000) so a
+    decoder never has to print an empty word. The page names such a contract from
+    what it calls itself and the caption attributes the name to it; the JSON used
+    to hand a reader the placeholder, so the API and the screen disagreed about
+    the same transfer. The placeholder stays only where nothing resolves it.
+    """
+
+    symbol = str(transfer.get("token_symbol") or "")
+    name = str(transfer.get("token_name") or "")
+    if name and (not symbol or symbol.startswith("TKN-")):
+        return name
+    return symbol or name
+
 def _totals_partial(total_in: float, total_out: float, shown_in: float, shown_out: float) -> bool:
     """Whether the drawn edges carry less than the totals claim."""
 
@@ -163,7 +179,7 @@ def build_cctv_graph(
             tx_node_id,
             weight=float(transfer["amount"]),
             kind="wallet_to_transaction",
-            token=transfer["token_symbol"],
+            token=asset_label(transfer),
             contract_address=transfer["contract_address"],
             asset_standard=transfer["asset_standard"],
             event_type=transfer["event_type"],
@@ -179,7 +195,7 @@ def build_cctv_graph(
             target_wallet,
             weight=float(transfer["amount"]),
             kind="transaction_to_wallet",
-            token=transfer["token_symbol"],
+            token=asset_label(transfer),
             contract_address=transfer["contract_address"],
             asset_standard=transfer["asset_standard"],
             event_type=transfer["event_type"],
