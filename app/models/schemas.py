@@ -379,6 +379,11 @@ class AnalysisMetadata(BaseModel):
     # from every decoded row while the report spoke about the admitted ones, so
     # the picture and the prose described different data.
     graph_excluded_note: str | None = None
+    # What the graph draws that the trail did not follow, in one sentence. The
+    # trail leaves dust out and the graph draws it, so a reader comparing the two
+    # was comparing different data with nothing saying so. Composed on the server
+    # so the API and the page carry the same sentence rather than two.
+    graph_dust_note: str | None = None
 
     chain: str = "ethereum"
     target: str

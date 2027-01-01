@@ -1303,7 +1303,11 @@ function provenanceLines(payload) {
       stablecoins: ["USDT", "USDC", "DAI", "TUSD", "BUSD", "FDUSD", "USDD", "PYUSD", "USDP", "GUSD", "USDE"],
     });
     if (multi) lines.push(multi);
-    const dustNote = window.skelfCopy.graphDustNote({
+    // The sentence comes from the case when the case carries it, so the API and
+    // the page say the same thing about the same count. The local fallback only
+    // speaks for a payload made before the server composed it.
+    const statedDust = (payload.metadata && payload.metadata.graph_dust_note) || "";
+    const dustNote = statedDust || window.skelfCopy.graphDustNote({
       dustCount: payload.trail ? payload.trail.dust_count : 0,
       tokenSymbol: payload.trail ? payload.trail.token_symbol : "",
     });

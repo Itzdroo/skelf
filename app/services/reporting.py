@@ -171,7 +171,11 @@ def amount_unit_line(events: list[DecodedTransferEvent]) -> tuple[str | None, st
         return None, None
     contracts = {str(event.contract_address or "").lower() for event in fungible}
     if len(contracts) != 1:
-        return None, None
+        # A case that moved the coin and more than one token has no single unit,
+        # and naming one of them would mislabel the rest. Silent was worse: the
+        # caption said nothing at all on a case whose amounts are the largest in
+        # the product, so it now names the assets and says why no unit applies.
+        return None, _mixed_asset_line(events)
     # The first spelling seen, not the lowered one: an address prints in the case
     # the decoder gave it, and the canvas labels use that same spelling.
     contract = next((str(event.contract_address) for event in fungible if event.contract_address), "")
@@ -1071,3 +1075,56 @@ class UseCaseReportBuilder:
             )
 
         return results
+
+
+def _mixed_asset_line(events: list[DecodedTransferEvent]) -> str | None:
+    """One sentence naming every asset in a case that carries more than one."""
+
+    names: list[str] = []
+    native = sorted({str(event.token_symbol or "") for event in events
+                     if str(getattr(event, "asset_standard", "") or "").upper() == "NATIVE"
+                     and event.token_symbol})
+    names.extend(native)
+    seen: set[str] = set()
+    for event in events:
+        if str(getattr(event, "asset_standard", "") or "").upper() not in {"ERC20", "TRC20"}:
+            continue
+        contract = str(event.contract_address or "")
+        key = contract.lower()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        symbol = str(event.token_symbol or "")
+        if symbol and not symbol.startswith("TKN-"):
+            names.append(symbol)
+        elif len(contract) >= 42:
+            names.append(f"the token at {contract[:6]}\u2026{contract[-6:]}")
+        else:
+            names.append("an unnamed token")
+    if len(names) < 2:
+        return None
+    listed = ", ".join(names[:-1]) + " and " + names[-1]
+    return (
+        f"This case carries more than one asset: {listed}. Each transfer is drawn at its own asset's amount, "
+        "so no single unit applies to the canvas."
+    )
+
+
+def graph_dust_note(dust_count: int, unit_name: str | None = None) -> str | None:
+    """The sentence that reconciles the graph with the trail's dust rule.
+
+    The graph draws every transfer that was read; the trail leaves dust out. A
+    reader comparing the two was comparing different data with nothing saying so,
+    so the case says how many transfers the trail dropped. Composed here rather
+    than in the page, so the API and the page cannot disagree about the number.
+    """
+
+    count = int(dust_count or 0)
+    if count <= 0:
+        return None
+    noun = "transfer" if count == 1 else "transfers"
+    unit = f" in {unit_name}" if unit_name else ""
+    return (
+        f"This view draws every transfer that was read, including {count} {noun}{unit} the trail treated as dust "
+        "and did not follow."
+    )

@@ -29,6 +29,7 @@ from app.services.cases import CaseStore
 from app.services.complaint import ExchangeRegistry
 from app.services.conservation import asset_display_name, build_conservation, dominant_token, wallet_flows, wallets_needing_opening_balance
 from app.services.reporting import amount_unit_line as amount_unit_line_for
+from app.services.reporting import graph_dust_note as graph_dust_note_for
 from app.services.admission import admit
 from app.services.attribution import DEFAULT_DUST_THRESHOLD, build_trail
 from app.services.coverage import build_coverage
@@ -1065,6 +1066,7 @@ class FlowAnalyzer:
             exclusions=dict(admission.excluded),
             excluded_transfers=list(admission.rows),
             graph_excluded_note=admission.summary(),
+            graph_dust_note=graph_dust_note_for(getattr(trail, "dust_count", 0), amount_unit_name),
             max_depth=min(request.max_depth, 4),
             raw_log_count=len(ingestion_result.raw_logs),
             decoded_event_count=len(decoded_events),
