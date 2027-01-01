@@ -945,6 +945,7 @@ html[data-theme="editorial"] .owner-panel {
 /* The first screen has nothing in it yet, so it says what to do and offers the
    one action that needs no typing. */
 .chart-empty-lede { margin: 0 0 14px; font-size: 14px; color: var(--ink-soft); max-width: 46ch; }
+.chart-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .chart-empty-action {
   font: inherit; font-size: 13px; padding: 9px 16px; border-radius: 999px;
   border: 1px solid var(--line-strong); background: transparent; color: var(--ink); cursor: pointer;

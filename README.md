@@ -96,6 +96,8 @@ To try it, run locally with no extra configuration (the public TRON API is the d
 
 That address was named in a public Chainabuse report of an advance-fee fraud; the window covers the incoming payment and the split that followed. A `TRON_API_KEY` from TronGrid raises the rate limit; without one the public endpoint suspends for a few seconds when the free credit budget is exceeded, which makes wide traces slower.
 
+**The documented case.** The TRON sample case file is the Kyrrex theft of 1 July 2024. The hot wallet `TVjwYFzwVxL7VWhpHJYNBsF8Pv79eDsoqF` paid 7,925,454.140749 USDT to `TLAD2m71VqtEEz7uH7gwTSRqknK83JgdV6` - the $7.9m USDT on TRON the published record reports, to the wallet it names as the attacker - in block 63,061,550, and the whole balance left that wallet again for SunSwap's SmartExchangeRouter in three swaps inside the same five minutes. It runs from the demo in one click, the payload behind its case file is `app/data/sample_case_tron.json`, and the file itself is `app/static/skelf-sample-case-file-tron.pdf`. What it proves is that the trace reaches the published attacker from the wallet that paid it, with the amount the chain records and conservation reading the same amount in and out. It does not rank anything: TRON cases are not ranked, and the case says so where the ranking would be.
+
 ## The risk model is provisional
 
 The shipped model (`app/data/ml/risk_model.json`, version 0.2.0, trained 2026-12-15) is a logistic model over wallet behaviour. It is a ranking signal, not a probability, and the app prints that line next to every ranked list.

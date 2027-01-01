@@ -23,6 +23,38 @@
         "retrieved": "2026-12-31",
         "states": "Attacker 0xb929c7215c0ec8ebad5fbf73b1da63bccfff1896; Attack Contract 0x206e3Aa2BB8B340401FF3Dd9d030b3727225CA37; Vulnerable Contract 0x329239599afb305da0a2ec69c58f8a6697f9f88d (Swerve swUSD StableSwap pool); Attack Tx 0xe5f97a904ff73b805630692cf409c3f0f1029840479f2f866761c067fe1d6fb5"
       }
+    },
+    {
+      "id": "kyrrex-2024-07-01",
+      "name": "Kyrrex hot wallet theft (TRON leg)",
+      "chain": "tron",
+      "start": "TVjwYFzwVxL7VWhpHJYNBsF8Pv79eDsoqF",
+      "from_block": 63061500,
+      "to_block": 63061700,
+      "max_depth": 2,
+      "reached": [
+        "TLAD2m71VqtEEz7uH7gwTSRqknK83JgdV6"
+      ],
+      "known_intermediates": [],
+      "value_note": "7,925,454.140749 USDT left the start wallet for TLAD2m71VqtEEz7uH7gwTSRqknK83JgdV6 in block 63,061,550 at 10:23:27 UTC on 1 July 2024 (tx 0xb332e976b115546d7275cf351ae9a31043e248242d1bd94978f6006a4bca9403), and the whole balance left that wallet again in three transfers to TFVisXFaijZfeyeSjCEVkHfex7HGdTxzF9 by 10:28:24 UTC: 1,000,000 + 3,000,000 + 3,925,454.140749. The amounts, the tx hash and the three forwards are read from TronGrid, not from a published label; TRONSCAN names TFVisXFaijZfeyeSjCEVkHfex7HGdTxzF9 the SmartExchangeRouter, so that third hop is a swap through a DEX router and not a wallet.",
+      "source": {
+        "publisher": "tayvano/lazarus-bluenoroff-research (Kyrrex entry)",
+        "url": "https://github.com/tayvano/lazarus-bluenoroff-research/blob/main/hacks-and-thefts/kyrrex.md",
+        "retrieved": "2027-01-01",
+        "states": "Kyrrex, Date 2024-07-01, Time 10:23 (TRON), Amount Stolen $13,500,000, 'Tron: $7.9m USDT on TRON'; and among the onchain addresses, 'TLAD2m71VqtEEz7uH7gwTSRqknK83JgdV6 - Direct Theft'.",
+        "supporting": [
+          {
+            "publisher": "Arkham Intelligence, address page",
+            "url": "https://arkm.com/explorer/address/TVjwYFzwVxL7VWhpHJYNBsF8Pv79eDsoqF",
+            "states": "'The Tron address TVjwYFzwVxL7VWhpHJYNBsF8Pv79eDsoqF is attributed to Kyrrex on Arkham. It is labeled \"Hot Wallet\".'"
+          },
+          {
+            "publisher": "Iris, address page",
+            "url": "https://iriscan.app/TLAD2m71VqtEEz7uH7gwTSRqknK83JgdV6",
+            "states": "'This Tron address is labeled an exploiter's wallet (Kyrrex hack) by Iris's knowledge base.'"
+          }
+        ]
+      }
     }
   ]
 }

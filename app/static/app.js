@@ -19,30 +19,60 @@ const state = {
 
 const form = document.querySelector("#analyze-form");
 
-// The documented case, so the first screen has something to press. These are the
-// same target and window the sample case file is written from.
-const DOCUMENTED_CASE = {
-  target: "0x30dadfcbcf672a3be8fb67aacf001d56929ff7ea",
-  from_block: 16905890,
-  to_block: 16905894,
-  profile: "incident_response",
+// The documented cases, so the first screen has something to press. Each is the
+// same target and window its own sample case file is written from: an Ethereum
+// wallet over five blocks, and the Kyrrex TRON hot wallet over the theft and the
+// dispersal that followed it, whose attacker wallet is published.
+const DOCUMENTED_CASES = {
+  ethereum: {
+    target: "0x30dadfcbcf672a3be8fb67aacf001d56929ff7ea",
+    from_block: 16905890,
+    to_block: 16905894,
+    profile: "incident_response",
+    chain: "ethereum",
+  },
+  tron: {
+    target: "TVjwYFzwVxL7VWhpHJYNBsF8Pv79eDsoqF",
+    from_block: 63061500,
+    to_block: 63061700,
+    profile: "incident_response",
+    chain: "tron",
+  },
 };
+const DOCUMENTED_CASE = DOCUMENTED_CASES.ethereum;
 
 function runDocumentedCase() {
+  runDocumentedCaseNamed("ethereum");
+}
+
+function runDocumentedTronCase() {
+  runDocumentedCaseNamed("tron");
+}
+
+function runDocumentedCaseNamed(name) {
+  const documented = DOCUMENTED_CASES[name];
+  if (!documented) return;
   const target = document.querySelector("#target");
   const from = document.querySelector("#from-block");
   const to = document.querySelector("#to-block");
   const profile = document.querySelector("#analysis-profile");
   if (!target || !from || !to) return;
-  target.value = DOCUMENTED_CASE.target;
+  // The chain is set first. Switching it clears the block range, because a block
+  // number belongs to one chain, so a range assigned before the switch is wiped
+  // by it and the TRON case would run on an empty window.
+  if (chainSelect && documented.chain && chainSelect.value !== documented.chain) {
+    chainSelect.value = documented.chain;
+    applyChainHints(documented.chain);
+  }
+  target.value = documented.target;
   // Assigning value from code fires no input event, so the line under the field
   // that shows both ends of a long address would stay empty on the documented
   // case, which is the one path a first-time buyer takes.
   target.dispatchEvent(new Event("input", { bubbles: true }));
   syncTargetEnds();
-  from.value = String(DOCUMENTED_CASE.from_block);
-  to.value = String(DOCUMENTED_CASE.to_block);
-  if (profile) profile.value = DOCUMENTED_CASE.profile;
+  from.value = String(documented.from_block);
+  to.value = String(documented.to_block);
+  if (profile) profile.value = documented.profile;
   if (profileChosenInput) profileChosenInput.value = "false";
   form.requestSubmit();
 }
@@ -269,6 +299,8 @@ async function revealDemoBanner() {
 
 const documentedCaseButton = document.querySelector("#run-documented-case");
 if (documentedCaseButton) documentedCaseButton.addEventListener("click", runDocumentedCase);
+const documentedTronCaseButton = document.querySelector("#run-documented-tron-case");
+if (documentedTronCaseButton) documentedTronCaseButton.addEventListener("click", runDocumentedTronCase);
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();

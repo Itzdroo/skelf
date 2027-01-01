@@ -116,44 +116,71 @@ def _start_history_probe(url: str) -> None:
     thread.start()
 
 
-# The case the landing page and the outreach point at. Warming it at boot is what
-# turns the first visitor's wait from a full trace into a cache hit, and the cache
-# is in the database now, so a restart no longer throws the warmth away.
-DOCUMENTED_CASE = {
-    "target": "0x30dadfcbcf672a3be8fb67aacf001d56929ff7ea",
-    "chain": "ethereum",
-    "from_block": 16905890,
-    "to_block": 16905894,
-    "max_depth": 2,
-    "analysis_profile": "incident_response",
-}
+# The cases the landing page and the outreach point at. Warming them at boot is
+# what turns the first visitor's wait from a full trace into a cache hit, and the
+# cache is in the database now, so a restart no longer throws the warmth away.
+#
+# The TRON case is the Kyrrex theft of 1 July 2024: the hot wallet TVjwYFzw...
+# paid 7,925,454.140749 USDT to TLAD2m71..., a wallet the published record names
+# as the attacker, and the whole balance left it again inside the same window.
+# Its window is 201 blocks, the same length as the Ethereum one's five, because
+# TRON blocks are three seconds and the theft and the dispersal are five minutes
+# apart. Both cases run without a labelled profile, so the case file a visitor
+# prints is the defaulted run they would have got themselves.
+DOCUMENTED_CASES = (
+    {
+        "target": "0x30dadfcbcf672a3be8fb67aacf001d56929ff7ea",
+        "chain": "ethereum",
+        "from_block": 16905890,
+        "to_block": 16905894,
+        "max_depth": 2,
+        "analysis_profile": "incident_response",
+    },
+    {
+        "target": "TVjwYFzwVxL7VWhpHJYNBsF8Pv79eDsoqF",
+        "chain": "tron",
+        "from_block": 63061500,
+        "to_block": 63061700,
+        "max_depth": 2,
+        "analysis_profile": "incident_response",
+    },
+)
+DOCUMENTED_CASE = DOCUMENTED_CASES[0]
 
 
 def _warm_documented_case(analyzer, settings) -> None:
-    """Run the documented case once, off the boot path, and say how it went."""
+    """Run the documented cases once each, off the boot path, and say how it went."""
 
     if os.getenv("WARM_DOCUMENTED_CASE", "true").lower() not in {"1", "true", "yes", "on"}:
         logger.info("documented_case_warm skipped=disabled")
         return
 
-    def warm() -> None:
+    def warm(case: dict) -> None:
         started = time.monotonic()
         try:
             from app.models.schemas import AnalyzeRequest
 
-            request = AnalyzeRequest(**DOCUMENTED_CASE)
+            request = AnalyzeRequest(**case)
             payload = analyzer.analyze(request, AnalysisBudget(float(settings.analysis_timeout_seconds)))
             logger.info(
-                "documented_case_warm ok=1 seconds=%.1f cache=%s nodes=%s",
+                "documented_case_warm ok=1 chain=%s seconds=%.1f cache=%s nodes=%s",
+                case["chain"],
                 time.monotonic() - started,
                 payload.metadata.cache_status,
                 payload.metadata.graph_node_count,
             )
         except Exception as exc:  # noqa: BLE001 - a warm that fails must not stop the app
-            logger.warning("documented_case_warm ok=0 error=%s", type(exc).__name__)
+            logger.warning(
+                "documented_case_warm ok=0 chain=%s error=%s", case["chain"], type(exc).__name__
+            )
 
-    thread = threading.Thread(target=warm, name="documented-case-warm", daemon=True)
-    thread.start()
+    # One thread per case: the TRON trace is slower than the Ethereum one, and a
+    # single thread would serialise them and delay the first visitor either way.
+    for case in DOCUMENTED_CASES:
+        thread = threading.Thread(
+            target=warm, args=(case,), name=f"documented-case-warm-{case['chain']}", daemon=True
+        )
+        thread.start()
 
 
 def create_app() -> FastAPI:

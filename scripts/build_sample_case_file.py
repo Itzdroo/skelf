@@ -1,23 +1,28 @@
-"""Rebuild the sample case file the landing page serves.
+"""Rebuild the sample case files the landing page serves.
 
-``app/static/skelf-sample-case-file.pdf`` is the document a firm is most likely
-to read: the landing page links it and outreach points people straight at it. It
-is a real case file for the documented Ethereum case, rendered by the same
-function the app's export uses, so it shows the ranking, the model's caveat and
-the copy that ships.
+``app/static/skelf-sample-case-file.pdf`` and
+``app/static/skelf-sample-case-file-tron.pdf`` are the documents a firm is most
+likely to read: the landing page links them and outreach points people straight
+at them. Each is a real case file for one documented case - the Ethereum wallet
+whose trace ranks the wallets downstream of it, and the Kyrrex TRON hot wallet
+traced to the published attacker - rendered by the same function the app's
+export uses, so each shows the case the way a visitor would print it.
 
-That makes it a copy of the build, and it goes stale the moment the build
-changes. Regenerate it whenever the report copy, the model artifact or the
+That makes them copies of the build, and they go stale the moment the build
+changes. Regenerate them whenever the report copy, the model artifact or the
 caveat changes, and commit the result with that change:
 
-    python scripts/build_sample_case_file.py
+    python scripts/build_sample_case_file.py             # both documents
+    python scripts/build_sample_case_file.py --case tron # one of them
 
-The payload is the API response for the documented case, stored in
-``app/data/sample_case.json`` so the file is reproducible without going back to
-the chain. Needs ``node`` (to run the page's own renderer) and a headless Chrome
-or Chromium (to print it). ``tests/test_sample_case_file.py`` reads the served
-PDF back and fails if it no longer carries the shipped caveat, so a stale file
-cannot be committed quietly.
+The payloads are the API responses for the documented cases, stored in
+``app/data/sample_case.json`` and ``app/data/sample_case_tron.json`` so a file
+is reproducible without going back to the chain. Needs ``node`` (to run the
+page's own renderer) and a headless Chrome or Chromium (to print it).
+``tests/test_sample_case_file.py`` and ``tests/test_published_case_files.py``
+read the served PDFs back and fail if one no longer carries the shipped caveat
+or the sentences the build writes today, so a stale file cannot be committed
+quietly.
 """
 
 from __future__ import annotations
@@ -32,8 +37,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_JS = ROOT / "app" / "static" / "app.js"
-PAYLOAD = ROOT / "app" / "data" / "sample_case.json"
-OUTPUT = ROOT / "app" / "static" / "skelf-sample-case-file.pdf"
+
+# One entry per published document. The payload is the API response the
+# documented case produced; the output is the file the site links.
+CASES = {
+    "ethereum": {
+        "payload": ROOT / "app" / "data" / "sample_case.json",
+        "output": ROOT / "app" / "static" / "skelf-sample-case-file.pdf",
+    },
+    "tron": {
+        "payload": ROOT / "app" / "data" / "sample_case_tron.json",
+        "output": ROOT / "app" / "static" / "skelf-sample-case-file-tron.pdf",
+    },
+}
+PAYLOAD = CASES["ethereum"]["payload"]
+OUTPUT = CASES["ethereum"]["output"]
 
 # The page's own renderer, lifted out of the bundle and run under node. Only the
 # functions buildReportHtml needs are taken, so the PDF is produced by the same
@@ -104,12 +122,31 @@ def _chrome() -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--payload", default=str(PAYLOAD))
-    parser.add_argument("--out", default=str(OUTPUT))
+    parser.add_argument(
+        "--case",
+        choices=sorted(CASES) + ["both"],
+        default="both",
+        help="which documented case to rebuild; both by default",
+    )
+    parser.add_argument("--payload", default=None, help="override the stored payload")
+    parser.add_argument("--out", default=None, help="override the PDF path")
     args = parser.parse_args()
 
-    payload_path = Path(args.payload)
-    out_path = Path(args.out)
+    names = sorted(CASES) if args.case == "both" else [args.case]
+    if args.payload or args.out:
+        # An explicit path builds one document. With no --case it is the Ethereum
+        # one, which is what this script built before the TRON case existed, so a
+        # command written against the old interface still means what it meant.
+        name = "ethereum" if args.case == "both" else args.case
+        payload_path = Path(args.payload or CASES[name]["payload"])
+        out_path = Path(args.out or CASES[name]["output"])
+        build_one(payload_path, out_path)
+        return
+    for name in names:
+        build_one(CASES[name]["payload"], CASES[name]["output"])
+
+
+def build_one(payload_path: Path, out_path: Path) -> None:
     payload = json.loads(payload_path.read_text())
     metadata = payload.get("metadata", {})
     if not metadata.get("target"):

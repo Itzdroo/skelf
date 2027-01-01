@@ -118,3 +118,13 @@ def test_conservation_covers_the_dominant_token_only() -> None:
     report = build_conservation(events)
     assert report.token_symbol == "USDT"
     assert all(wallet.token_symbol == "USDT" for wallet in report.wallets)
+
+
+def test_conservation_reads_the_asset_the_trail_follows() -> None:
+    """One case, one unit: the trail decides and conservation does not disagree."""
+
+    events = [event(ROOT, HUB, 1_000.0, symbol="USDT"), event(ROOT, HUB, 5.0, symbol="WTRX")]
+    report = build_conservation(events, token_symbol="WTRX")
+
+    assert report.token_symbol == "WTRX"
+    assert all(wallet.token_symbol == "WTRX" for wallet in report.wallets)

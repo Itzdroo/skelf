@@ -1008,13 +1008,23 @@ class FlowAnalyzer:
         partial_wallets = frozenset(
             str(item.address).lower() for item in coverage.truncated if getattr(item, "address", None)
         )
-        conservation = self._conservation(client, ingestion_result, decoded_events, request)
+        # The wallet the case starts from, and the one asset the case is reported
+        # in. It is decided once and handed to both the conservation check and the
+        # trail: two parts of one case naming different units is how a reader
+        # stops trusting both.
+        trail_root = (
+            client.normalize_address(request.target) if request.target_type == "address" else request.target
+        )
+        trail_token = asset_display_name(dominant_token(decoded_events, root=trail_root), decoded_events)
+        conservation = self._conservation(
+            client, ingestion_result, decoded_events, request, token_symbol=trail_token
+        )
         trail = build_trail(
             decoded_events,
-            root=client.normalize_address(request.target) if request.target_type == "address" else request.target,
+            root=trail_root,
             max_hops=max(1, min(request.max_depth, 4)),
             dust_threshold=DEFAULT_DUST_THRESHOLD,
-            token_symbol=asset_display_name(dominant_token(decoded_events), decoded_events),
+            token_symbol=trail_token,
         )
         warnings.extend(_coverage_warnings(coverage, conservation))
         feature_result = self.feature_store.analyze(
@@ -1072,7 +1082,11 @@ class FlowAnalyzer:
             exclusions=dict(admission.excluded),
             excluded_transfers=list(admission.rows),
             graph_excluded_note=admission.summary(),
-            graph_dust_note=graph_dust_note_for(getattr(trail, "dust_count", 0), amount_unit_name),
+            graph_dust_note=graph_dust_note_for(
+                getattr(trail, "dust_count", 0),
+                amount_unit_name,
+                getattr(trail, "dust_threshold", None),
+            ),
             build=BUILD_ID or None,
             max_depth=min(request.max_depth, 4),
             raw_log_count=len(ingestion_result.raw_logs),
@@ -1182,7 +1196,7 @@ class FlowAnalyzer:
             exit_hop=(payload.ml_risk.exit_hop if payload.ml_risk else None),
             trail=trail,
             has_events=bool(decoded_events),
-            token_symbol=asset_display_name(dominant_token(decoded_events), decoded_events),
+            token_symbol=trail_token,
             protocol_addresses=frozenset(
                 role.address
                 for role in payload.report.protocol_roles
@@ -1213,7 +1227,7 @@ class FlowAnalyzer:
                     native=str(payload.ml_risk.exit_hop.asset_standard or "").upper() == "NATIVE",
                     events=decoded_events,
                     target=request.target,
-                    dominant=dominant_token(decoded_events),
+                    dominant=trail_token,
                 ),
             )
         if self.settings.cache_enabled and request.use_cache:
@@ -1239,6 +1253,8 @@ class FlowAnalyzer:
         ingestion_result: Any,
         decoded_events: list[DecodedTransferEvent],
         request: AnalyzeRequest,
+        *,
+        token_symbol: str | None = None,
     ) -> Any:
         """Per-wallet conservation, with opening balances where they were asked for.
 
@@ -1277,6 +1293,7 @@ class FlowAnalyzer:
             window_ends_at_head=ingestion_result.to_block_is_head,
             balance_lookup_limit=limit if family == "tron" else 0,
             incomplete_wallets=truncated,
+            token_symbol=token_symbol,
         )
 
     def _safe_contract_abi(self, chain: str, contract_address: str, warnings: list[str]) -> list[dict] | None:

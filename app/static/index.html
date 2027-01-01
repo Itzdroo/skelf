@@ -55,11 +55,15 @@
           <section class="sample-block" aria-label="Sample case file">
             <span class="sample-label">Sample case file</span>
             <p class="sample-body">
-              A documented Ethereum case, printed by this app: the wallets ranked for triage and the reason behind each
-              rank, the rule findings, and the section that states what the trace does not prove.
+              Two documented cases, printed by this app: an Ethereum wallet whose trace ranks the wallets
+              downstream of it, and a TRON hot wallet from a published theft, traced from the victim to the
+              published attacker and the wallet it forwarded to.
             </p>
             <a class="sample-link" href="/static/skelf-sample-case-file-v5.pdf" target="_blank" rel="noopener">
-              Open the sample case file (PDF)
+              Open the Ethereum sample case file (PDF)
+            </a>
+            <a class="sample-link" href="/static/skelf-sample-case-file-tron.pdf" target="_blank" rel="noopener">
+              Open the TRON sample case file (PDF)
             </a>
           </section>
           <section class="feature-selector" aria-label="Analysis workflow">
@@ -210,11 +214,17 @@
           <div id="chart" class="chart empty-state">
             <p class="chart-empty-lede">Nothing has run yet. Paste a wallet address and a block range on the
               left, then press Analyze.</p>
-            <button type="button" class="chart-empty-action" id="run-documented-case">
-              Run the documented case
-            </button>
-            <p class="chart-empty-note">A real Ethereum wallet and a five-block window, so you can see what a
-              finished trace looks like before you use your own.</p>
+            <div class="chart-empty-actions">
+              <button type="button" class="chart-empty-action" id="run-documented-case">
+                Run the documented Ethereum case
+              </button>
+              <button type="button" class="chart-empty-action" id="run-documented-tron-case">
+                Run the documented TRON case
+              </button>
+            </div>
+            <p class="chart-empty-note">A real Ethereum wallet over five blocks, and a real TRON hot wallet
+              from a published theft over the block window its attacker's transfers fall in. Either one shows
+              what a finished trace looks like before you use your own.</p>
           </div>
           <div id="graph-popup" class="graph-popup hidden" aria-live="polite"></div>
         </div>

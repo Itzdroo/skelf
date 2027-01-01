@@ -54,6 +54,11 @@ CASES = (
         ROOT / "docs" / "case-files" / "euler-case-2026-12.json",
     ),
     PublishedCase(
+        "tron-sample",
+        ROOT / "app" / "static" / "skelf-sample-case-file-tron.pdf",
+        ROOT / "app" / "data" / "sample_case_tron.json",
+    ),
+    PublishedCase(
         "swerve",
         ROOT / "site" / "assets" / "swerve-case-file-2026-12.pdf",
         None,

@@ -199,8 +199,23 @@
           wallets the money is known to have reached, and the source the label was read from. The score
           counts the labelled wallets a trace found on its own, and the claim it supports is exactly
           that &mdash; <strong>found the labelled wallet</strong>. It is not an accuracy figure. The
-          corpus holds one case so far, and one label is one label: a buyer who reads that as a
+          corpus holds two cases so far, and one label is one label: a buyer who reads that as a
           detection rate is reading it wrong in our favour, which is the worst direction to be wrong in.
+        </p>
+        <p>
+          <strong>The documented TRON case.</strong> The TRON sample case file is the Kyrrex theft of
+          1 July 2024. The hot wallet <span class="mono">TVjwYFzw&hellip;</span> paid 7,925,454.140749 USDT
+          to <span class="mono">TLAD2m71&hellip;</span> in block 63,061,550 &mdash; the $7.9m USDT the
+          published record puts on TRON, to the wallet it names as the attacker &mdash; and the whole
+          balance left that wallet again for SunSwap's SmartExchangeRouter in three swaps inside the same
+          five minutes. What it proves is that the trace follows a real theft from the wallet that paid
+          it, to the published attacker, to where the money was swapped, with conservation on the
+          attacker reading the same amount in and out. What it does not prove: who controls either
+          wallet, that the router hop is a person rather than a contract, or anything about ranking,
+          because TRON cases are not ranked at all. One thing to read past on that file: its exit hop
+          is the first payment out of a busy hot wallet, which is 10,000 USDT to a customer 17 seconds
+          before the theft, not the theft itself. The 7,925,454.140749 USDT transfer is the row the
+          conservation check on the attacker is about.
         </p>
         <p>
           Two things are reported rather than hidden: <strong>coverage</strong>, which says which wallets

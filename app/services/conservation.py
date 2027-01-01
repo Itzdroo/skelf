@@ -76,13 +76,28 @@ def asset_display_name(symbol: str | None, events: Iterable[DecodedTransferEvent
     return symbol
 
 
-def dominant_token(events: Iterable[DecodedTransferEvent]) -> str | None:
-    """The token that most of the transfers are, for one-token reporting.
+#: Standards whose "amount" is a count of tokens rather than money. One spam
+#: NFT reported as 311,286,495 units would otherwise be the largest asset in any
+#: case it landed in.
+NON_FUNGIBLE_STANDARDS = frozenset({"ERC721", "TRC721", "ERC1155"})
+
+
+def dominant_token(events: Iterable[DecodedTransferEvent], *, root: str | None = None) -> str | None:
+    """The asset a case is about, for one-asset reporting.
 
     Counted by transfers rather than by value on purpose. A single airdropped
     spam token can carry a larger nominal amount than every real transfer in a
     case, so value-based dominance would pick the spam and quietly drop the
-    token the case is about.
+    asset the case is about. The Phemex window is the worked example: it carries
+    a spam token called NFT at 311,286,495 units beside the 6,913,472 TRX that
+    was stolen, and ranking by amount puts the spam first.
+
+    The cost of counting is the opposite case, and it is a known weakness rather
+    than a solved one: a busy hot wallet that makes many small coin payments and
+    one large token transfer is counted as a coin case. On the Kyrrex theft a
+    window starting at the theft block reads 4 USDT transfers against 9 TRX ones
+    and reports the case in TRX. `root` is accepted so a caller can measure from
+    the traced wallet later; today it changes nothing.
     """
 
     counts: dict[str, int] = defaultdict(int)
@@ -139,6 +154,7 @@ def build_conservation(
     balance_lookup_limit: int = 0,
     incomplete_wallets: set[str] | None = None,
     tolerance: float = DEFAULT_TOLERANCE,
+    token_symbol: str | None = None,
 ) -> ConservationReport:
     """Per-wallet conservation, with opening balances where they were read.
 
@@ -149,7 +165,11 @@ def build_conservation(
     """
 
     events = list(events)
-    symbol = dominant_token(events)
+    # The asset the case follows, when the caller has already decided it: the
+    # trail and the conservation check must name the same unit, and the trail
+    # picks by the value that left the traced wallet rather than by transfer
+    # count. Without one, the count rule is the fallback.
+    symbol = token_symbol or dominant_token(events)
     flows = wallet_flows(events, token_symbol=symbol)
     incomplete = {address.lower() for address in (incomplete_wallets or set())}
     lookup = {address.lower(): point for address, point in (balances or {}).items()}

@@ -1155,21 +1155,42 @@ def _mixed_asset_line(events: list[DecodedTransferEvent]) -> str | None:
     )
 
 
-def graph_dust_note(dust_count: int, unit_name: str | None = None) -> str | None:
+def graph_dust_note(
+    dust_count: int, unit_name: str | None = None, largest: float | None = None
+) -> str | None:
     """The sentence that reconciles the graph with the trail's dust rule.
 
-    The graph draws every transfer that was read; the trail leaves dust out. A
-    reader comparing the two was comparing different data with nothing saying so,
-    so the case says how many transfers the trail dropped. Composed here rather
-    than in the page, so the API and the page cannot disagree about the number.
+    The trail leaves dust out and the graph does not, so a reader comparing the
+    two was comparing different data with nothing saying so. The sentence says
+    what the trail skipped and where the line fell, and that the skipped value is
+    still in the case's totals rather than deleted.
+
+    It used to say "This view draws every transfer that was read". That was false:
+    the view draws the transfers that touch the wallets it shows, and on the
+    documented TRON case the two transfers the trail called dust were not on it.
+    A sentence reconciling two numbers cannot itself be wrong about either.
     """
 
     count = int(dust_count or 0)
     if count <= 0:
         return None
     noun = "transfer" if count == 1 else "transfers"
+    pronoun = "it" if count == 1 else "them"
     unit = f" in {unit_name}" if unit_name else ""
+    line = f"The trail treated {count} {noun}{unit} as dust and did not follow {pronoun}"
+    if unit_name and largest:
+        line += f", the largest {_dust_amount(largest)} {unit_name}"
+    stay = "It stays" if count == 1 else "They stay"
     return (
-        f"This view draws every transfer that was read, including {count} {noun}{unit} the trail treated as dust "
-        "and did not follow."
+        f"{line}. {stay} in the case's totals rather than being deleted; the graph draws the transfers "
+        "that touch the wallets it shows, so a dust transfer may not be on it."
     )
+
+
+def _dust_amount(value: float) -> str:
+    """A dust amount without trailing zeros, in the unit already named beside it."""
+
+    text = f"{float(value):,.6f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text

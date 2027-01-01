@@ -25,5 +25,9 @@ def test_line_is_wired_at_load_and_from_the_documented_case():
     # Wired outside applyChainHints, so it does not depend on a chain change.
     wiring = js.split("const statusPill = document.querySelector", 1)[0]
     assert 'input.addEventListener("input", syncTargetEnds);' in wiring
-    documented = js.split("function runDocumentedCase", 1)[1].split("\n}", 1)[0]
+    # Both documented-case buttons run through one function, so the line is set
+    # on either path a first-time buyer takes.
+    documented = js.split("function runDocumentedCaseNamed", 1)[1].split("\n}", 1)[0]
     assert "syncTargetEnds();" in documented
+    assert 'runDocumentedCaseNamed("ethereum")' in js
+    assert 'runDocumentedCaseNamed("tron")' in js
