@@ -588,10 +588,15 @@ function renderGraphBanner(payload) {
   // A single-transaction window is the strongest thing this case can say, so it
   // is said plainly rather than left for the reader to infer from a repeated hash.
   const single = singleTransaction(payload);
+  const drawn = state.drawnView;
+  const bandWord = drawn && drawn.mode === "sankey" ? "bands" : "links";
+  const viewText = drawn
+    ? ` This view draws ${drawn.wallets} wallet${drawn.wallets === 1 ? "" : "s"} and the ${drawn.links} ${bandWord} between them.`
+    : "";
   const singleText = single
     ? single.transfers
-      ? `Every link here comes from one transaction: ${single.transfers} transfers read whole and drawn as ${single.links} links, because each transfer is drawn wallet to transaction to wallet.`
-      : `Every link here comes from one transaction, drawn as ${single.links} links.`
+      ? `Every link here comes from one transaction: ${single.transfers} transfers read whole, counted as ${single.links} links in the case because each one passes through the transaction.${viewText}`
+      : `Every link here comes from one transaction, counted as ${single.links} links in the case.${viewText}`
     : "";
   const bannerText = [
     singleText,
@@ -2095,6 +2100,14 @@ function addFlowMarker(svg) {
 function renderNodeLink(graph, visible, animate) {
   state.sankeySummary = null;
   const visibleNodes = graph.nodes.filter((node) => visible.has(node.id));
+  // What this view draws, for the banner: the case has 78 links, this canvas has
+  // the ones whose two ends are both on it, and a sentence that mixes the two
+  // claims a picture the reader is not looking at.
+  state.drawnView = {
+    mode: "node-link",
+    wallets: visibleNodes.length,
+    links: graph.edges.filter((edge) => visible.has(edge.source) && visible.has(edge.target)).length,
+  };
   fitChartHeight(visibleNodes, Math.max(320, Math.floor(chart.getBoundingClientRect().width || 640)));
   const { width, height } = chartSize();
   const { svg, viewport } = resetSvg(width, height);
@@ -2468,6 +2481,7 @@ function renderSankey(graph, visible, animate) {
   const { width, height } = chartSize();
   const view = sankeyView(graph, visible);
   state.sankeySummary = view;
+  state.drawnView = { mode: "sankey", wallets: view.nodes.length, links: view.links.length };
 
   // Without a root in the forward flow there is nothing to lay out left to
   // right, so the node-link view draws the case instead.
@@ -2567,10 +2581,10 @@ function renderSankey(graph, visible, animate) {
     .attr("y", (item) => (item.y0 + item.y1) / 2)
     .attr("dy", "0.32em")
     .attr("text-anchor", "middle")
-    .text((item) => {
-      const token = item.token ? `${item.token} ` : "";
-      return `${token}${formatAmount(item.amount ?? item.value)}`;
-    });
+    .text((item) => assetText(item.token, item.asset_standard, item.amount ?? item.value, item.count));
+  // The band carries the same tooltip as a Node Link edge: the Sankey is the view
+  // a buyer opens second, and it told a different story about the same token.
+  linkLabels.append("title").text((item) => linkTooltip(item));
   placeLinkLabels(linkLabels);
 
   node.on("click", (event, item) => {
@@ -2900,18 +2914,30 @@ function singleTransaction(payload) {
   return { hash, transfers, links: (payload?.links || []).length };
 }
 
+/**
+ * One amount, named for the asset that carried it.
+ *
+ * The canvas prints amounts with no suffix, but a band label and a tooltip have
+ * room for the name, and the name has to be the edge's own: a BSIDE band labelled
+ * with the fungible token the case is about is the same false label the value rows
+ * stopped printing. A non-fungible edge is counted in units.
+ */
+function assetText(token, standard, amount, count) {
+  const symbol = String(token || "");
+  const named = symbol && !looksPlaceholderToken(symbol) ? symbol : String(state.amountUnitName || "");
+  const units = /^(ERC721|TRC721)$/i.test(String(standard || ""));
+  if (units) {
+    return `${count || 1}${named ? ` ${named}` : ""} (ERC-721 units)`;
+  }
+  return `${formatAmount(amount)}${named ? ` ${named}` : ""}`;
+}
+
 function linkTooltip(edge) {
   // The name is the edge's own token, not the case's unit: an edge that carried
   // BSIDE must not be labelled with the fungible token the case is about, which is
   // the same mistake the value rows stopped making. A non-fungible edge is counted
   // in units, never printed as an amount.
-  const standard = String(edge.asset_standard || "").toUpperCase();
-  const units = standard === "ERC721" || standard === "TRC721";
-  const symbol = String(edge.token || "");
-  const named = symbol && !looksPlaceholderToken(symbol) ? symbol : String(state.amountUnitName || "");
-  const amount = units
-    ? `${edge.count || 1}${named ? ` ${named}` : ""} (ERC-721 units)`
-    : `${formatAmount(edge.amount ?? edge.value)}${named ? ` ${named}` : ""}`;
+  const amount = assetText(edge.token, edge.asset_standard, edge.amount ?? edge.value, edge.count);
   // A hash on its own line says what it is: without the label it read as the
   // token's contract, which it is not.
   const tx = edge.txHashes?.length ? edge.txHashes.slice(0, 5).map((hash) => `Tx: ${hash}`).join("\n") : "";
