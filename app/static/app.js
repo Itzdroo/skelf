@@ -524,6 +524,15 @@ function stashPendingCase() {
   }
 }
 
+/** The account module, once it has loaded. */
+async function accountModule(timeoutMs) {
+  const started = Date.now();
+  while (!window.skelfAccount && Date.now() - started < timeoutMs) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return window.skelfAccount || null;
+}
+
 /** After sign-in: save the trace the visitor just ran, and open it. */
 async function resumePendingCase() {
   let pending = null;
@@ -533,7 +542,11 @@ async function resumePendingCase() {
     pending = null;
   }
   if (!pending || !pending.request) return;
-  const account = window.skelfAccount;
+  // app.js loads before account.js, and this runs at the bottom of app.js, so
+  // reading the global once found nothing and took the signed-out branch on a
+  // page where the reader had just signed in. Wait for the module instead of
+  // assuming it is there.
+  const account = await accountModule(4000);
   const signedIn = account ? await account.signedIn() : false;
   if (!signedIn) return;
   // Three tries, then the entry goes. A save that keeps failing on every page
@@ -626,7 +639,15 @@ if (saveCaseButton) {
         body: JSON.stringify({ name: caseName(state.lastRequest), request: state.lastRequest }),
       });
       if (!response.ok) {
-        setFormMessage("That case could not be saved. Try again in a moment.");
+        // The server knows why it refused - a busy demo, a full store - and
+        // "try again in a moment" throws that away.
+        let reason = "That case could not be saved.";
+        try {
+          reason = errorMessageFromPayload(await response.json());
+        } catch (error) {
+          reason = `That case could not be saved (${response.status}).`;
+        }
+        setFormMessage(reason);
         saveCaseButton.disabled = false;
         return;
       }
@@ -635,7 +656,7 @@ if (saveCaseButton) {
       hideSaveCaseOffer();
       setFormMessage("Saved to your account. It stays there until you delete it.");
     } catch (error) {
-      setFormMessage("That case could not be saved. Try again in a moment.");
+      setFormMessage("That case could not be saved: the connection failed before the server answered.");
       saveCaseButton.disabled = false;
     }
   });

@@ -772,6 +772,8 @@ class FlowAnalyzer:
             if getattr(budget, "max_addresses", None) is None:
                 budget.max_addresses = int(getattr(self.settings, "analysis_address_budget", 400))
 
+        requested_from_block = int(request.from_block)
+        requested_to_block = int(request.to_block) if isinstance(request.to_block, int) else None
         resolver = getattr(client, "resolve_block_range", None)
         window_cut_note = ""
         # The user's own count, before any narrowing: coverage reports what was
@@ -804,7 +806,10 @@ class FlowAnalyzer:
                 # same window read a different slice on every run. The clock
                 # stays as a hard ceiling on a stuck provider, never as the
                 # reason a case stops.
-                seconds_budget=float("inf"),
+                # A large finite number, not infinity: the estimate divides by
+                # this to get blocks that fit, and int(inf) raises, which would
+                # have crashed every trace whose window reaches the estimate.
+                seconds_budget=1e9,
             )
             # The window that fits is read, and the rest is stated rather than
             # refused. A published case is a block range someone else chose; a
@@ -1037,8 +1042,12 @@ class FlowAnalyzer:
             analysis_profile=request.analysis_profile,
             from_block=ingestion_result.from_block,
             to_block=ingestion_result.to_block,
-            requested_from_block=request.from_block,
-            requested_to_block=request.to_block if isinstance(request.to_block, int) else None,
+            # The request as it arrived. `request` is rewritten when the window
+            # is cut, so reading it here reported the cut value as the request:
+            # a 368-block ask showed up as 200 and a reader could not tell that
+            # anything had been left out.
+            requested_from_block=requested_from_block,
+            requested_to_block=requested_to_block,
             max_depth=min(request.max_depth, 4),
             raw_log_count=len(ingestion_result.raw_logs),
             decoded_event_count=len(decoded_events),

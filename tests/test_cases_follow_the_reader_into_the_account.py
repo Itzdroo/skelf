@@ -55,3 +55,29 @@ def test_a_case_can_be_opened_by_link() -> None:
     app_js = (STATIC / "app.js").read_text()
     assert 'get("case")' in app_js
     assert "openCaseFromUrl()" in app_js
+
+
+def test_the_resume_waits_for_the_account_module() -> None:
+    # app.js loads before account.js and this runs at the bottom of app.js, so
+    # reading window.skelfAccount once found nothing and took the signed-out
+    # branch on a page where the reader had just signed in.
+    app_js = (STATIC / "app.js").read_text()
+    start = app_js.index("async function resumePendingCase")
+    body = app_js[start : app_js.index("async function openCase(")]
+    assert "await accountModule(" in body
+    assert "window.skelfAccount;" not in body
+
+
+def test_a_failed_save_shows_the_servers_reason() -> None:
+    app_js = (STATIC / "app.js").read_text()
+    start = app_js.index('const saveCaseButton = document.getElementById("save-case-button")')
+    body = app_js[start : start + 1800]
+    assert "errorMessageFromPayload" in body
+
+
+def test_a_sign_out_control_is_replaced_when_it_is_not_ours() -> None:
+    # Settings server-renders a plain link with the same id, and returning on
+    # any element with that id left settings with a link that signs nobody out.
+    account = (STATIC / "account.js").read_text()
+    assert 'dataset.signoutInstalled === "true"' in account
+    assert "if (existing) existing.remove();" in account

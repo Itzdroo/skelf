@@ -18,7 +18,12 @@ function paintSignOutLink(link, signedIn) {
     if (existing) existing.remove();
     return;
   }
-  if (existing) return;
+  // Only a control this function installed counts as installed. Settings
+  // server-renders a plain link with the same id, so returning on any element
+  // with that id left settings with the /login link that does not sign anybody
+  // out - the header bug fixed where it was noticed instead of where it lives.
+  if (existing && existing.dataset.signoutInstalled === "true") return;
+  if (existing) existing.remove();
   // A control, not a link to /login. The link pointed at a page that shows the
   // real sign-out and then redirects a signed-in visitor to /subscription, so
   // clicking "Sign out" in the header landed them on their subscription page,
@@ -26,6 +31,7 @@ function paintSignOutLink(link, signedIn) {
   const control = document.createElement("button");
   control.type = "button";
   control.id = SIGNOUT_ID;
+  control.dataset.signoutInstalled = "true";
   control.className = "topbar-link topbar-button";
   control.textContent = "Sign out";
   control.title = "Sign out of this account";
