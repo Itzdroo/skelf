@@ -172,3 +172,30 @@ def test_a_chain_with_no_native_reader_says_so():
     events, fetch = router.events_for("0xabc", "polygon", 1, 2)
     assert events == []
     assert fetch.status == "read_error"
+
+
+def test_an_impossible_amount_is_unknown_not_huge():
+    # TronGrid returns 2**256-1 on some transfers touching attacker addresses.
+    # Divided by a million it prints as 1.157920892373162e+71, and one such row
+    # swallows every total in the case it lands in.
+    from app.services.tron_client import is_impossible_amount
+
+    assert is_impossible_amount(2**256 - 1) is True
+    assert is_impossible_amount(2**255) is True
+    assert is_impossible_amount(7_925_454_140_749) is False  # 7.9M USDT, a real transfer
+    assert is_impossible_amount(0) is False
+
+
+def test_a_row_with_an_impossible_amount_never_becomes_a_transfer():
+    client = _client()
+    row = {
+        "transaction_id": "bb" * 32,
+        "type": "Transfer",
+        "from": VICTIM,
+        "to": ATTACKER,
+        "value": str(2**256 - 1),
+        "block_timestamp": 1737634428000,
+        "token_info": {"address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", "decimals": 6, "symbol": "USDT"},
+    }
+
+    assert client._row_to_log(row, 100) is None

@@ -561,6 +561,17 @@ class TronClient:
             params = {}
         if url is not None:
             self._record_truncation(address, rows, len(rows), "page_budget")
+        # An impossible amount is treated as unknown, not as a huge transfer: the
+        # row is dropped and the drop is named, because a number nobody can
+        # defend is worse than a gap somebody can see.
+        impossible = [row for row in rows if is_impossible_amount(_row_value(row))]
+        if impossible:
+            rows = [row for row in rows if not is_impossible_amount(_row_value(row))]
+            self.warnings.append(
+                f"{address}: {len(impossible)} TRC-20 transfer(s) reported an impossible amount "
+                f"({_row_value(impossible[0])}) and were left out rather than counted; the totals below "
+                "do not include them."
+            )
         if len(rows) > cap:
             kept = _largest_by_value(rows, cap)
             self._record_truncation(address, rows, len(kept), "value_cap", kept)
@@ -648,7 +659,7 @@ class TronClient:
             amount = int(value.get("call_value") or 0)
         else:
             return None
-        if amount <= 0 or not sender_raw or not recipient_raw:
+        if amount <= 0 or amount >= 2**63 or not sender_raw or not recipient_raw:
             return None
         sender = self._contract_display(sender_raw)
         recipient = self._contract_display(recipient_raw)
@@ -731,6 +742,8 @@ class TronClient:
         recipient = str(row.get("to", ""))
         try:
             value = int(row.get("value") or 0)
+            if is_impossible_amount(value):
+                return None
             topics = [
                 TRANSFER_TOPIC,
                 self.address_codec.to_topic(sender),
@@ -1003,6 +1016,18 @@ def _suspension_seconds(details: dict[str, Any] | None) -> float:
         except (IndexError, ValueError):
             pass
     return 6.0
+
+
+#: A TRC-20 amount at or above this is not money, it is a sentinel. TronGrid
+#: returns 2**256-1 on some transfers touching attacker addresses, which prints
+#: as 1.157920892373162e+71 after the six decimals and would swallow every total
+#: in the case it appeared in. Half of the uint256 range is far above any real
+#: supply of any token, so this cannot drop a genuine transfer.
+IMPOSSIBLE_AMOUNT = 2**255
+
+
+def is_impossible_amount(value: int) -> bool:
+    return int(value) >= IMPOSSIBLE_AMOUNT
 
 
 def _row_value(row: dict[str, Any] | None) -> int:
