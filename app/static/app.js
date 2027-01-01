@@ -3739,6 +3739,11 @@ function buildReportHtml(payload) {
       /* A four-decimal score and the line that says two rows print the same one
          need room of their own; at the natural column width the note wraps. */
       .ranking th:nth-child(3), .ranking td:nth-child(3) { width: 96px; }
+      /* The address column takes what it needs and no more, so the last column
+         keeps a readable width. Without this the contributions wrapped into six
+         narrow lines per row and the table stopped being scannable - the address
+         fix cost the column that makes the ranking worth reading. */
+      .ranking th:last-child, .ranking td:last-child { min-width: 196px; }
       .file-entity { font-size: 8.5pt; color: #333; margin-top: 2pt; }
       .tie { display: block; font-size: 8px; color: #6f6a5f; margin-top: 2px; }
       .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: #e6e0d5; }

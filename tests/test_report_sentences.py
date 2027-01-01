@@ -115,14 +115,22 @@ def test_a_multi_asset_case_does_not_imply_a_total() -> None:
     assert "7.3" not in sentence
 
 
-def test_the_save_promise_is_true_on_a_demo_and_strong_off_it() -> None:
+def test_the_save_promise_is_the_same_true_sentence_on_both_deployments() -> None:
+    """The demo used to tell the reader a deploy could wipe their saved case.
+
+    That was untrue - the store is Postgres and a saved case has outlived ten
+    builds - and it sat beside the button that keeps the case, arguing against
+    pressing it. A test that asserted the sentence protected the claim rather
+    than the reader, so it now asserts the promise is true and the same.
+    """
+
     demo = say("savePromise", {"publicDemo": True})
     real = say("savePromise", {"publicDemo": False})
 
-    assert "a deploy can wipe saved cases" in demo
-    assert "wipe" not in real
-    assert "until you delete it" in real
+    assert "wipe" not in demo and "wipe" not in real
+    assert "until you delete it" in demo and "until you delete it" in real
     assert "only you can read it" in demo and "only you can read it" in real
+    assert demo == real
 
 
 def test_the_unread_standard_is_stated() -> None:

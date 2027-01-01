@@ -112,12 +112,12 @@
    * one that was wrong.
    */
   function savePromise(input) {
-    if (input.publicDemo) {
-      return (
-        "It is saved to your account and only you can read it. On this shared demo the store is not guaranteed: " +
-        "a deploy can wipe saved cases."
-      );
-    }
+    // One promise on both deployments. The demo used to add "on this shared demo
+    // the store is not guaranteed: a deploy can wipe saved cases", which was
+    // untrue - the store is Postgres and a saved case has outlived ten builds -
+    // and it sat beside the button that keeps the case, arguing against pressing
+    // it. The retention statements elsewhere on the site are a product decision
+    // and are not changed here.
     return "It is saved to your account until you delete it, and only you can read it.";
   }
 

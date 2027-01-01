@@ -28,9 +28,14 @@ def test_demo_status_reports_mode(demo_client, normal_client):
     real = normal_client.get("/api/demo-status").json()
     assert demo["public_demo"] is True
     assert real["public_demo"] is False
-    assert "a deploy can wipe saved cases" in demo["save_promise"]
+    # One promise on both deployments. The demo used to add that a deploy could
+    # wipe saved cases; the store is Postgres and a saved case has outlived ten
+    # builds, so the sentence was false, and it sat beside the button that keeps
+    # the case. Retention policy is a separate product decision.
+    assert "until you delete it" in demo["save_promise"]
     assert "until you delete it" in real["save_promise"]
-    assert demo["save_promise"] != real["save_promise"]
+    assert "wipe" not in demo["save_promise"]
+    assert demo["save_promise"] == real["save_promise"]
 
 
 def test_stateful_endpoints_blocked_in_demo(demo_client):

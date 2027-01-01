@@ -360,11 +360,12 @@ def require_not_demo(request: Request) -> None:
         )
 
 
-SAVE_PROMISE_DEMO = (
-    "It is saved to your account and only you can read it. On this shared demo the store is not guaranteed: "
-    "a deploy can wipe saved cases."
-)
+#: One promise on both deployments. The demo used to add that the store was not
+#: guaranteed and a deploy could wipe saved cases; that was untrue - the store is
+#: Postgres and a saved case has outlived ten builds - and it argued against the
+#: button it sat beside. Retention policy elsewhere is a product decision.
 SAVE_PROMISE_REAL = "It is saved to your account until you delete it, and only you can read it."
+SAVE_PROMISE_DEMO = SAVE_PROMISE_REAL
 
 
 #: The refusal a signed-out visitor gets. It ends with the same sentence the panel
