@@ -18,6 +18,25 @@ CASE_NOT_RANKED_POINTER = (
 )
 
 
+INDISTINCT_RANKING_POINTER = (
+    "The top of the risk ranking is one band, not an order: those wallets share a score, so the ranking does not "
+    "say which to open first. Read the rule findings first - a finding is evidence about a wallet, and a score "
+    "is only a reason to look at one."
+)
+
+
+def point_away_from_an_indistinct_ranking(actions: list[str]) -> list[str]:
+    """Swap the ranking pointer when the top of the ranking is a band, not an order.
+
+    A document that tells a reader to open the top of the ranking first is
+    sending them to a tie-break when the top rows share a score - and on the
+    documented case the second wallet is the only one the case has a finding
+    about, so the instruction pointed away from the one wallet with evidence.
+    """
+
+    return [a.replace(RANKING_POINTER, INDISTINCT_RANKING_POINTER) if RANKING_POINTER in a else a for a in actions]
+
+
 def point_away_from_a_missing_ranking(actions: list[str]) -> list[str]:
     """Swap the ranking pointer for the no-ranking one on a case with no scores."""
 

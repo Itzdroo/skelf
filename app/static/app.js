@@ -3479,6 +3479,15 @@ function buildReportHtml(payload) {
       </table>`
     : "";
 
+  // The count beside a score is the history the score was built on, and on a
+  // widened wallet that is not the case window: the documented case has 45
+  // decoded events and its top row says 3,923. The header and the footnote say
+  // which, so the reader is not comparing two different quantities.
+  const transfersFoot = rankingAvailable && (ml?.ranking || []).some((row) => Number(row.transfers_used) > 0)
+    ? `<p class="muted">Transfers scored is the history each score was built on, not the transfers in this
+        case: where a wallet's wider history was fetched, the score used that, and the count is that history.</p>`
+    : "";
+
   const tieFoot = rankingAvailable && [...scoreCounts.values()].some((count) => count > 1)
     ? `<p class="muted">Rows that print the same score at four decimals are shown in a fixed order that is
         not the model's ranking: the numbers are there so a row can be cited, and they do not say one of these
@@ -3487,9 +3496,9 @@ function buildReportHtml(payload) {
 
   const rankingSection = rankingAvailable
     ? `<table class="rank ranking">
-      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band</th><th>Transfers</th><th>History</th><th>What moved the score (log-odds)</th></tr></thead>
+      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band</th><th>Transfers scored</th><th>History</th><th>What moved the score (log-odds)</th></tr></thead>
       <tbody>${rankingRows}</tbody>
-    </table>${driverFoot}${tieFoot}${thinNote}${provisionalNote}`
+    </table>${transfersFoot}${driverFoot}${tieFoot}${thinNote}${provisionalNote}`
     : `<p class="muted">${escapeHtml(
         transferCount === 0
           ? "No ranking: no transfers were read in this window."

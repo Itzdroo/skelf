@@ -1145,6 +1145,15 @@ class FlowAnalyzer:
                 payload.report.recommended_actions = point_away_from_a_missing_ranking(
                     payload.report.recommended_actions
                 )
+            else:
+                # Two rows printing the same score at four decimals are a band,
+                # and "open the top of the ranking" then sends a reader to a
+                # tie-break. The instruction says so and points at the findings.
+                top = [round(float(row.score), 4) for row in payload.ml_risk.ranking[:2]]
+                if len(top) == 2 and top[0] == top[1]:
+                    payload.report.recommended_actions = point_away_from_an_indistinct_ranking(
+                        payload.report.recommended_actions
+                    )
             for line in reversed(attribution_highlights(payload.ml_risk, self.exchange_registry, request.chain)):
                 report.highlights.insert(0, line)
         # The paragraph is written from the exit hop, so it is written after the

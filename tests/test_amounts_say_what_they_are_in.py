@@ -67,3 +67,12 @@ def test_a_served_caption_shows_even_when_the_client_names_nothing():
     assert "line.textContent = fromServer\n" in js
     # The server's sentence is read before the name is judged.
     assert js.index('payload?.metadata?.amount_unit_line') < js.index("if (!unit.name && !fromServer) {")
+
+
+def test_the_transfer_count_says_which_history_it_counts():
+    # The documented case has 45 decoded events and its top ranked row prints
+    # 3,923 transfers, because the score was built on the wider fetched history.
+    # A bare "Transfers" column reads as a count of the case.
+    js = (STATIC / "app.js").read_text()
+    assert "<th>Transfers scored</th>" in js
+    assert "the history each score was built on, not the transfers in this" in js
