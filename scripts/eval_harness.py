@@ -159,7 +159,7 @@ EXACT_WINDOW_BLOCKS = 200
 PACE_SECONDS = 1.5
 
 
-def corpus_to_case(row: dict, *, rpc_url: str) -> tuple[dict | None, str]:
+def corpus_to_case(row: dict, *, rpc_url: str, walk_url: str = "") -> tuple[dict | None, str]:
     """One corpus row as a case the runner can take, or the reason it cannot.
 
     A stated block is used as given and the window runs forward from it, because
@@ -219,7 +219,10 @@ def corpus_to_case(row: dict, *, rpc_url: str) -> tuple[dict | None, str]:
         day_end = block_at(chain_url, str(row.get("window_end_utc") or ""))
         if day_end <= day_start:
             day_end = day_start + 7_200
-        activity = find_root_activity(rpc_url, root, day_start, day_end)
+        # The day walk can read through a different provider from the one the
+        # analyzer uses: Etherscan serves a range query that the public RPCs
+        # refuse, and the analyzer still needs a real RPC of its own.
+        activity = find_root_activity(walk_url or rpc_url, root, day_start, day_end)
         policy = {
             "kind": "whole day walked, first root transfer",
             "day_start_block": day_start,
@@ -259,7 +262,7 @@ def corpus_to_case(row: dict, *, rpc_url: str) -> tuple[dict | None, str]:
         "source": str(row.get("source_url") or ""),
         "attribution_confidence": str(row.get("attribution_confidence") or ""),
         "shadow": chain == "tron",
-        "root_is_contract": root_is_contract(rpc_url, root, int(start)),
+        "root_is_contract": root_is_contract(walk_url or rpc_url, root, int(start)),
         "window_source": "stated block" if block is not None else "day walked to the root's first transfer",
         "window_policy": policy,
     }, ""
@@ -751,6 +754,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--case", action="append", default=[])
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--rpc-url", default="https://eth.drpc.org")
+    parser.add_argument("--walk-url", default="",
+                        help="read the day through this endpoint while the analyzer keeps --rpc-url; "
+                             "etherscan://1 asks Etherscan's free logs module")
     parser.add_argument("--widen", type=int, default=25)
     parser.add_argument("--log-budget", type=int, default=5_000)
     parser.add_argument("--address-budget", type=int, default=400)
@@ -791,7 +797,7 @@ def main(argv: list[str] | None = None) -> int:
             if not bucket.startswith("eligible"):
                 skipped.append({"id": row.get("case_id"), "bucket": bucket, "why": why})
                 continue
-            case, problem = corpus_to_case(row, rpc_url=args.rpc_url)
+            case, problem = corpus_to_case(row, rpc_url=args.rpc_url, walk_url=args.walk_url)
             if case is None:
                 skipped.append({"id": row.get("case_id"), "bucket": bucket, "why": problem})
                 continue
