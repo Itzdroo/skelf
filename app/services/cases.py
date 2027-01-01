@@ -99,7 +99,7 @@ class CaseStore:
         with self._connect() as connection:
             rows = self._run(connection, 
                 """
-                select case_id, name, chain, target, analysis_profile, created_at, notes
+                select case_id, name, chain, target, analysis_profile, created_at, notes, outcome_json
                 from cases
                 where owner_email = ?
                 order by created_at desc
@@ -115,6 +115,7 @@ class CaseStore:
                 analysis_profile=row[4],
                 created_at=row[5],
                 notes=row[6] or None,
+                verdict=_verdict_of(row[7] if len(row) > 7 else ""),
             )
             for row in rows
         ]
@@ -242,3 +243,15 @@ class CaseStore:
         connection = sqlite3.connect(self.db_path, timeout=10)
         self._run(connection, "pragma busy_timeout = 10000")
         return connection
+
+
+def _verdict_of(outcome_json: str | None) -> str | None:
+    """The verdict from a stored outcome, or None when nobody has recorded one."""
+
+    text = str(outcome_json or "").strip()
+    if not text:
+        return None
+    try:
+        return str(CaseOutcome.model_validate_json(text).verdict)
+    except Exception:  # a row written by an older build is simply unlabelled
+        return None

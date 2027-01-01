@@ -87,6 +87,98 @@ window.skelfAccount = {
 
 // The account's cases, on the settings page. A case belongs to the account that
 // saved it, so this asks for the caller's list and nothing else.
+
+/**
+ * Where a judgement goes.
+ *
+ * Nothing recorded what a case turned out to be until tonight, which is why the
+ * model can only learn from public post-mortems: every case worked in this tool
+ * produced data and labelled none of it. This is the smallest place a person can
+ * put that judgement and see that it was kept.
+ */
+function outcomeForm(item) {
+  const wrapper = document.createElement("details");
+  wrapper.className = "case-outcome";
+  const summary = document.createElement("summary");
+  summary.textContent = item.verdict
+    ? `Outcome: ${item.verdict} (change it)`
+    : "Record what this case turned out to be";
+  wrapper.append(summary);
+
+  const verdict = document.createElement("select");
+  verdict.className = "case-outcome-verdict";
+  for (const [value, label] of [["solved", "Solved"], ["inconclusive", "Inconclusive"]]) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    verdict.append(option);
+  }
+
+  const attacker = document.createElement("input");
+  attacker.type = "text";
+  attacker.placeholder = "Attacker wallets, comma separated";
+  attacker.className = "case-outcome-attacker";
+
+  const cleared = document.createElement("input");
+  cleared.type = "text";
+  cleared.placeholder = "Wallets the tool flagged that you cleared";
+  cleared.className = "case-outcome-cleared";
+
+  const notes = document.createElement("textarea");
+  notes.rows = 2;
+  notes.placeholder = "What happened, in a sentence";
+  notes.className = "case-outcome-notes";
+
+  const save = document.createElement("button");
+  save.type = "button";
+  save.className = "case-outcome-save";
+  save.textContent = "Save the outcome";
+
+  const status = document.createElement("span");
+  status.className = "case-outcome-status";
+
+  const split = (text) =>
+    String(text || "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+
+  save.addEventListener("click", async () => {
+    save.disabled = true;
+    status.textContent = "Saving...";
+    try {
+      const response = await fetch(`/api/cases/${encodeURIComponent(item.case_id)}/outcome`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          verdict: verdict.value,
+          attacker_wallets: split(attacker.value),
+          cleared_wallets: split(cleared.value),
+          notes: notes.value.trim() || null,
+        }),
+      });
+      if (!response.ok) {
+        status.textContent = `Not saved (${response.status}).`;
+        save.disabled = false;
+        return;
+      }
+      const record = await response.json();
+      status.textContent = `Recorded: ${record.verdict}, ${(record.attacker_wallets || []).length} attacker wallet(s).`;
+      summary.textContent = `Outcome: ${record.verdict}`;
+    } catch (error) {
+      status.textContent = "Not saved: the connection failed.";
+      save.disabled = false;
+    }
+  });
+
+  const fields = document.createElement("div");
+  fields.className = "case-outcome-fields";
+  fields.append(verdict, attacker, cleared, notes, save, status);
+  wrapper.append(fields);
+  return wrapper;
+}
+
 async function paintCases(session) {
   const list = document.getElementById("case-list");
   const empty = document.getElementById("cases-empty");
@@ -128,7 +220,7 @@ async function paintCases(session) {
     open.textContent = item.name;
     const facts = document.createElement("span");
     facts.className = "case-facts";
-    facts.textContent = `${item.chain} · ${item.target} · ${when}`;
+    facts.textContent = `${item.chain} · ${item.target} · ${when}${item.verdict ? ` · ${item.verdict}` : ""}`;
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "case-delete";
@@ -147,6 +239,7 @@ async function paintCases(session) {
       }
     });
     row.append(open, facts, remove);
+    row.append(outcomeForm(item));
     list.append(row);
   }
 }

@@ -818,6 +818,9 @@ class CaseSummary(BaseModel):
     analysis_profile: AnalysisProfile
     created_at: int = Field(ge=0)
     notes: str | None = None
+    # What the investigator concluded, when they have. The list shows it so a
+    # judgement that was recorded is visible without opening the case.
+    verdict: str | None = None
 
 
 class CaseRecord(CaseSummary):

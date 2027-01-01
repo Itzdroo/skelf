@@ -1088,3 +1088,43 @@ html[data-theme="editorial"] .owner-panel {
   text-align: center;
   color: var(--ink, #f5f7fa);
 }
+
+/* Where a judgement goes, on the saved case it belongs to. Plain on purpose: it
+   has to be usable tonight, not pretty. */
+.case-outcome {
+  width: 100%;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.case-outcome summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.case-outcome-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.case-outcome-fields input,
+.case-outcome-fields select,
+.case-outcome-fields textarea {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+
+.case-outcome-fields textarea {
+  flex: 1 1 100%;
+}
+
+.case-outcome-status {
+  color: var(--muted);
+}

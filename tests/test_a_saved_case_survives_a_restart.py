@@ -75,3 +75,18 @@ def test_the_store_says_which_backend_it_is_on(tmp_path) -> None:
     assert CaseStore(tmp_path / "cases.sqlite3").backend == "sqlite"
     assert CaseStore._normalize_url("postgres://user@host/db") == "postgresql://user@host/db"
     assert CaseStore._normalize_url("") is None
+
+
+def test_the_list_says_what_was_concluded(tmp_path) -> None:
+    # A judgement that was recorded has to be visible without opening the case,
+    # or the person who recorded it cannot tell that it was kept.
+    db = tmp_path / "cases.sqlite3"
+    payload = SankeyPayload.model_validate(json.loads(SAMPLE.read_text()))
+    store = CaseStore(db)
+    created = store.create(name="Phemex", request=_request(), payload=payload, owner_email="alice@example.com")
+
+    assert store.list("alice@example.com")[0].verdict is None
+    store.record_outcome(
+        created.case_id, "alice@example.com", CaseOutcome(verdict="solved", attacker_wallets=["T1"])
+    )
+    assert store.list("alice@example.com")[0].verdict == "solved"
