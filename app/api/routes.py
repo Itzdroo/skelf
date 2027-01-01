@@ -52,6 +52,7 @@ from app.services.pipeline import AnalysisBudget, FlowAnalyzer
 from app.services.token_check import TokenChecker
 from app.services.token_identity import PROTECTED_TOKENS, chain_label
 from app.services.watchlist import WatchlistScanner
+from app.services.persistence import BUILD_ID
 
 
 router = APIRouter(prefix="/api", tags=["analysis"])
@@ -629,6 +630,10 @@ def health(
     except Exception as exc:  # noqa: BLE001 - a diagnostic must never fail the health check
         state["history_cache_rows"] = None
         state["history_cache_error"] = type(exc).__name__
+    # The commit this process is running. The keep-warm job waits for this to
+    # change before it warms, so a deploy is warmed against the build that will
+    # serve visitors rather than against the instance it is replacing.
+    state["build"] = BUILD_ID or None
     if state["status"] == "stuck":
         # A process that is up but cannot serve anyone is not healthy. The
         # budget means this should never be reached; if it is, the instance is

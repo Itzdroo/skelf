@@ -25,6 +25,12 @@
 name: Keep the demo warm
 
 on:
+  # A deploy is the one moment the documented case is cold for everyone: the build
+  # id is part of the cache key, so the new build starts with nothing cached. The
+  # app warms at boot, but a boot warm can fail silently, so a push runs this job
+  # too and it waits for the new build before warming.
+  push:
+    branches: [main]
   schedule:
     - cron: "30,40,50 1 * * *"
     - cron: "*/10 2-18 * * *"
@@ -52,6 +58,9 @@ jobs:
       - name: Request the health endpoint
         env:
           BUDGET_SECONDS: ${{ inputs.budget_seconds || '300' }}
+          # Set on a push run: the commit that must be serving before the warm is
+          # worth sending. A scheduled run has no sha and warms whatever is up.
+          EXPECTED_BUILD: ${{ github.event_name == 'push' && github.sha || '' }}
         run: |
           set -uo pipefail
           url="https://skelf.onrender.com/api/health"
@@ -69,7 +78,21 @@ jobs:
             elapsed=$(( $(date +%s) - start ))
             echo "attempt ${attempt} at ${elapsed}s: HTTP ${code}"
             if [ "${code}" = "200" ]; then
-              echo "awake after ${elapsed}s on attempt ${attempt}"
+              if [ -n "${EXPECTED_BUILD}" ]; then
+                serving=$(curl -sS --max-time 30 "$url" | python3 -c "import json,sys;print(json.load(sys.stdin).get('build') or '')" 2>/dev/null || true)
+                if [ "${serving}" != "${EXPECTED_BUILD}" ]; then
+                  echo "attempt ${attempt} at ${elapsed}s: HTTP 200 but build ${serving:-unknown} is not ${EXPECTED_BUILD} yet"
+                  if [ "$(date +%s)" -ge "${deadline}" ]; then
+                    echo "::warning title=Deploy not serving yet::still serving ${serving:-unknown} after ${budget}s; the next scheduled run will warm ${EXPECTED_BUILD}"
+                    exit 0
+                  fi
+                  sleep "${interval}"
+                  continue
+                fi
+                echo "awake after ${elapsed}s on attempt ${attempt}, build ${serving}"
+              else
+                echo "awake after ${elapsed}s on attempt ${attempt}"
+              fi
               exit 0
             fi
             if [ "$(date +%s)" -ge "${deadline}" ]; then
