@@ -1106,7 +1106,7 @@ html[data-theme="editorial"] .rank-row {
 
 /* The app's tier rows at phone width: the name and the price were fighting for
    the same line, so "Case Pass" wrapped to two lines beside a two-line price and
-   Investigator's price broke inside "Rs 59,990 a year". Below 520px the head
+   Investigator's price broke inside "Rs 99,990 a year". Below 520px the head
    stacks, and the price keeps its own line and its own words together. */
 @media (max-width: 520px) {
   .tier-head {
