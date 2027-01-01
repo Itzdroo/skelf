@@ -45,15 +45,19 @@ def main() -> int:
     parser.add_argument("--batched", action="store_true", default=True)
     parser.add_argument("--batch-blocks", type=int, default=50)
     parser.add_argument("--widen", type=int, default=0)
+    parser.add_argument("--rpc-url", default=os.environ.get("ETHEREUM_RPC_URL", "https://eth.drpc.org"))
     parser.add_argument("--json", type=Path, default=None)
     args = parser.parse_args()
 
+    # The chain config reads this from the environment, not from Settings, so it
+    # has to be set before any client is built.
+    os.environ["ETHEREUM_RPC_URL"] = args.rpc_url
     case = {c["id"]: c for c in json.loads(CASES.read_text())["cases"]}[args.case]
     to_block = args.to_block or int(case["to_block"])
     scratch = Path(f"/tmp/bench-case/{args.tag}")
     settings = Settings(
         cache_enabled=False,
-        ethereum_rpc_url=os.environ.get("ETHEREUM_RPC_URL", "https://eth.drpc.org"),
+        ethereum_rpc_url=args.rpc_url,
         block_chunk_size=100,
         max_block_range=to_block - int(case["from_block"]) + 1,
         etherscan_history_base_url=ROUTESCAN,
