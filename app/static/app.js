@@ -526,11 +526,27 @@ function caseName(request) {
 /** Keep the trace through the sign-in round trip, so it can be saved on return. */
 function stashPendingCase() {
   if (!state.payload || !state.lastRequest) return false;
+  // The payload travels, not only the request. Saving a re-run of the request
+  // would hand the visitor a case they never saw - different numbers, and with
+  // to_block=latest a different block window. If the trace is too large for the
+  // browser's storage the request goes alone and the save says so afterwards,
+  // rather than truncating the payload silently.
   try {
-    localStorage.setItem(PENDING_CASE_KEY, JSON.stringify({ request: state.lastRequest, attempts: 0 }));
+    localStorage.setItem(
+      PENDING_CASE_KEY,
+      JSON.stringify({ request: state.lastRequest, payload: state.payload, attempts: 0 }),
+    );
     return true;
   } catch (error) {
-    return false;
+    try {
+      localStorage.setItem(
+        PENDING_CASE_KEY,
+        JSON.stringify({ request: state.lastRequest, payloadDropped: true, attempts: 0 }),
+      );
+      return true;
+    } catch (inner) {
+      return false;
+    }
   }
 }
 
@@ -569,7 +585,11 @@ async function resumePendingCase() {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ name: caseName(pending.request), request: pending.request }),
+      body: JSON.stringify({
+        name: caseName(pending.request),
+        request: pending.request,
+        ...(pending.payload ? { payload: pending.payload } : {}),
+      }),
     });
     if (!response.ok) {
       if (attempts >= 3 || (response.status >= 400 && response.status < 500)) forget();
@@ -579,7 +599,11 @@ async function resumePendingCase() {
     const record = await response.json();
     forget();
     await openCase(record.case_id);
-    setFormMessage("Saved to your account. It stays there until you delete it.");
+    setFormMessage(
+      pending.payload
+        ? "Saved to your account. It stays there until you delete it."
+        : "Saved to your account, re-run from your request because this trace was too large to carry. It stays there until you delete it.",
+    );
   } catch (error) {
     // The trace is still on screen; a failed save is not worth an error banner.
     if (attempts >= 3) forget();
@@ -670,7 +694,11 @@ if (saveCaseButton) {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ name: caseName(state.lastRequest), request: state.lastRequest }),
+        body: JSON.stringify({
+          name: caseName(state.lastRequest),
+          request: state.lastRequest,
+          payload: state.payload,
+        }),
       });
       if (!response.ok) {
         // The server knows why it refused - a busy demo, a full store - and

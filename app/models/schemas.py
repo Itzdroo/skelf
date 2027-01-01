@@ -826,6 +826,12 @@ class CaseCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     notes: str | None = Field(default=None, max_length=2000)
     request: AnalyzeRequest
+    # The trace the visitor is looking at, when the client sends it. Saving a
+    # case used to re-run the analysis from the request, so a visitor who chose
+    # to keep a screen could be handed different numbers under the same name -
+    # and with to_block=latest, a different block window entirely. When this is
+    # present the server stores it rather than analysing again.
+    payload: SankeyPayload | None = None
 
 
 class CaseSummary(BaseModel):

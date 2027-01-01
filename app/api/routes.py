@@ -1135,13 +1135,68 @@ def require_account(request: Request) -> dict[str, Any]:
     return account
 
 
+#: A carried payload is the visitor's own trace, not a file upload. This cap is
+#: generous enough for any case the demo can produce and small enough that a
+#: crafted body cannot fill the store.
+MAX_CARRIED_PAYLOAD_BYTES = 4_000_000
+
+
+def _carried_payload(payload: SankeyPayload, request: AnalyzeRequest) -> SankeyPayload:
+    """The trace the visitor kept, checked against the request it came from.
+
+    A saved case is a record of what someone saw. Storing a payload the client
+    sent is only honest if it is the trace for the request beside it, so the
+    chain, the target and the window are compared before it is stored. The
+    payload is not re-analysed: that was the defect, because a re-run can read a
+    different window and return different numbers.
+    """
+
+    meta = payload.metadata
+    if meta.chain != request.chain or str(meta.target).lower() != str(request.target).lower():
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "That trace is for a different chain or wallet than the request beside it.",
+                "details": {"payload_target": meta.target, "request_target": request.target},
+            },
+        )
+    requested_from = meta.requested_from_block if meta.requested_from_block is not None else meta.from_block
+    if int(requested_from) != int(request.from_block):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "That trace was read from a different starting block than the request beside it.",
+                "details": {"payload_from_block": requested_from, "request_from_block": request.from_block},
+            },
+        )
+    requested_to = meta.requested_to_block if meta.requested_to_block is not None else meta.to_block
+    if request.to_block != "latest" and requested_to != "latest" and int(requested_to) != int(request.to_block):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "That trace was read to a different block than the request beside it.",
+                "details": {"payload_to_block": requested_to, "request_to_block": request.to_block},
+            },
+        )
+    if len(payload.model_dump_json()) > MAX_CARRIED_PAYLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail={"message": "That trace is too large to save.", "details": {}},
+        )
+    return payload
+
+
 @router.post("/cases", response_model=CaseSummary, status_code=201)
 async def create_case(
     body: CaseCreateRequest,
     analyzer: FlowAnalyzer = Depends(get_analyzer),
     account: dict[str, Any] = Depends(case_account),
 ) -> CaseSummary:
-    payload = await _run_analysis(analyzer, body.request)
+    payload = (
+        _carried_payload(body.payload, body.request)
+        if body.payload is not None
+        else await _run_analysis(analyzer, body.request)
+    )
     record = analyzer.cases.create(
         name=body.name,
         request=body.request,
