@@ -656,7 +656,8 @@ function mlNoteWithFallback(ml) {
  */
 const PROVISIONAL_SENTENCE =
   "The model is provisional. On 177 ordinary wallets it never saw, 7.3% land in the high band, " +
-  "against 49.7% of scam wallets in the same set.";
+  "against 49.7% of scam wallets in the same set - measured on the shipped artifact on 30 December " +
+  "2026, on full histories. It is an evaluation of the model, not a figure this case produced.";
 
 function renderMlRisk(ml, metadata = {}) {
   const panel = document.querySelector("#ml-panel");

@@ -75,3 +75,24 @@ def test_the_rule_is_the_only_one() -> None:
     ]
     for transfer in cases:
         assert asset_label(transfer) == display_name(transfer["token_symbol"], transfer["token_name"])
+
+
+def test_the_provisional_figure_says_where_it_came_from() -> None:
+    """A number a buyer cannot trace is a number they have to take on trust.
+
+    The sentence is a client-side constant, not a payload field, because the
+    figure is an evaluation of the model rather than something the API measured
+    for the case in front of the reader. It now says what it was measured on and
+    when, and the same figures live in the model caveat.
+    """
+
+    from pathlib import Path
+
+    app_js = (Path(__file__).resolve().parents[1] / "app" / "static" / "app.js").read_text()
+    caveat = (Path(__file__).resolve().parents[1] / "app" / "services" / "ml" / "caveat.py").read_text()
+
+    for text in (app_js, caveat):
+        assert "177" in text
+        assert "7.3%" in text
+    assert "30 December 2026" in app_js
+    assert "not a figure this case produced" in app_js
