@@ -607,6 +607,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", type=Path)
     args = parser.parse_args(argv)
 
+    # Before anything runs: the labelled-corpus path returns from its own branch,
+    # so a shadow switch set later never applied and TRON measured nothing while
+    # looking like it had run.
+    if args.shadow_tron:
+        enable_shadow_tron()
+
     payload = json.loads(Path(args.corpus).read_text())
     cases = payload["cases"] if isinstance(payload, dict) else payload
     trained = training_addresses()
@@ -668,8 +674,6 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.json).write_text(json.dumps(out, indent=1))
         print(json.dumps(out, indent=1))
         return 0
-    if args.shadow_tron:
-        enable_shadow_tron()
     accepted, rejected = validate_corpus(cases)
 
     if args.validate:
