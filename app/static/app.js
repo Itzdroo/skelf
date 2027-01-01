@@ -1497,6 +1497,12 @@ function buildFlowGraph(payload) {
       count: 1,
       txHashes: link?.tx_hash ? [link.tx_hash] : [],
       token: link?.token || "",
+      // The contract travels with the token because the symbol may not exist:
+      // an unresolved token arrives as a placeholder, and a label that says
+      // "0.24975 token" names nothing a reader can look up. The contract is the
+      // one identifier that is always real.
+      contract_address: link?.contract_address || "",
+      asset_standard: link?.asset_standard || "",
     });
   };
 
@@ -1636,8 +1642,14 @@ function labelsByDefault(node) {
 function tokenLabelPlain(symbol, contract, assetStandard) {
   const value = String(symbol || "").trim();
   if (value && !looksPlaceholderToken(value)) return value;
+  // An unresolved token has no name to print. "0.24975 token" is the same word
+  // on every amount: it costs the width of a word and names nothing a reader can
+  // look up, and on this canvas the width is what decides whether the label fits
+  // at all. The amount is the fact; the token is named once, where the trace
+  // says which token it followed, and the contract is on the hover card. So the
+  // canvas prints the number alone rather than a placeholder word.
   const address = String(contract || "").trim();
-  if (address) return `contract ${shortAddress(address)}`;
+  if (address) return "";
   if (String(assetStandard || "").toUpperCase() === "NATIVE") return "native";
   return "token";
 }
@@ -1645,7 +1657,8 @@ function tokenLabelPlain(symbol, contract, assetStandard) {
 function edgeAmountText(edge) {
   const amount = Number(edge.amount ?? edge.value ?? 0);
   if (!amount) return "";
-  return `${formatAmount(amount)} ${tokenLabelPlain(edge.token, edge.contract_address, edge.asset_standard)}`;
+  const label = tokenLabelPlain(edge.token, edge.contract_address, edge.asset_standard);
+  return label ? `${formatAmount(amount)} ${label}` : formatAmount(amount);
 }
 
 // The default view drew roles and scores and no money at all, so the one number
@@ -2245,6 +2258,8 @@ function sankeyView(graph, visible) {
       count: edge.count || 1,
       txHashes: edge.txHashes ? [...edge.txHashes] : [],
       token: edge.token || "",
+      contract_address: edge.contract_address || "",
+      asset_standard: edge.asset_standard || "",
     });
   });
   const links = Array.from(linkMap.values()).map((link) => ({ ...link, value: sankeyScale(link.amount) }));
