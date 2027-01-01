@@ -197,3 +197,13 @@ def test_a_trail_total_larger_than_the_root_outflow_says_what_it_counts() -> Non
     assert "7,972,636.14" in sentence
     assert "not the size of the loss" in sentence
     assert say("trailTotalSentence", {"valueOnTrail": 5, "rootOutflow": 9}) == ""
+
+
+def test_the_graph_says_it_draws_what_the_trail_left_out() -> None:
+    sentence = say("graphDustNote", {"dustCount": 2, "tokenSymbol": "TRX"})
+
+    assert "2 the trail treated as dust" in sentence
+    assert "did not follow" in sentence
+    assert "The trail follows TRX" in sentence
+    # Nothing to declare when nothing was dust.
+    assert say("graphDustNote", {"dustCount": 0, "tokenSymbol": "TRX"}) == ""

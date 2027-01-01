@@ -1303,6 +1303,11 @@ function provenanceLines(payload) {
       stablecoins: ["USDT", "USDC", "DAI", "TUSD", "BUSD", "FDUSD", "USDD", "PYUSD", "USDP", "GUSD", "USDE"],
     });
     if (multi) lines.push(multi);
+    const dustNote = window.skelfCopy.graphDustNote({
+      dustCount: payload.trail ? payload.trail.dust_count : 0,
+      tokenSymbol: payload.trail ? payload.trail.token_symbol : "",
+    });
+    if (dustNote) lines.push(dustNote);
   }
   const coverage = payload.coverage || null;
   const conservation = payload.conservation || null;

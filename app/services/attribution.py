@@ -333,6 +333,7 @@ def build_trail(
         value_share=round(min(1.0, attributed_value / case_value), 6) if case_value else 0.0,
         # The largest amount this rule called dust, so a reader can see where
         # the line actually fell on this case instead of being told "below 10".
+        dust_count=len(dust),
         dust_threshold=max(
             (step.amount for step in steps if (step.tx_hash, step.log_index) in dust), default=0.0
         ),

@@ -218,7 +218,23 @@
     );
   }
 
-  const api = { trailSentence, multiAssetSentence, savePromise, statedLimits, exportContradictions, tiedRanks, trailTotalSentence, formatAmount };
+  /**
+   * What the graph draws that the trail did not follow.
+   *
+   * The graph draws every transfer that was read; the trail leaves dust out. The
+   * two were describing different data with nothing saying so, and the fix is to
+   * state the difference rather than to change what the picture is for.
+   */
+  function graphDustNote(input) {
+    const dust = Number(input.dustCount) || 0;
+    if (dust <= 0) return "";
+    return (
+      `This view draws every transfer that was read, including ${dust} the trail treated as dust and did not ` +
+      `follow.${input.tokenSymbol ? ` The trail follows ${input.tokenSymbol}.` : ""}`
+    );
+  }
+
+  const api = { trailSentence, multiAssetSentence, savePromise, statedLimits, exportContradictions, tiedRanks, trailTotalSentence, graphDustNote, formatAmount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.skelfCopy = api;
 })(typeof window !== "undefined" ? window : globalThis);

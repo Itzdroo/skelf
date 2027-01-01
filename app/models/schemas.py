@@ -735,6 +735,11 @@ class TrailReport(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     root: str
+    #: How many transfers the trail classified as dust and did not follow. The
+    #: graph draws them anyway, because it draws every transfer that was read, and
+    #: the graph says so using this number rather than leaving a reader to wonder
+    #: why the picture and the trail disagree.
+    dust_count: int = 0
     #: The token this trail followed. The walk is per-token by construction: a
     #: payout is only a step if it is denominated in this token, so a case that
     #: moved other tokens, or NFTs, has no trail for them. Saying which token was
