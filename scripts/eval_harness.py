@@ -77,7 +77,14 @@ def classify(row: dict) -> tuple[str, str]:
     if not str(row.get("source_url") or "").strip():
         return "rejected_no_source", ""
     if chain == "tron":
-        return "out_of_scope_tron_no_ranking", "TRON has no fitted model; the ordering there is structural"
+        if not root:
+            return "out_of_scope_no_victim_root", "no root address to trace from; attacker-only row"
+        if str(row.get("status") or "") != "full":
+            return "out_of_scope_half_case", "half case: no window to rank in"
+        # TRON is measured in shadow. The product keeps it rank-free; this harness
+        # computes the ordering, records it here and in the branch artifact, and
+        # nothing it produces is ever rendered for a buyer.
+        return "eligible_shadow_tron", "shadow: computed for measurement only, never rendered"
     if chain not in EVM_CHAINS:
         return f"out_of_scope_chain_{chain or 'unknown'}", "no trace client for this chain"
     if not root:
@@ -98,6 +105,21 @@ def plan(rows: list[dict]) -> dict:
         "eligible": eligible,
         "buckets": {name: {"count": len(ids), "cases": ids[:10]} for name, ids in sorted(buckets.items())},
     }
+
+
+def enable_shadow_tron() -> None:
+    """Let the harness score a TRON case without the product ever ranking it.
+
+    The pipeline asks ranking_supported(chain) whether to build a model ranking
+    at all, and the answer for TRON is no - the product stays rank-free there. For
+    measurement the harness needs the ordering anyway, so it answers yes inside
+    this process only: the payload it builds is scored here and written to the
+    branch artifact, never served to a buyer.
+    """
+
+    from app.services import pipeline as pipeline_module
+
+    pipeline_module.ranking_supported = lambda chain: True
 
 
 def _rpc(url: str, method: str, params: list) -> dict:
@@ -212,6 +234,7 @@ def score_case(row: dict, case: dict, trained: set[str]) -> dict:
         "id": case["id"],
         "attacker_rank": best_rank,
         "in_top_5": bool(best_rank is not None and best_rank <= TOP_N),
+        "attacker_rank_is_one": best_rank == 1,
         "in_top_25": bool(best_rank is not None and best_rank <= 25),
         "ranking_kind": row.get("ranking_kind", "none"),
         "ranked_rows": len(order),
@@ -219,10 +242,20 @@ def score_case(row: dict, case: dict, trained: set[str]) -> dict:
         "exit_hop_is_attacker": any(
             str(hit.get("address", "")).lower() == str(row.get("exit_hop") or "").lower() for hit in row.get("known_bad", [])
         ),
+        "confidence": str(case.get("attribution_confidence") or ""),
+        "chain": str(case.get("chain") or ""),
+        "shadow": bool(case.get("shadow")),
         "held_out": not leaked,
         "attacker_in_training": leaked,
         "error": row.get("error"),
     }
+
+
+def _rate(rows: list[dict], key: str) -> dict:
+    """A count, its denominator, and the rate - never the rate alone."""
+
+    hits = sum(1 for row in rows if row[key])
+    return {"hits": hits, "out_of": len(rows), "rate": round(hits / len(rows), 4) if rows else None}
 
 
 def summarise(scored: list[dict]) -> dict:
@@ -234,6 +267,19 @@ def summarise(scored: list[dict]) -> dict:
     top5_held_out = sum(1 for row in held_out if row["in_top_5"])
     top5_ranked = sum(1 for row in ranked if row["in_top_5"])
     return {
+        "top5_on_held_out": _rate(held_out, "in_top_5"),
+        "top1_on_held_out": _rate(held_out, "attacker_rank_is_one") if held_out else {"hits": 0, "out_of": 0, "rate": None},
+        "by_confidence": {
+            level: {
+                "top5": _rate([row for row in held_out if row["confidence"] == level], "in_top_5"),
+                "top1": _rate([row for row in held_out if row["confidence"] == level], "attacker_rank_is_one"),
+            }
+            for level in ("high", "medium")
+        },
+        "by_chain": {
+            chain: _rate([row for row in held_out if row["chain"] == chain], "in_top_5")
+            for chain in sorted({row["chain"] for row in held_out})
+        },
         "cases_in_corpus": len(scored),
         "cases_run": len(ran),
         "cases_held_out": len(held_out),
@@ -262,6 +308,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="the trace-size estimate's own allowance; a published window is larger than a demo one")
     parser.add_argument("--analysis-timeout", type=int, default=900)
     parser.add_argument("--validate", action="store_true", help="check the corpus and stop")
+    parser.add_argument("--shadow-tron", action="store_true", default=True,
+                        help="score TRON cases for measurement only; nothing is rendered")
+    parser.add_argument("--no-shadow-tron", dest="shadow_tron", action="store_false")
     parser.add_argument("--plan", action="store_true",
                         help="report which corpus rows are eligible and why the rest are not, and stop")
     parser.add_argument("--from-results", type=Path, help="score an existing results file")
@@ -275,6 +324,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.plan or args.validate:
             return 0
         parser.error("this corpus format needs block resolution and the run path is not wired to it yet")
+    if args.shadow_tron:
+        enable_shadow_tron()
     accepted, rejected = validate_corpus(cases)
     trained = training_addresses()
 
