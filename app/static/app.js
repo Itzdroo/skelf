@@ -417,7 +417,8 @@ async function fetchAnalysis() {
 
   setLoading(true);
   setFormMessage("");
-  setStatus("Loading");
+  setStatus("Tracing");
+  startElapsed();
   // A TRON trace reads transfers wallet by wallet and can run past two
   // minutes. Saying so after ten seconds is the difference between "working"
   // and "hung" for someone watching the status line.
@@ -451,6 +452,10 @@ async function fetchAnalysis() {
     state.candidateListExpanded = false;
     exportReportButton.disabled = false;
     cancelButton.disabled = true;
+    // The ticker is stopped before the terminal status, not after it: a tick that
+    // landed in between would leave "Tracing, 12s" as the last word on a finished
+    // trace.
+    stopElapsed();
     setStatus(data.metadata?.cache_status === "hit" ? "Cached" : "Ready");
     // A message from an earlier failed click sat on the page under a full report
     // from a later one, so the page said both "the analysis did not run" and
@@ -460,11 +465,13 @@ async function fetchAnalysis() {
     offerToSaveCase();
   } catch (error) {
     if (error.name === "AbortError") {
+      stopElapsed();
       setStatus("Canceled");
       chart.className = "chart empty-state";
       chart.textContent = "Analysis canceled";
       return;
     }
+    stopElapsed();
     setStatus("");
     hideSaveCaseOffer();
     setFormMessage(error.message || "The analysis failed. Try again.");
@@ -473,6 +480,7 @@ async function fetchAnalysis() {
     chart.textContent = "The analysis did not run. The reason is under the Analyze button.";
   } finally {
     window.clearTimeout(slowStatus);
+    stopElapsed();
     activeRequest = null;
     setLoading(false);
     cancelButton.disabled = true;
@@ -3877,6 +3885,28 @@ function hideGraphPopup() {
     return;
   }
   graphPopup.classList.add("hidden");
+}
+
+// A trace can run for a minute and a half, and the page used to sit on one
+// unchanging word for all of it: nothing on screen said whether it had been four
+// seconds or forty, so a working trace and a hung one looked the same. The pill
+// now counts up while the request is in flight.
+let elapsedTimer = null;
+
+function startElapsed() {
+  stopElapsed();
+  const started = Date.now();
+  elapsedTimer = window.setInterval(() => {
+    const seconds = Math.round((Date.now() - started) / 1000);
+    setStatus(`Tracing, ${seconds}s`);
+  }, 1000);
+}
+
+function stopElapsed() {
+  if (elapsedTimer) {
+    window.clearInterval(elapsedTimer);
+    elapsedTimer = null;
+  }
 }
 
 function setStatus(text, isError = false) {
