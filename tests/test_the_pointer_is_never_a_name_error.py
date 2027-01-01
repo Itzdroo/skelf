@@ -42,3 +42,17 @@ def test_a_tied_ranking_points_at_the_findings() -> None:
     swapped = reporting.point_away_from_an_indistinct_ranking([action])
     assert swapped[0].endswith(INDISTINCT_RANKING_POINTER)
     assert RANKING_POINTER not in swapped[0]
+
+
+def test_one_band_says_the_band_separates_nothing() -> None:
+    from app.services.reporting import one_band_sentence
+
+    sentence = one_band_sentence(["high"] * 5)
+    assert sentence == (
+        "All 5 ranked wallets in this case are in the high band, so the band does not separate them: "
+        "read the findings first."
+    )
+    # Composed from the payload, so a mixed case says nothing at all.
+    assert one_band_sentence(["high", "high", "medium", "low"]) is None
+    assert one_band_sentence(["high"]) is None
+    assert one_band_sentence([]) is None

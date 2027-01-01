@@ -25,6 +25,27 @@ INDISTINCT_RANKING_POINTER = (
 )
 
 
+def one_band_sentence(bands: list[str]) -> str | None:
+    """One sentence when every ranked wallet falls in the same band.
+
+    The pointer covers two rows sharing a score. It says nothing about a case
+    where all five ranked wallets are in the high band, and there the band column
+    separates nothing while the calibration sentence above it - how often ordinary
+    wallets land in high - invites a reader to think it does. Composed from the
+    payload's own bands, so it stays true when they differ.
+    """
+
+    named = [str(band).strip().lower() for band in bands if str(band).strip()]
+    if len(named) < 2 or len(set(named)) != 1:
+        return None
+    count = len(named)
+    band = named[0]
+    return (
+        f"All {count} ranked wallets in this case are in the {band} band, so the band does not separate them: "
+        "read the findings first."
+    )
+
+
 def point_away_from_an_indistinct_ranking(actions: list[str]) -> list[str]:
     """Swap the ranking pointer when the top of the ranking is a band, not an order.
 

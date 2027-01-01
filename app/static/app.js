@@ -3584,6 +3584,22 @@ function buildReportHtml(payload) {
       ? `<ul>${items.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`
       : `<p class="muted">${fallback}</p>`;
 
+  // The server composes this sentence from the bands and puts it in the actions.
+  // A payload captured before that shipped does not carry it, so the document
+  // composes the same sentence from the same bands rather than printing a
+  // ranking whose band column separates nothing without saying so.
+  const rankingBands = ((ml && ml.ranking) || [])
+    .map((row) => String(row.band || "").trim().toLowerCase())
+    .filter(Boolean);
+  const oneBandSentence =
+    rankingBands.length >= 2 && new Set(rankingBands).size === 1
+      ? `All ${rankingBands.length} ranked wallets in this case are in the ${rankingBands[0]} band, so the band does not separate them: read the findings first.`
+      : "";
+  const actionsWithBandNote = (report.recommended_actions || []).slice();
+  if (oneBandSentence && !actionsWithBandNote.some((line) => line.includes("the band does not separate them"))) {
+    actionsWithBandNote.push(oneBandSentence);
+  }
+
   const roles = (report.protocol_roles || []).map(
     (role) =>
       // A bare percentage beside a role reads as the model's confidence that this
@@ -3711,7 +3727,7 @@ function buildReportHtml(payload) {
     ${list(report.highlights, "No highlights recorded.")}
 
     <h2>Recommended actions</h2>
-    ${list(report.recommended_actions, "No recommended actions recorded.")}
+    ${list(actionsWithBandNote, "No recommended actions recorded.")}
 
     <h2>Protocol roles</h2>
     <p class="muted">A role is a rule match over this case's own graph - how many wallets paid it, how many it

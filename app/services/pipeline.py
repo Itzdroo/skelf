@@ -53,6 +53,7 @@ from app.services.reporting import (
     UseCaseReportBuilder,
     point_away_from_a_missing_ranking,
     point_away_from_an_indistinct_ranking,
+    one_band_sentence,
 )
 from app.services.serializer import D3PayloadSerializer
 from app.services.tron_client import TronClient, credits_spent, reset_credits_spent
@@ -1153,6 +1154,9 @@ class FlowAnalyzer:
                 # Two rows printing the same score at four decimals are a band,
                 # and "open the top of the ranking" then sends a reader to a
                 # tie-break. The instruction says so and points at the findings.
+                band_sentence = one_band_sentence([row.band for row in payload.ml_risk.ranking])
+                if band_sentence:
+                    payload.report.recommended_actions = list(payload.report.recommended_actions) + [band_sentence]
                 top = [round(float(row.score), 4) for row in payload.ml_risk.ranking[:2]]
                 if len(top) == 2 and top[0] == top[1]:
                     payload.report.recommended_actions = point_away_from_an_indistinct_ranking(
