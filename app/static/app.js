@@ -3341,6 +3341,18 @@ function buildExportPackage(payload) {
   };
 }
 
+/**
+ * The build, in the form both sample files print.
+ *
+ * The masthead printed the whole 40-character sha, which wrapped onto a second
+ * line on the Ethereum sample while the TRON one - stamped with a seven
+ * character id - fitted. Two documents from the same build should look the same.
+ */
+function shortBuild(value) {
+  const text = String(value || "unknown").trim();
+  return /^[0-9a-f]{12,}$/i.test(text) ? text.slice(0, 7) : text;
+}
+
 function buildReportHtml(payload) {
   const report = payload.report || {};
   const metadata = payload.metadata || {};
@@ -3705,8 +3717,8 @@ function buildReportHtml(payload) {
       .hop { border-left: 2px solid #b8471f; padding: 4px 0 4px 14px; margin-bottom: 12px; }
       .hop-label { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 9px;
         letter-spacing: 0.22em; text-transform: uppercase; color: #b8471f; }
-      .hop-addr { font-family: "Iowan Old Style", Palatino, Georgia, serif; font-size: 18px;
-        word-break: break-all; margin: 2px 0; }
+      .hop-addr { font-family: "Iowan Old Style", Palatino, Georgia, serif; font-size: 16px;
+        white-space: nowrap; word-break: normal; margin: 2px 0; }
       .hop-meta { color: #6f6a5f; font-size: 10.5px; }
       table.rank { width: 100%; border-collapse: collapse; font-size: 10.5px; }
       table.rank th { text-align: left; font-family: ui-monospace, "SF Mono", Menlo, monospace;
@@ -3714,7 +3726,15 @@ function buildReportHtml(payload) {
         font-weight: 500; padding: 0 8px 6px 0; border-bottom: 1px solid #d6cfc1; }
       table.rank td { padding: 4px 8px 4px 0; border-bottom: 1px solid #e6e0d5; vertical-align: top; }
       .num, .addr { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
-      .addr { word-break: break-all; }
+      /* An address is the one thing a reader copies out of a case file, so it
+         prints on one line. word-break: break-all split a 42-character address
+         across three lines at the natural column width, and a broken address
+         cannot be pasted into an explorer or compared against anything. The
+         type is smaller rather than the address shorter, and the table is
+         allowed to be wider than the page before an address is wrapped. */
+      .addr { white-space: nowrap; word-break: normal; overflow-wrap: normal; }
+      table.rank .addr { font-size: 8.5px; }
+      table.rank { table-layout: auto; }
       .why { color: #6f6a5f; }
       /* A four-decimal score and the line that says two rows print the same one
          need room of their own; at the natural column width the note wraps. */
@@ -3756,7 +3776,7 @@ function buildReportHtml(payload) {
     <div class="masthead">
       <span>Skelf - crypto flow analysis</span>
       <span>${escapeHtml(generated)} · build ${escapeHtml(
-        String(metadata.build || payload.metadata?.build || "unknown"),
+        shortBuild(metadata.build || payload.metadata?.build),
       )} · report ${escapeHtml(String(report.report_version || "unknown"))}</span>
     </div>
     <h1>${escapeHtml(report.title || "Investigation Report")}</h1>

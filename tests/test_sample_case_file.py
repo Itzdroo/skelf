@@ -373,11 +373,19 @@ def test_the_file_carries_every_rule_and_warning_the_payload_holds(served_text: 
 
 
 def test_the_file_says_which_build_made_it(served_text: str) -> None:
-    """Staleness has to be provable from the document, not inferred from it."""
+    """Staleness has to be provable from the document, not inferred from it.
+
+    The masthead prints the seven-character form. It printed the whole 40-character
+    sha before, which wrapped onto a second line on this document while the TRON
+    one - stamped with a short id - fitted, so two files from the same build did
+    not look like the same document. The stamp still resolves to a commit;
+    tests/test_sample_build_stamp_resolves.py holds the payload to that.
+    """
 
     payload = json.loads(PAYLOAD.read_text())
     build = str((payload.get("metadata") or {}).get("build") or "unknown")
-    assert squash(f"build {build}").lower() in squash(served_text).lower(), (
+    printed = build[:7] if len(build) >= 7 else build
+    assert squash(f"build {printed}").lower() in squash(served_text).lower(), (
         "the document does not print the build that produced it; a stale file cannot be told from a fresh one"
     )
 
