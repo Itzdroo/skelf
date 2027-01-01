@@ -49,7 +49,11 @@ from app.services.tron_native import TronNativeProvider
 from app.services.wallet_history import HistoryBudget, WalletHistoryCache, WalletHistoryProvider
 from app.services.ingestion import IngestionEngine
 from app.services.persistence import AnalysisCache, provider_fingerprint
-from app.services.reporting import UseCaseReportBuilder, point_away_from_a_missing_ranking
+from app.services.reporting import (
+    UseCaseReportBuilder,
+    point_away_from_a_missing_ranking,
+    point_away_from_an_indistinct_ranking,
+)
 from app.services.serializer import D3PayloadSerializer
 from app.services.tron_client import TronClient, credits_spent, reset_credits_spent
 from app.services.web3_client import EthereumClient, provider_label
