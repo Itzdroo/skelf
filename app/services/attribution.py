@@ -265,7 +265,11 @@ def build_trail(
         value_share=round(min(1.0, attributed_value / case_value), 6) if case_value else 0.0,
         dust_threshold=dust_threshold,
         unattributed_outflows=unattributed,
-        notes=notes + _gross_flow_note(case_value, root_outflow) + _dust_note(dust_outflow),
+        # The sentence compares the case's gross to what left the wallet, and the
+        # table beside it prints everything that left, dust included. Quoting the
+        # dust-excluded figure here made the two disagree by the dust: the Swerve
+        # file said 7,018,307.33 over a table whose USDC out was 7,018,325.30.
+        notes=notes + _gross_flow_note(case_value, root_outflow_all) + _dust_note(dust_outflow),
     )
 
 
