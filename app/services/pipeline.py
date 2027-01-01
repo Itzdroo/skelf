@@ -28,6 +28,7 @@ from typing import Any
 from app.services.cases import CaseStore
 from app.services.complaint import ExchangeRegistry
 from app.services.conservation import build_conservation, dominant_token, wallet_flows, wallets_needing_opening_balance
+from app.services.reporting import amount_unit_line as amount_unit_line_for
 from app.services.attribution import DEFAULT_DUST_THRESHOLD, build_trail
 from app.services.coverage import build_coverage
 from app.services.plain_summary import build_plain_summary
@@ -840,6 +841,9 @@ class FlowAnalyzer:
             exchange_addresses=frozenset(self.exchange_registry.addresses(request.chain)),
             profile_chosen=request.profile_chosen,
         )
+        # The unit the canvas cannot print: composed here, where the token's name
+        # and its contract are both known, and carried to the page and the export.
+        amount_unit_name, amount_unit_line = amount_unit_line_for(decoded_events)
         metadata = AnalysisMetadata(
             chain=request.chain,
             target=request.target,
@@ -857,6 +861,8 @@ class FlowAnalyzer:
             graph_link_count=graph.number_of_edges(),
             full_graph_node_count=graph.number_of_nodes(),
             full_graph_link_count=graph.number_of_edges(),
+            amount_unit_name=amount_unit_name,
+            amount_unit_line=amount_unit_line,
             cache_status="miss" if self.settings.cache_enabled and request.use_cache else "disabled",
             stage_seconds=dict(stages.stages),
             provider_calls=call_meter.snapshot(),

@@ -1898,6 +1898,17 @@ function prefersReducedMotion() {
  * handle rather than a name, so the contract is what makes it identifiable.
  */
 function amountUnitName(payload) {
+  const served = String(payload?.metadata?.amount_unit_name || "").trim();
+  if (served) {
+    let contract = "";
+    for (const link of payload?.links || []) {
+      if (link.contract_address) {
+        contract = String(link.contract_address);
+        break;
+      }
+    }
+    return { name: contract ? `${served} (${shortAddress(contract)})` : served, explained: false };
+  }
   const symbol = String(payload?.trail?.token_symbol || payload?.conservation?.token_symbol || "").trim();
   let contract = "";
   for (const link of payload?.links || []) {
@@ -1927,9 +1938,11 @@ function renderChartUnit(payload) {
     return;
   }
   line.hidden = false;
-  line.textContent = unit.explained
-    ? `Amounts are in ${unit.name}, a token with no public symbol.`
-    : `Amounts are in ${unit.name}.`;
+  // The server composes this sentence, because it is the one place that knows what
+  // the contract calls itself. The fallback covers a payload from an older build.
+  const fromServer = String(payload?.metadata?.amount_unit_line || "").trim();
+  line.textContent = fromServer
+    || (unit.explained ? `Amounts are in ${unit.name}, a token with no public symbol.` : `Amounts are in ${unit.name}.`);
 }
 
 function renderChart(rawPayload, options = {}) {

@@ -135,6 +135,20 @@ ERC20_STRING_ABI: list[dict[str, Any]] = [
     },
 ]
 
+# The name function is its own ABI: the symbol ABI above deliberately carries only
+# what the decoder needs, and calling name() through it fails before the call.
+ERC20_NAME_ABI: list[dict[str, Any]] = [
+    {
+        "constant": True,
+        "inputs": [],
+        "name": "name",
+        "outputs": [{"name": "", "type": "string"}],
+        "payable": False,
+        "stateMutability": "view",
+        "type": "function",
+    },
+]
+
 ERC20_BYTES32_SYMBOL_ABI: list[dict[str, Any]] = [
     {
         "constant": True,
@@ -393,9 +407,14 @@ class EthereumClient:
         if cache_key in self._token_cache:
             return self._token_cache[cache_key]
 
-        symbol = self._read_symbol(checksum) or f"TKN-{checksum[2:8]}"
+        read_symbol = self._read_symbol(checksum)
+        symbol = read_symbol or f"TKN-{checksum[2:8]}"
+        # A contract with no symbol may still say what it is called. That name is
+        # the contract's own claim, so it travels as a name and never as a symbol:
+        # the report attributes it rather than asserting it.
+        name = None if read_symbol else self._read_name(checksum)
         decimals = self._read_decimals(checksum)
-        metadata = TokenMetadata(contract_address=checksum, symbol=symbol, decimals=decimals)
+        metadata = TokenMetadata(contract_address=checksum, symbol=symbol, decimals=decimals, name=name)
         self._token_cache[cache_key] = metadata
         return metadata
 
@@ -572,6 +591,21 @@ class EthereumClient:
             return contract.encode_abi(function, args=[])
         except Exception:  # noqa: BLE001 - an encoding failure means the serial path decides
             return None
+
+    def _read_name(self, contract_address: str) -> str | None:
+        try:
+            value = self._rpc_call(
+                lambda: self.w3.eth.contract(address=contract_address, abi=ERC20_NAME_ABI)
+                .functions.name()
+                .call(),
+                "read token name",
+            )
+        except Exception:
+            return None
+        if isinstance(value, bytes):
+            return value.rstrip(b"\x00").decode("utf-8", errors="ignore")[:64] or None
+        text = str(value)[:64] if value is not None else ""
+        return text or None
 
     def _read_symbol(self, contract_address: str) -> str | None:
         # The contract is built inside the call, not before it: a call answered

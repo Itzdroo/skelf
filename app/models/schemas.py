@@ -124,6 +124,10 @@ class TokenMetadata(BaseModel):
     contract_address: str
     symbol: str
     decimals: int = Field(default=18, ge=0, le=255)
+    # What the contract calls itself when it answers no symbol. A contract that
+    # answers neither is not a token a reader can name, and the report says so
+    # rather than inventing a word for it.
+    name: str | None = None
 
 
 class DecodedTransferEvent(BaseModel):
@@ -143,6 +147,7 @@ class DecodedTransferEvent(BaseModel):
     amount: float = Field(ge=0)
     token_symbol: str
     decimals: int = Field(ge=0, le=255)
+    token_name: str | None = None
     token_id: int | None = None
     block_number: int = Field(ge=0)
     block_timestamp: int = Field(ge=0)
@@ -336,6 +341,11 @@ class UseCaseReport(BaseModel):
 
 class AnalysisMetadata(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+    # What the amounts on the canvas are denominated in. The canvas prints no
+    # suffix, so this is the one place the page can say it.
+    amount_unit_name: str | None = None
+    amount_unit_line: str | None = None
 
     chain: str = "ethereum"
     target: str

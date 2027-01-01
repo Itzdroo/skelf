@@ -84,7 +84,50 @@ def native_unit(events: list[DecodedTransferEvent]) -> str:
         and str(event.token_symbol or "").strip()
     ]
     symbols = sorted({event.token_symbol for event in fungible})
-    return symbols[0] if len(symbols) == 1 else "tokens"
+    if len(symbols) != 1:
+        return "tokens"
+    # A contract that answers no symbol may still name itself. The name is the
+    # contract's claim, and a row that says "9.0000 Blur Pool received" attributes
+    # it to the contract in the same breath as it prints the amount.
+    names = sorted({str(event.token_name) for event in fungible if getattr(event, "token_name", None)})
+    if len(names) == 1:
+        return names[0]
+    return symbols[0]
+
+
+def amount_unit_line(events: list[DecodedTransferEvent]) -> tuple[str | None, str | None]:
+    """The name and the sentence a case's amounts are printed in.
+
+    The canvas prints amounts with no suffix, so the page says the unit once. A
+    contract that answers a symbol is named by it. A contract that answers none is
+    named by what it calls itself, attributed to the contract rather than asserted,
+    with the address a reader can look up. A contract that answers neither is
+    described by its address alone.
+    """
+
+    fungible = [
+        event
+        for event in events
+        if str(getattr(event, "asset_standard", "") or "").upper() in {"ERC20", "TRC20"}
+    ]
+    if not fungible:
+        return None, None
+    contracts = {str(event.contract_address or "").lower() for event in fungible}
+    if len(contracts) != 1:
+        return None, None
+    # The first spelling seen, not the lowered one: an address prints in the case
+    # the decoder gave it, and the canvas labels use that same spelling.
+    contract = next((str(event.contract_address) for event in fungible if event.contract_address), "")
+    symbols = sorted({str(event.token_symbol or "") for event in fungible if event.token_symbol})
+    names = sorted({str(event.token_name) for event in fungible if getattr(event, "token_name", None)})
+    # Six characters at each end, the same shape the canvas uses for an address,
+    # so the line and the labels name the contract the same way.
+    shown = f"0x{contract[2:8]}\u2026{contract[-6:]}" if len(contract) >= 42 else contract
+    if len(symbols) == 1 and not symbols[0].startswith("TKN-"):
+        return symbols[0], f"Amounts are in {symbols[0]} ({shown})."
+    if len(names) == 1:
+        return names[0], f"Amounts are in the token at {shown}, which the contract names {names[0]} and gives no symbol."
+    return None, f"Amounts are in the token at {shown}, which gives neither a symbol nor a name."
 
 
 class UseCaseReportBuilder:
