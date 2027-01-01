@@ -164,3 +164,12 @@ def test_the_app_home_page_does_not_promise_a_checkout() -> None:
     landing = (PAGE.parent / "index.html").read_text()
     assert "GST" not in landing
     assert "checkout" not in landing.lower()
+
+
+def test_the_corpus_score_is_described_as_found_not_as_an_accuracy_figure() -> None:
+    """One labelled case is one label, and the page must not let it read as a rate."""
+
+    text = page_text()
+    assert "found the labelled wallet" in text
+    assert "one label is one label" in text
+    assert "not an accuracy figure" in text
