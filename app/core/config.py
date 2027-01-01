@@ -129,7 +129,25 @@ class Settings(BaseModel):
     # the traced wallet. Off, the Swerve case hid a 37.748 ETH payout because the
     # token read had found something, which is the Bybit shape again: the coin leg
     # is real value and its absence from the graph is a claim the trace never made.
+    # The walk reads a window in batches and leaves a cursor behind, so a case
+    # too large for one trace is read across runs instead of being narrowed to
+    # the part that fits. Off by default: the single-pass walk is still the
+    # shipped behaviour until the two are compared on the benchmark.
+    batched_walk: bool = False
+    walk_batch_blocks: int = Field(default=50, ge=1, le=100_000)
+    # Accounts the free-trace limiter skips, by email, from a comma-separated
+    # environment variable. It exists so the people who have to measure the
+    # deployed app are not blocked by the cap they are measuring, without
+    # inventing a tier for them: a switch is a person who asked for beta access
+    # and the count of those has to stay honest. Empty or unset means nobody is
+    # exempt, and a connection is never exempt, only an account.
+    trace_exempt_emails: frozenset[str] = frozenset()
     native_read_root_when_tokens: bool = True
+    # Follow the value through a contract the walk refuses, by amount match only:
+    # same token, amount within two percent, capped at three hops. Off by default
+    # until Dhruv decides, because it changes what a graph means - an edge found
+    # by amount match is an inference, not a wallet-to-wallet transfer.
+    value_following_through_contracts: bool = False
     native_max_blocks: int = Field(default=2000, ge=1, le=100_000)
     # Every address in the native walk is up to two account-API calls per page, so
     # the walk is bounded tighter than the log walk: a trace that spends its whole
@@ -202,6 +220,14 @@ class Settings(BaseModel):
             ml_history_alchemy_pages=int(os.getenv("ML_HISTORY_ALCHEMY_PAGES", "2")),
             native_transfers_enabled=os.getenv("NATIVE_TRANSFERS_ENABLED", "true").lower() in {"1", "true", "yes", "on"},
             native_read_root_when_tokens=os.getenv("NATIVE_READ_ROOT_WHEN_TOKENS", "true").lower() in {"1", "true", "yes", "on"},
+            batched_walk=os.getenv("BATCHED_WALK", "false").lower() in {"1", "true", "yes", "on"},
+            trace_exempt_emails=frozenset(
+                email.strip().lower()
+                for email in (os.getenv("TRACE_EXEMPT_EMAILS") or "").split(",")
+                if email.strip()
+            ),
+            walk_batch_blocks=int(os.getenv("WALK_BATCH_BLOCKS", "50")),
+            value_following_through_contracts=os.getenv("VALUE_FOLLOWING_THROUGH_CONTRACTS", "false").lower() in {"1", "true", "yes", "on"},
             native_max_blocks=int(os.getenv("NATIVE_MAX_BLOCKS", "2000")),
             native_max_addresses=int(os.getenv("NATIVE_MAX_ADDRESSES", "25")),
             native_max_depth=int(os.getenv("NATIVE_MAX_DEPTH", "1")),

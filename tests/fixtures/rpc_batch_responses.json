@@ -1,0 +1,32 @@
+{
+  "note": "Real responses from https://ethereum.publicnode.com on 2026-12-31, trimmed to the fields the parser reads. A hand-built stub is what let a NameError reach production.",
+  "blocks": [
+    {
+      "jsonrpc": "2.0",
+      "id": 0,
+      "result": {
+        "timestamp": "0x641eef23"
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "timestamp": "0x641eef2f"
+      }
+    }
+  ],
+  "token_calls": [
+    {
+      "jsonrpc": "2.0",
+      "id": 0,
+      "result": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000045553445400000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": "0x0000000000000000000000000000000000000000000000000000000000000006"
+    }
+  ],
+  "usdt": "0xdAC17F958D2ee523a2206206994597C13D831ec7"
+}

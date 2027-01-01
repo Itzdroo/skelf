@@ -5,6 +5,7 @@ from collections.abc import Iterable
 import networkx as nx
 
 from app.models.schemas import AnomalyFinding, AnalysisMetadata, GraphLink, GraphNode, SankeyPayload, UseCaseReport
+from app.services.conservation import display_name
 
 
 # A node's totals are the case's totals; the drawn edges are what the visible
@@ -19,6 +20,18 @@ TOTALS_PARTIAL_NOTE = (
 # under this is arithmetic noise rather than a missing edge.
 _TOTALS_EPSILON = 1e-6
 
+
+def asset_label(transfer: dict) -> str:
+    """The name an edge carries: the symbol when it has one, else the contract's own name.
+
+    A contract that answers no symbol is given a placeholder (TKN-000000) so a
+    decoder never has to print an empty word. The page names such a contract from
+    what it calls itself and the caption attributes the name to it; the JSON used
+    to hand a reader the placeholder, so the API and the screen disagreed about
+    the same transfer. The placeholder stays only where nothing resolves it.
+    """
+
+    return display_name(transfer.get("token_symbol"), transfer.get("token_name"))
 
 def _totals_partial(total_in: float, total_out: float, shown_in: float, shown_out: float) -> bool:
     """Whether the drawn edges carry less than the totals claim."""
@@ -163,7 +176,7 @@ def build_cctv_graph(
             tx_node_id,
             weight=float(transfer["amount"]),
             kind="wallet_to_transaction",
-            token=transfer["token_symbol"],
+            token=asset_label(transfer),
             contract_address=transfer["contract_address"],
             asset_standard=transfer["asset_standard"],
             event_type=transfer["event_type"],
@@ -179,7 +192,7 @@ def build_cctv_graph(
             target_wallet,
             weight=float(transfer["amount"]),
             kind="transaction_to_wallet",
-            token=transfer["token_symbol"],
+            token=asset_label(transfer),
             contract_address=transfer["contract_address"],
             asset_standard=transfer["asset_standard"],
             event_type=transfer["event_type"],
@@ -255,7 +268,7 @@ def add_tx_node(
     if tx_node_id in visible_graph:
         return
     amount = float(transfer["amount"])
-    token_symbol = str(transfer["token_symbol"])
+    token_symbol = asset_label(transfer)
     block_number = int(transfer["block_number"])
     block_timestamp = int(transfer["block_timestamp"])
     # A native movement prints the chain's own coin, and says so: the symbol

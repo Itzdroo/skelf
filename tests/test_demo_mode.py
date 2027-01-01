@@ -21,8 +21,16 @@ def normal_client(monkeypatch, tmp_path):
 
 
 def test_demo_status_reports_mode(demo_client, normal_client):
-    assert demo_client.get("/api/demo-status").json() == {"public_demo": True}
-    assert normal_client.get("/api/demo-status").json() == {"public_demo": False}
+    # The endpoint now also carries the sentence about what saving means on this
+    # instance, so the panel and the API's refusal cannot describe one fact in
+    # two different ways on the same screen.
+    demo = demo_client.get("/api/demo-status").json()
+    real = normal_client.get("/api/demo-status").json()
+    assert demo["public_demo"] is True
+    assert real["public_demo"] is False
+    assert "a deploy can wipe saved cases" in demo["save_promise"]
+    assert "until you delete it" in real["save_promise"]
+    assert demo["save_promise"] != real["save_promise"]
 
 
 def test_stateful_endpoints_blocked_in_demo(demo_client):
@@ -44,8 +52,10 @@ def test_stateful_endpoints_blocked_in_demo(demo_client):
 
 
 def test_stateful_endpoints_open_when_not_demo(normal_client):
-    # Read-only listing endpoints work without touching the chain.
-    assert normal_client.get("/api/cases").status_code == 200
+    # Not the demo guard, then. Cases belong to an account, so a caller with no
+    # session is told to sign in rather than told the feature is switched off;
+    # the point of this test is that the deployment is not blocking it.
+    assert normal_client.get("/api/cases").status_code == 401
     assert normal_client.get("/api/watchlist").status_code == 200
     assert normal_client.get("/api/watchlist/alerts").status_code == 200
 
@@ -76,7 +86,14 @@ def test_health_reports_the_trace_state(monkeypatch, tmp_path):
     monkeypatch.setattr(routes, "_trace_state", {"started_at": None, "target": None, "chain": None, "budget_seconds": None})
     idle = client.get("/api/health")
     assert idle.status_code == 200
-    assert idle.json() == {"status": "ok", "busy": False}
+    body = idle.json()
+    assert body["status"] == "ok"
+    assert body["busy"] is False
+    # The health check also says how many wallet-history rows the instance can
+    # see: a cache that stores nothing looks exactly like a cache that works,
+    # and this is the one number that tells them apart without a log.
+    assert "history_cache_rows" in body
+    assert body["history_cache_backend"] in {"sqlite", "postgres"}
 
     monkeypatch.setattr(
         routes,

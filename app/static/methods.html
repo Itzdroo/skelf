@@ -11,6 +11,10 @@
     <link rel="stylesheet" href="/static/themes.css" />
     <script src="/static/theme.js"></script>
     <link rel="stylesheet" href="/static/styles.css" />
+    <!-- The contents list, the rule blocks and the shell's panels live in
+         panels.css; without this link the list fell back to the browser's blue
+         underline on a page where every other link is ink. -->
+    <link rel="stylesheet" href="/static/panels.css" />
     <style>
       .methods-shell {
         max-width: 820px;
@@ -107,12 +111,29 @@
         <a class="topbar-link" href="/settings">Settings</a>
         <a class="topbar-link" href="/subscription">Subscription</a>
         <a class="topbar-link" href="https://skelf.vercel.app/pricing">Pricing</a>
-        <a class="topbar-link" id="account-link" href="/login">Sign in</a>
+        <a class="topbar-link" href="https://skelf.vercel.app/terms">Terms</a>
+        <a class="topbar-link" href="https://skelf.vercel.app/privacy">Privacy</a>
+        <a class="topbar-link" id="account-link" aria-busy="true">Reading your session...</a>
       </div>
     </header>
 
     <main class="methods-shell">
-      <section aria-label="What Skelf is">
+      <nav class="methods-contents" aria-label="Contents">
+        <h2>On this page</h2>
+        <ol>
+          <li><a href="#what-skelf-is">What Skelf is</a></li>
+          <li><a href="#who-this-is-not-for">Who this is not for</a></li>
+          <li><a href="#the-trace">The trace</a></li>
+          <li><a href="#who-controls-the-wallet">Who controls the wallet</a></li>
+          <li><a href="#the-rule-checks">The rule checks</a></li>
+          <li><a href="#the-ranking-model">The ranking model</a></li>
+          <li><a href="#what-lands">What lands on the cases we can check</a></li>
+          <li><a href="#what-is-not-published">What is deliberately not published</a></li>
+          <li><a href="#what-is-shipped">What is shipped, and what is not</a></li>
+          <li><a href="#licence">Licence</a></li>
+        </ol>
+      </nav>
+      <section id="what-skelf-is" aria-label="What Skelf is">
         <p class="methods-lede">
           Skelf traces stolen crypto from one wallet and one block range: it pulls the transfers in
           that window, draws the flow, runs named rule checks over it, ranks the wallets downstream of
@@ -127,7 +148,7 @@
       </section>
 
       <section aria-label="Who Skelf is not for" class="methods-rule">
-        <h2>Who this is not for</h2>
+        <h2 id="who-this-is-not-for">Who this is not for</h2>
         <p>
           Skelf is not an enterprise blockchain-intelligence platform. Chainalysis, TRM, Elliptic and
           Breadcrumbs sell to exchanges, banks and large firms, on annual contracts, at enterprise
@@ -145,7 +166,7 @@
       </section>
 
       <section aria-label="The trace" class="methods-rule">
-        <h2>The trace</h2>
+        <h2 id="the-trace">The trace</h2>
         <p>
           Skelf reads historical ERC-20 and ERC-721 transfer logs from an EVM RPC provider, or TRC-20
           transfers from TRON's HTTP API, decodes them with an ABI-aware fallback, and builds a
@@ -173,6 +194,15 @@
           at a hop that is not there.
         </p>
         <p>
+          <strong>What the corpus score says.</strong> The tracer is scored against a corpus of
+          published exploits: each case names the address a complaint would start from, the window, the
+          wallets the money is known to have reached, and the source the label was read from. The score
+          counts the labelled wallets a trace found on its own, and the claim it supports is exactly
+          that &mdash; <strong>found the labelled wallet</strong>. It is not an accuracy figure. The
+          corpus holds one case so far, and one label is one label: a buyer who reads that as a
+          detection rate is reading it wrong in our favour, which is the worst direction to be wrong in.
+        </p>
+        <p>
           Two things are reported rather than hidden: <strong>coverage</strong>, which says which wallets
           were only partly read and why, and <strong>conservation</strong>, which compares value in
           against value out and names what it cannot account for. A wallet whose wider history could not
@@ -182,7 +212,7 @@
       </section>
 
       <section aria-label="Who controls the wallet" class="methods-attribution">
-        <h2>Who controls the wallet</h2>
+        <h2 id="who-controls-the-wallet">Who controls the wallet</h2>
         <p>
           A risk score says which wallet to read first. It does not say who holds it, and that is the
           question an investigator has to answer before anything else. Every wallet the ranking or the
@@ -208,7 +238,7 @@
       </section>
 
       <section aria-label="The rule checks" class="methods-rule">
-        <h2>The rule checks</h2>
+        <h2 id="the-rule-checks">The rule checks</h2>
         <p>
           Detection is rule-based and deterministic. The same transfers produce the same findings every
           time, and each finding names the addresses in the path, the transactions behind it and the
@@ -254,7 +284,7 @@
       </section>
 
       <section aria-label="The ranking model" class="methods-rule">
-        <h2>The ranking model, and what it is not</h2>
+        <h2 id="the-ranking-model">The ranking model, and what it is not</h2>
         <p>
           The ranking is a logistic regression over thirteen wallet-behaviour features, six of which
           carry weight. The score is an intercept plus one term per feature, so any score decomposes
@@ -314,7 +344,7 @@
       </section>
 
       <section aria-label="What lands on the documented cases" class="methods-rule">
-        <h2>What lands, on the cases we can check</h2>
+        <h2 id="what-lands">What lands, on the cases we can check</h2>
         <p>
           Twelve documented cases, each run the way a case arrives: one address and one block window, taken from the
           public record. <strong>Ten ran with a usable window. Two could not run</strong>: penpie is past the trace
@@ -367,7 +397,7 @@
       </section>
 
       <section aria-label="What is not published" class="methods-rule">
-        <h2>What is deliberately not published</h2>
+        <h2 id="what-is-not-published">What is deliberately not published</h2>
         <ul>
           <li>Rule thresholds and the exact arithmetic constants behind each detector.</li>
           <li>The contents of the exchange and bridge registry &mdash; those are other people's tags.</li>
@@ -381,7 +411,7 @@
       </section>
 
       <section aria-label="Shipped and not shipped" class="methods-rule">
-        <h2>What is shipped, and what is not</h2>
+        <h2 id="what-is-shipped">What is shipped, and what is not</h2>
         <p><strong>Working today, on the demo:</strong></p>
         <ul>
           <li>Ethereum tracing: ERC-20 and ERC-721 transfers, graph, rules, ranking, JSON and PDF report.</li>
@@ -409,7 +439,7 @@
       </section>
 
       <section aria-label="Licence" class="methods-rule">
-        <h2>Licence</h2>
+        <h2 id="licence">Licence</h2>
         <p>
           Skelf is source-available under the Business Source License 1.1. Read it, run it, and use it on
           real cases, including in production, for the cases you or your organisation handle. The

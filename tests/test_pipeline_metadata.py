@@ -151,11 +151,13 @@ def test_a_budget_that_has_run_out_stops_the_trace() -> None:
     assert raised.value.details["stage"] == "the walk"
 
 
-def test_an_oversized_root_is_refused_before_the_walk() -> None:
+def test_an_oversized_root_is_read_as_far_as_it_fits() -> None:
     """WETH as a root held the demo's only trace slot for over eight minutes.
-    One block of the window is enough to refuse it in a second."""
+    One block of the window is enough to size it in a second - and the answer is
+    now the number of blocks that fit, not a refusal: the caller reads that much
+    and says where it stopped. A refusal returned nothing at all, which on a
+    published case meant the case could not be run."""
 
-    from app.core.exceptions import AnalysisTooLargeError
     from app.services.pipeline import estimate_root_load
 
     class BigRoot:
@@ -165,25 +167,24 @@ def test_an_oversized_root_is_refused_before_the_walk() -> None:
         def get_transfer_logs_for_participant(self, address, from_block, to_block):
             return []
 
-    with pytest.raises(AnalysisTooLargeError) as raised:
-        estimate_root_load("ethereum", BigRoot(), "0xWETH", 100, 104, 5_000)
-    assert raised.value.status_code == 422
-    assert raised.value.details["estimated_transfers"] == 30_000
-    assert "Narrow the block window" in raised.value.message
+    # 6,000 transfers in the busiest sampled block against a 5,000 log budget:
+    # one block fits, so one block is what is read.
+    assert estimate_root_load("ethereum", BigRoot(), "0xWETH", 100, 104, 5_000) == 1
 
     class SmallRoot(BigRoot):
         def get_transfer_logs_for_contract(self, address, from_block, to_block):
             return [{"i": n} for n in range(10)]
 
-    estimate_root_load("ethereum", SmallRoot(), "0xwallet", 100, 104, 5_000)
+    # Nothing over budget: None means the whole window fits.
+    assert estimate_root_load("ethereum", SmallRoot(), "0xwallet", 100, 104, 5_000) is None
 
 
-def test_a_root_that_fans_out_is_refused_on_addresses_not_logs() -> None:
+def test_a_root_that_fans_out_is_bounded_on_addresses_not_logs() -> None:
     """WETH in a 51-block window carries few transfers per block but dozens of
     counterparties, and every counterparty is another provider call. The log
-    count alone said the trace was fine while it held the demo for minutes."""
+    count alone said the trace was fine while it held the demo for minutes, so
+    the address budget is the one that decides how much of the window is read."""
 
-    from app.core.exceptions import AnalysisTooLargeError
     from app.services.pipeline import estimate_root_load
 
     def topic(address: str) -> str:
@@ -202,11 +203,9 @@ def test_a_root_that_fans_out_is_refused_on_addresses_not_logs() -> None:
         def get_transfer_logs_for_participant(self, address, from_block, to_block):
             return []
 
-    with pytest.raises(AnalysisTooLargeError) as raised:
-        estimate_root_load("ethereum", FanOut(), "0xWETH", 100, 150, 5_000, 400)
-    assert raised.value.details["estimated_transfers"] == 765
-    assert raised.value.details["addresses_in_first_block"] == 20
-    assert raised.value.details["estimated_addresses"] == 1_020
+    # 765 transfers is under the log budget, but 1,020 address reads is over the
+    # 400 address budget: 400 // 20 = 20 blocks fit, so 20 of the 51 are read.
+    assert estimate_root_load("ethereum", FanOut(), "0xWETH", 100, 150, 5_000, 400) == 20
 
 
 def test_a_root_too_slow_to_probe_is_refused_without_the_walk() -> None:
@@ -255,9 +254,9 @@ def test_a_quiet_first_block_does_not_hide_a_busy_window() -> None:
         def get_transfer_logs_for_participant(self, address, from_block, to_block):
             return []
 
-    with pytest.raises(AnalysisTooLargeError) as raised:
-        estimate_root_load("ethereum", QuietStart(), "0xWETH", 100, 150, 5_000, 400)
-    assert raised.value.details["addresses_in_first_block"] == 20
+    # The busiest sample holds 20 counterparties, so the 400-address budget buys
+    # 20 blocks of the 51: the quiet first block no longer decides the answer.
+    assert estimate_root_load("ethereum", QuietStart(), "0xWETH", 100, 150, 5_000, 400) == 20
 
 
 def test_a_contract_root_is_bounded_by_its_window() -> None:
@@ -278,22 +277,18 @@ def test_a_contract_root_is_bounded_by_its_window() -> None:
         def get_transfer_logs_for_participant(self, address, from_block, to_block):
             return []
 
-    with pytest.raises(AnalysisTooLargeError) as raised:
-        estimate_root_load("ethereum", Token(), "0xWETH", 21000000, 21001000, 5_000, 400, 15.0, 200)
-    assert raised.value.status_code == 422
-    assert raised.value.details["blocks"] == 1_001
-    assert raised.value.details["contract_root_max_blocks"] == 200
+    # 1,001 blocks against a 200-block cap on a contract root: 200 are read.
+    assert estimate_root_load("ethereum", Token(), "0xWETH", 21000000, 21001000, 5_000, 400, 15.0, 200) == 200
 
-    # A wallet root of the same width is refused on the address estimate
-    # instead, which is the bound a wallet has: one read per address.
+    # A wallet root of the same width is bounded by the address estimate
+    # instead, which is the bound a wallet has: one read per address. Its probe
+    # is empty, so the address budget alone decides, and it buys 400 blocks of
+    # the 1,001 - not a refusal, and not the whole window either.
     class Wallet(Token):
         def is_contract(self, address):
             return False
 
-    with pytest.raises(AnalysisTooLargeError) as wallet_raised:
-        estimate_root_load("ethereum", Wallet(), "0xwallet", 21000000, 21001000, 5_000, 400, 15.0, 200)
-    assert "contract_root_max_blocks" not in wallet_raised.value.details
-    assert wallet_raised.value.details["estimated_addresses"] == 1_001
+    assert estimate_root_load("ethereum", Wallet(), "0xwallet", 21000000, 21001000, 5_000, 400, 15.0, 200) == 400
 
 
 def test_a_failed_code_read_is_reported_not_swallowed(caplog) -> None:
@@ -344,17 +339,14 @@ def test_a_case_that_would_not_finish_in_the_slot_is_refused_in_seconds() -> Non
         def get_transfer_logs_for_participant(self, address, from_block, to_block):
             return []
 
-    with pytest.raises(AnalysisTooLargeError) as raised:
-        estimate_root_load(
-            "ethereum", Busy(), "0xwallet", 100, 120, 5_000, 400, 15.0, 200,
-            depth=2, widen_pages=2, widen_wallets=25, seconds_budget=90.0,
-        )
-    details = raised.value.details
-    assert details["estimated_seconds"] > 90
-    assert details["depth"] == 2
-    assert details["blocks_that_fit"] >= 1
-    assert "seconds" in str(raised.value)
-    assert "Narrow the block window" in str(raised.value)
+    # The same case now answers with the part of the window that fits the slot
+    # instead of refusing: at depth two with widening on, a 21-block window of
+    # this shape buys a handful of blocks, and those are the ones read.
+    fits = estimate_root_load(
+        "ethereum", Busy(), "0xwallet", 100, 120, 5_000, 400, 15.0, 200,
+        depth=2, widen_pages=2, widen_wallets=25, seconds_budget=90.0,
+    )
+    assert fits is not None and 1 <= fits < 21
 
 
 def test_a_quiet_case_at_the_same_shape_still_passes() -> None:

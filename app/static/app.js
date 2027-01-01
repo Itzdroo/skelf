@@ -35,12 +35,44 @@ function runDocumentedCase() {
   const profile = document.querySelector("#analysis-profile");
   if (!target || !from || !to) return;
   target.value = DOCUMENTED_CASE.target;
+  // Assigning value from code fires no input event, so the line under the field
+  // that shows both ends of a long address would stay empty on the documented
+  // case, which is the one path a first-time buyer takes.
+  target.dispatchEvent(new Event("input", { bubbles: true }));
+  syncTargetEnds();
   from.value = String(DOCUMENTED_CASE.from_block);
   to.value = String(DOCUMENTED_CASE.to_block);
   if (profile) profile.value = DOCUMENTED_CASE.profile;
   if (profileChosenInput) profileChosenInput.value = "false";
   form.requestSubmit();
 }
+// The address field shows about thirty of forty-two characters, so the end of a
+// pasted address is out of sight on the one field where a wrong value means a
+// wrong case. Both ends are repeated under the field. Wired at load rather than
+// inside the chain hints, because the documented-case button sets the value from
+// code and that is the first path a buyer takes.
+function syncTargetEnds() {
+  const input = document.querySelector("#target");
+  const line = document.querySelector("#target-full");
+  if (!input || !line) return;
+  const value = String(input.value || "").trim();
+  if (value.length <= 24) {
+    line.hidden = true;
+    line.textContent = "";
+    return;
+  }
+  line.hidden = false;
+  line.textContent = `${value.slice(0, 10)}...${value.slice(-8)} (${value.length} characters)`;
+}
+{
+  const input = document.querySelector("#target");
+  if (input) {
+    input.addEventListener("input", syncTargetEnds);
+    input.addEventListener("change", syncTargetEnds);
+    syncTargetEnds();
+  }
+}
+
 const statusPill = document.querySelector("#status-pill");
 const submitButton = document.querySelector("#submit-button");
 const chart = document.querySelector("#chart");
@@ -138,10 +170,24 @@ async function loadExchanges() {
  * two blocks is about 24s on Ethereum and about 6s on TRON. Both hints come
  * from the chain registry so the form matches the chain that is selected.
  */
+let hintedChain = null;
+
 function applyChainHints(key) {
   const chain = chainMeta.get(key);
   if (!chain) {
     return;
+  }
+  // A block number belongs to one chain. Switching from Ethereum to TRON used to
+  // carry 16905890 across, which is not a TRON block at all: the trace then reads
+  // a window that does not exist on the chain the user just picked. Clearing the
+  // range leaves the form saying "latest", which is the honest default.
+  const chainChanged = hintedChain !== null && hintedChain !== key;
+  hintedChain = key;
+  if (chainChanged) {
+    const fromBlock = document.querySelector("#from-block");
+    const toBlock = document.querySelector("#to-block");
+    if (fromBlock) fromBlock.value = "";
+    if (toBlock) toBlock.value = "latest";
   }
   const targetInput = document.querySelector("#target");
   if (targetInput) {
@@ -295,6 +341,16 @@ exportReportButton.addEventListener("click", () => {
   if (!state.payload?.report) {
     return;
   }
+  // The document leaves the building and a client reads it. Before it is built,
+  // the payload is asked whether every fact the document would state is actually
+  // in it. A document that contradicts its own payload is worse than no document.
+  const contradictions = window.skelfCopy ? window.skelfCopy.exportContradictions(state.payload) : [];
+  if (contradictions.length) {
+    setFormMessage(
+      `This case cannot be exported yet, because the document would contradict the data behind it: ${contradictions.join("; ")}.`,
+    );
+    return;
+  }
   if (exportFormat.value === "freeze") {
     exportFreezeRequest(state.payload);
     return;
@@ -371,7 +427,8 @@ async function fetchAnalysis() {
 
   setLoading(true);
   setFormMessage("");
-  setStatus("Loading");
+  setStatus("Tracing");
+  startElapsed();
   // A TRON trace reads transfers wallet by wallet and can run past two
   // minutes. Saying so after ten seconds is the difference between "working"
   // and "hung" for someone watching the status line.
@@ -398,6 +455,7 @@ async function fetchAnalysis() {
       throw new Error(errorMessageFromPayload(data));
     }
     state.payload = data;
+    state.lastRequest = caseRequestFromParams(params);
     state.expanded.clear();
     state.pinned.clear();
     state.selected = null;
@@ -405,6 +463,10 @@ async function fetchAnalysis() {
     state.candidateListExpanded = false;
     exportReportButton.disabled = false;
     cancelButton.disabled = true;
+    // The ticker is stopped before the terminal status, not after it: a tick that
+    // landed in between would leave "Tracing, 12s" as the last word on a finished
+    // trace.
+    stopElapsed();
     setStatus(data.metadata?.cache_status === "hit" ? "Cached" : "Ready");
     // A message from an earlier failed click sat on the page under a full report
     // from a later one, so the page said both "the analysis did not run" and
@@ -414,11 +476,13 @@ async function fetchAnalysis() {
     offerToSaveCase();
   } catch (error) {
     if (error.name === "AbortError") {
+      stopElapsed();
       setStatus("Canceled");
       chart.className = "chart empty-state";
       chart.textContent = "Analysis canceled";
       return;
     }
+    stopElapsed();
     setStatus("");
     hideSaveCaseOffer();
     setFormMessage(error.message || "The analysis failed. Try again.");
@@ -427,6 +491,7 @@ async function fetchAnalysis() {
     chart.textContent = "The analysis did not run. The reason is under the Analyze button.";
   } finally {
     window.clearTimeout(slowStatus);
+    stopElapsed();
     activeRequest = null;
     setLoading(false);
     cancelButton.disabled = true;
@@ -435,12 +500,209 @@ async function fetchAnalysis() {
 
 // The case exists only in this tab. Say so, and say what signing in would change.
 // The offer is advice, never a gate: the trace has already run and is all there.
+const PENDING_CASE_KEY = "skelf.pendingCase";
+
+/** The AnalyzeRequest behind a trace, rebuilt from the form it was run with. */
+function caseRequestFromParams(params) {
+  const request = { chain: params.get("chain") || "ethereum" };
+  const target = params.get("target");
+  if (target) request.target = target;
+  const from = Number(params.get("from_block"));
+  request.from_block = Number.isFinite(from) ? from : 0;
+  const to = params.get("to_block");
+  request.to_block = to && to !== "latest" ? Number(to) : "latest";
+  const depth = Number(params.get("max_depth"));
+  if (Number.isFinite(depth)) request.max_depth = depth;
+  return request;
+}
+
+function caseName(request) {
+  const target = String(request.target || "case");
+  const short = target.length > 12 ? `${target.slice(0, 6)}…${target.slice(-4)}` : target;
+  const when = new Date().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return `${short} · ${when}`;
+}
+
+/** Keep the trace through the sign-in round trip, so it can be saved on return. */
+function stashPendingCase() {
+  if (!state.payload || !state.lastRequest) return false;
+  try {
+    localStorage.setItem(PENDING_CASE_KEY, JSON.stringify({ request: state.lastRequest, attempts: 0 }));
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+/** The account module, once it has loaded. */
+async function accountModule(timeoutMs) {
+  const started = Date.now();
+  while (!window.skelfAccount && Date.now() - started < timeoutMs) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return window.skelfAccount || null;
+}
+
+/** After sign-in: save the trace the visitor just ran, and open it. */
+async function resumePendingCase() {
+  let pending = null;
+  try {
+    pending = JSON.parse(localStorage.getItem(PENDING_CASE_KEY) || "null");
+  } catch (error) {
+    pending = null;
+  }
+  if (!pending || !pending.request) return;
+  // app.js loads before account.js, and this runs at the bottom of app.js, so
+  // reading the global once found nothing and took the signed-out branch on a
+  // page where the reader had just signed in. Wait for the module instead of
+  // assuming it is there.
+  const account = await accountModule(4000);
+  const signedIn = account ? await account.signedIn() : false;
+  if (!signedIn) return;
+  // Three tries, then the entry goes. A save that keeps failing on every page
+  // load is a stale key that re-runs an analysis forever, and a visitor who has
+  // to sign in three times to clear it is worse served than one who loses it.
+  const attempts = Number(pending.attempts || 0) + 1;
+  const forget = () => localStorage.removeItem(PENDING_CASE_KEY);
+  try {
+    const response = await fetch("/api/cases", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ name: caseName(pending.request), request: pending.request }),
+    });
+    if (!response.ok) {
+      if (attempts >= 3 || (response.status >= 400 && response.status < 500)) forget();
+      else localStorage.setItem(PENDING_CASE_KEY, JSON.stringify({ ...pending, attempts }));
+      return;
+    }
+    const record = await response.json();
+    forget();
+    await openCase(record.case_id);
+    setFormMessage("Saved to your account. It stays there until you delete it.");
+  } catch (error) {
+    // The trace is still on screen; a failed save is not worth an error banner.
+    if (attempts >= 3) forget();
+    else localStorage.setItem(PENDING_CASE_KEY, JSON.stringify({ ...pending, attempts }));
+  }
+}
+
+/** Show a saved case in the tracer. */
+async function openCase(caseId) {
+  const response = await fetch(`/api/cases/${encodeURIComponent(caseId)}`, {
+    headers: { Accept: "application/json" },
+    credentials: "same-origin",
+  });
+  if (!response.ok) return false;
+  const record = await response.json();
+  state.payload = record.payload;
+  state.lastRequest = record.request;
+  state.expanded.clear();
+  state.pinned.clear();
+  state.selected = null;
+  state.transform = null;
+  exportReportButton.disabled = false;
+  setStatus("Saved case");
+  setFormMessage("");
+  renderPayload(record.payload);
+  hideSaveCaseOffer();
+  return true;
+}
+
+async function openCaseFromUrl() {
+  const caseId = new URLSearchParams(window.location.search).get("case");
+  if (!caseId) return;
+  await openCase(caseId);
+}
+
+// Whether this instance keeps its store. Read once, from the endpoint the page
+// already has, so the sentence about saving can be true where it is printed.
+async function demoStatus() {
+  if (window.skelfDemo) return window.skelfDemo;
+  try {
+    const response = await fetch("/api/demo-status", { headers: { Accept: "application/json" } });
+    window.skelfDemo = response.ok ? await response.json() : { publicDemo: false };
+  } catch (error) {
+    window.skelfDemo = { publicDemo: false };
+  }
+  return window.skelfDemo;
+}
+
 async function offerToSaveCase() {
   const offer = document.getElementById("save-case-offer");
   if (!offer) return;
   const account = window.skelfAccount;
   const signedIn = account ? await account.signedIn() : false;
-  offer.hidden = signedIn;
+  await demoStatus();
+  const copy = document.getElementById("save-case-copy");
+  const link = offer.querySelector(".save-case-link");
+  const button = document.getElementById("save-case-button");
+  offer.hidden = false;
+  if (copy) {
+    // One fact, one sentence. The panel, the demo banner and the API used to
+    // make three different promises about the same store on the same screen.
+    // The server's sentence when it has one: the panel and the API's refusal are
+    // two surfaces describing one fact, and they disagreed on the same screen.
+    const served = String((window.skelfDemo && window.skelfDemo.save_promise) || "").trim();
+    const promise = served
+      ? served
+      : window.skelfCopy
+        ? window.skelfCopy.savePromise({ publicDemo: Boolean(window.skelfDemo && window.skelfDemo.publicDemo) })
+        : "It is saved to your account until you delete it, and only you can read it.";
+    copy.textContent = signedIn
+      ? `This trace is not saved yet. ${promise}`
+      : `This trace is not saved. Sign in and it is kept on your account. ${promise}`;
+  }
+  if (link) link.hidden = signedIn;
+  if (button) button.hidden = !signedIn;
+}
+
+// A signed-in visitor saves the trace they are looking at. Cases are on for
+// signed-in accounts on the demo, so this is the button the copy has always
+// promised and the one control that made the promise true.
+const saveCaseButton = document.getElementById("save-case-button");
+if (saveCaseButton) {
+  saveCaseButton.addEventListener("click", async () => {
+    if (!state.payload || !state.lastRequest) return;
+    saveCaseButton.disabled = true;
+    try {
+      const response = await fetch("/api/cases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ name: caseName(state.lastRequest), request: state.lastRequest }),
+      });
+      if (!response.ok) {
+        // The server knows why it refused - a busy demo, a full store - and
+        // "try again in a moment" throws that away.
+        let reason = "That case could not be saved.";
+        try {
+          reason = errorMessageFromPayload(await response.json());
+        } catch (error) {
+          reason = `That case could not be saved (${response.status}).`;
+        }
+        setFormMessage(reason);
+        saveCaseButton.disabled = false;
+        return;
+      }
+      const record = await response.json();
+      state.lastRequest = record.request || state.lastRequest;
+      hideSaveCaseOffer();
+      setFormMessage("Saved to your account. It stays there until you delete it.");
+    } catch (error) {
+      setFormMessage("That case could not be saved: the connection failed before the server answered.");
+      saveCaseButton.disabled = false;
+    }
+  });
+}
+
+// The offer used to be a link to /login with the trace only in memory, so the
+// round trip lost the very thing it was offering to keep. The click keeps it.
+const saveCaseLink = document.querySelector(".save-case-link");
+if (saveCaseLink) {
+  saveCaseLink.addEventListener("click", () => {
+    stashPendingCase();
+  });
 }
 
 function hideSaveCaseOffer() {
@@ -531,7 +793,21 @@ function renderGraphBanner(payload) {
   // The report panel below carries the profile's own summary line. Printing it
   // here too put the same sentence on one screen twice, so the banner keeps only
   // what this case adds: the timeline, the reading hint and the counters.
+  // A single-transaction window is the strongest thing this case can say, so it
+  // is said plainly rather than left for the reader to infer from a repeated hash.
+  const single = singleTransaction(payload);
+  const drawn = state.drawnView;
+  const bandWord = drawn && drawn.mode === "sankey" ? "bands" : "links";
+  const viewText = drawn
+    ? ` This view draws ${drawn.wallets} wallet${drawn.wallets === 1 ? "" : "s"} and the ${drawn.links} ${bandWord} between them.`
+    : "";
+  const singleText = single
+    ? single.transfers
+      ? `Every link here comes from one transaction: ${single.transfers} transfers read whole, counted as ${single.links} links in the case because each one passes through the transaction.${viewText}`
+      : `Every link here comes from one transaction, counted as ${single.links} links in the case.${viewText}`
+    : "";
   const bannerText = [
+    singleText,
     timelineText,
     "Click a wallet to open its neighbours.",
     openedText,
@@ -588,7 +864,8 @@ function mlNoteWithFallback(ml) {
  */
 const PROVISIONAL_SENTENCE =
   "The model is provisional. On 177 ordinary wallets it never saw, 7.3% land in the high band, " +
-  "against 49.7% of scam wallets in the same set.";
+  "against 49.7% of scam wallets in the same set - measured on the shipped artifact on 30 December " +
+  "2026, on full histories. It is an evaluation of the model, not a figure this case produced.";
 
 function renderMlRisk(ml, metadata = {}) {
   const panel = document.querySelector("#ml-panel");
@@ -655,7 +932,45 @@ function renderMlRisk(ml, metadata = {}) {
   caveat.textContent = ml.window_only_note || "";
   caveat.hidden = !ml.window_only_note;
 
-  list.replaceChildren(...(ml.ranking || []).map(renderRankRow));
+  // Where the model cannot separate wallets, the page does not number them. The
+  // order among equal scores is the engine's tie-break, and printing 1..n turns
+  // that into a finding the model never made.
+  const ranking = ml.ranking || [];
+  const tieGroups = window.skelfCopy ? window.skelfCopy.tiedRanks(ranking).groups : [];
+  const bandAt = new Map();
+  tieGroups.forEach((ranks) => bandAt.set(ranks[0], ranks));
+  const ordered = [];
+  ranking.forEach((row, position) => {
+    const rank = position + 1;
+    const band = bandAt.get(rank);
+    if (band) {
+      const note = document.createElement("li");
+      note.className = "rank-heading rank-band-note";
+      note.textContent = `Indistinguishable to the model: ${band.length} wallets on the same score, shown in no order.`;
+      ordered.push(note);
+    }
+    const rendered = renderRankRow(row);
+    if (band) {
+      // Every row in the band loses its number, so nothing in the band reads as
+      // first, second or third.
+      const index = rendered.querySelector(".rank-index");
+      if (index) index.textContent = "\u2013";
+      rendered.classList.add("rank-tied");
+    }
+    ordered.push(rendered);
+  });
+  list.replaceChildren(...ordered);
+  // The band is a false-positive budget, not a severity grade: five rows can all
+  // read "high risk" and still be in an order. The line says where the order
+  // comes from, and it uses the share the caveat already prints rather than a
+  // second copy of the number.
+  const bandShare = /(\d+(?:\.\d+)?)% land in the high band/.exec(PROVISIONAL_SENTENCE);
+  if ((ml.ranking || []).length > 1 && bandShare) {
+    const orderNote = document.createElement("li");
+    orderNote.className = "rank-heading rank-order-note";
+    orderNote.textContent = `Ordered by score, highest first. High risk marks the threshold where ${bandShare[1]}% of ordinary wallets land, so read the order rather than the label.`;
+    list.prepend(orderNote);
+  }
   // A ranking whose top rows are inside the fourth decimal is not ordering
   // anything a reader can act on. Two rows printing the same score under a list
   // that claims to rank them is the contradiction; the sentence states the spread.
@@ -715,7 +1030,16 @@ function renderMlRisk(ml, metadata = {}) {
   // chain with no ranking has no score to qualify.
   if (provisional) {
     provisional.textContent = ranked && ml.provisional ? PROVISIONAL_SENTENCE : "";
+    // A page that numbers wallets 1 to 7 where the model cannot separate them is
+    // the same defect as a sentence that names a token the payload does not have.
+    // The band note is printed beside the rows that lost their numbers, by the
+    // same code that removed them, so the disclosure and the numbers change
+    // together rather than one before the other.
     provisional.hidden = !(ranked && ml.provisional);
+    // The share that qualifies "high risk" belongs beside the sentence that says
+    // to read the order, not 1,400px below it in the panel. Same element, moved.
+    const orderNote = list.querySelector(".rank-order-note");
+    if (orderNote && !provisional.hidden) orderNote.append(provisional);
   }
 }
 
@@ -969,6 +1293,26 @@ function partialNote(note) {
  */
 function provenanceLines(payload) {
   const lines = [];
+  // What this trace reads at all, and what a case spanning several assets can
+  // say. Both are stated limits rather than findings, and both were silent
+  // before: an unread standard looked like a case with nothing in it.
+  if (window.skelfCopy) {
+    lines.push(window.skelfCopy.statedLimits());
+    const multi = window.skelfCopy.multiAssetSentence({
+      valueRead: payload.value_read || [],
+      stablecoins: ["USDT", "USDC", "DAI", "TUSD", "BUSD", "FDUSD", "USDD", "PYUSD", "USDP", "GUSD", "USDE"],
+    });
+    if (multi) lines.push(multi);
+    // The sentence comes from the case when the case carries it, so the API and
+    // the page say the same thing about the same count. The local fallback only
+    // speaks for a payload made before the server composed it.
+    const statedDust = (payload.metadata && payload.metadata.graph_dust_note) || "";
+    const dustNote = statedDust || window.skelfCopy.graphDustNote({
+      dustCount: payload.trail ? payload.trail.dust_count : 0,
+      tokenSymbol: payload.trail ? payload.trail.token_symbol : "",
+    });
+    if (dustNote) lines.push(dustNote);
+  }
   const coverage = payload.coverage || null;
   const conservation = payload.conservation || null;
   const trail = payload.trail || null;
@@ -997,7 +1341,9 @@ function provenanceLines(payload) {
     if (unqueried > 0) {
       const percent = Math.round(share * 100);
       lines.push(
-        `${unqueried} of the ${seen} wallets this trace saw were never fetched, so nothing below them is proven.` +
+        `${countText(unqueried, "wallet")} of the ${seen} wallets this trace saw ` +
+          `${agreeText(unqueried, "was", "were")} never fetched, so nothing below ` +
+          `${agreeText(unqueried, "it", "them")} is proven.` +
           (percent > 0 ? ` ${percent}% of what arrived at the traced wallet came from wallets we did not read.` : ""),
       );
     } else if (seen && transfersRead > 0) {
@@ -1073,30 +1419,35 @@ function provenanceLines(payload) {
     // placeholder, which is a debugging handle, so it is described instead.
     const symbol = String(trail.token_symbol || "");
     const named = Boolean(symbol) && !symbol.startsWith("TKN-");
-    const followed = named ? symbol : "the token carrying most of this case";
+    // "the token carrying most of this case" named nothing: the unit line under
+    // the canvas names the token, so this sentence uses the same name.
+    const followed = named ? symbol : amountUnitName(payload).name || "the token carrying most of this case";
     const transferNoun = named ? `${symbol} transfer` : "transfer of it";
 
-    if (hops && rootOutflow > 0) {
-      lines.push(
-        `Following ${followed}, ${formatAmount(attributed)} of the ${formatAmount(rootOutflow)} that left the traced wallet is ` +
-          `placed on a specific transfer, ${countText(trail.attributed_depth, "hop")} out. The rest stops at an earlier hop or is still sitting in a wallet.`,
-      );
-    } else if (!hops && !rootOutflow && transfersRead === 0) {
-      // "The token carrying most of this case" implies there is one. On a window
-      // with nothing read there is no token to name and no trail to test.
-      lines.push(
-        "The trail follows one token at a time, and it was not tested here: no transfer was read in this window, so there " +
-          "is nothing to follow and nothing to place.",
-      );
-    } else if (!hops && !rootOutflow) {
-      lines.push(
-        `The trail follows one token at a time. It followed ${followed}, and no ${transferNoun} out of the traced wallet in this ` +
-          `window was above its dust threshold of ${formatAmount(trail.dust_threshold)}, so it placed nothing.`,
-      );
-    } else if (!hops) {
-      lines.push(
-        `Following ${followed}, no payout out of the traced wallet could be linked to the inflow that funded it.`,
-      );
+    // Built by a pure function so a test can hand it a payload and read what it
+    // says. Every sentence this report has got wrong was one that interpolated
+    // a field whose meaning had changed, and none of them was reachable by a test
+    // while it was inline here.
+    const trailLine = window.skelfCopy
+      ? window.skelfCopy.trailSentence({
+          hops,
+          rootOutflow,
+          attributedValue: attributed,
+          attributedDepth: trail.attributed_depth,
+          transfersRead,
+          dustThreshold: trail.dust_threshold,
+          followed,
+          named,
+          tokenSymbol: symbol,
+        })
+      : "";
+    if (trailLine) lines.push(trailLine);
+    if (window.skelfCopy) {
+      const total = window.skelfCopy.trailTotalSentence({
+        valueOnTrail: trail.value_on_trail,
+        rootOutflow,
+      });
+      if (total) lines.push(total);
     }
 
     // What the wallet moved in tokens the trail did not follow. Without this the
@@ -1272,7 +1623,7 @@ function renderReport(payload) {
       // that is an action. Two copies of the same sentence on one screen read as
       // a page that is padding.
       freeze.textContent =
-        "No exchange or custodian wallet was identified in this trace, so there is no touchpoint to address a freeze request to.";
+        "No exchange or custodian wallet was identified in this trace, so a freeze request has nowhere to go.";
     }
     if (unnamed.length) {
       freeze.textContent += ` ${countText(unnamed.length, "wallet")} ${agreeText(unnamed.length, "looks", "look")} like an exchange or custodian but ${agreeText(unnamed.length, "is", "are")} not in our list, so no letter is addressed to ${agreeText(unnamed.length, "it", "them")}.`;
@@ -1303,17 +1654,19 @@ function renderReport(payload) {
 function renderStats(payload) {
   const metadata = payload.metadata || {};
   const stats = [
-    ["Nodes", metadata.graph_node_count || 0],
-    ["Links", metadata.graph_link_count || 0],
-    ["Logs", metadata.raw_log_count || 0],
-    ["Findings", (payload.anomalies || []).length],
+    ["Node", "Nodes", metadata.graph_node_count || 0],
+    ["Link", "Links", metadata.graph_link_count || 0],
+    ["Log", "Logs", metadata.raw_log_count || 0],
+    ["Finding", "Findings", (payload.anomalies || []).length],
   ];
-  statsGrid.replaceChildren(...stats.map(([label, value]) => {
+  // "1 FINDINGS" above the graph is the first number a reader sees, and the
+  // label is set in small capitals so the mistake is not hidden by prose.
+  statsGrid.replaceChildren(...stats.map(([one, many, value]) => {
     const item = document.createElement("div");
     const strong = document.createElement("strong");
     const span = document.createElement("span");
     strong.textContent = Number(value).toLocaleString();
-    span.textContent = label;
+    span.textContent = Number(value) === 1 ? one : many;
     item.append(strong, span);
     return item;
   }));
@@ -1478,6 +1831,12 @@ function buildFlowGraph(payload) {
       count: 1,
       txHashes: link?.tx_hash ? [link.tx_hash] : [],
       token: link?.token || "",
+      // The contract travels with the token because the symbol may not exist:
+      // an unresolved token arrives as a placeholder, and a label that says
+      // "0.24975 token" names nothing a reader can look up. The contract is the
+      // one identifier that is always real.
+      contract_address: link?.contract_address || "",
+      asset_standard: link?.asset_standard || "",
     });
   };
 
@@ -1617,8 +1976,14 @@ function labelsByDefault(node) {
 function tokenLabelPlain(symbol, contract, assetStandard) {
   const value = String(symbol || "").trim();
   if (value && !looksPlaceholderToken(value)) return value;
+  // An unresolved token has no name to print. "0.24975 token" is the same word
+  // on every amount: it costs the width of a word and names nothing a reader can
+  // look up, and on this canvas the width is what decides whether the label fits
+  // at all. The amount is the fact; the token is named once, where the trace
+  // says which token it followed, and the contract is on the hover card. So the
+  // canvas prints the number alone rather than a placeholder word.
   const address = String(contract || "").trim();
-  if (address) return `contract ${shortAddress(address)}`;
+  if (address) return "";
   if (String(assetStandard || "").toUpperCase() === "NATIVE") return "native";
   return "token";
 }
@@ -1626,7 +1991,8 @@ function tokenLabelPlain(symbol, contract, assetStandard) {
 function edgeAmountText(edge) {
   const amount = Number(edge.amount ?? edge.value ?? 0);
   if (!amount) return "";
-  return `${formatAmount(amount)} ${tokenLabelPlain(edge.token, edge.contract_address, edge.asset_standard)}`;
+  const label = tokenLabelPlain(edge.token, edge.contract_address, edge.asset_standard);
+  return label ? `${formatAmount(amount)} ${label}` : formatAmount(amount);
 }
 
 // The default view drew roles and scores and no money at all, so the one number
@@ -1641,12 +2007,36 @@ function labelledEdges(edges, limit = 6) {
   return new Set(ranked.slice(0, limit).map((edge) => `${edge.source}|${edge.target}`));
 }
 
+// The canvas is not the place for the classifier's full vocabulary: "Swap
+// Router Candidate" is 21 characters of label running across whatever sits
+// beside the wallet. The short form is the word a reader uses out loud.
+function shortRole(role) {
+  const map = {
+    swap_router_candidate: "Router",
+    liquidity_pool_candidate: "Pool",
+    collector_wallet: "Collector",
+    dispersal_hub: "Dispersal hub",
+    exchange_candidate: "Exchange",
+    bridge_candidate: "Bridge",
+  };
+  return map[String(role)] || titleCase(String(role));
+}
+
 function nodeLabelText(node) {
   if (node.isBucket) return `${node.memberCount} wallets`;
   const address = shortAddress(node.rawId || node.id);
+  // A narrow canvas cannot fit the address, the role and the percentage, and
+  // dropping the whole label silently loses a wallet from the picture. The short
+  // form keeps every wallet named: who it is, without what it was labelled.
+  if (typeof chart !== "undefined" && chart && chart.clientWidth && chart.clientWidth < 380) {
+    if (node.isExit) return `exit hop \u00b7 ${address}`;
+    if (node.isRoot) return `root \u00b7 ${address}`;
+    if (node.rank) return `#${node.rank} ${address}`;
+    return address;
+  }
   // The role and the score are already computed for the tooltip; drawing them
   // is text on geometry that is already there.
-  const role = node.role ? ` \u00b7 ${titleCase(node.role)}` : "";
+  const role = node.role ? ` \u00b7 ${shortRole(node.role)}` : "";
   const risk = node.risk_score ? ` \u00b7 ${Math.round(node.risk_score * 100)}%` : "";
   if (node.isExit) return `exit hop \u00b7 ${address}${role}${risk}`;
   if (node.isRoot) return `root \u00b7 ${address}${role}${risk}`;
@@ -1669,6 +2059,21 @@ function placeDefaultLabels(selection, position) {
   const mandatory = (node) => Boolean(node.isRoot || node.isExit || node.rank === 1);
   const placed = [];
   const discs = Array.from(position.entries());
+  // The amount on a band is a label too, and it is drawn before these. A wallet
+  // label written across it makes both unreadable, and the band's own text is
+  // the number a reader came for.
+  const linkLabelBoxes = [];
+  const chartNode = typeof chart !== "undefined" && chart ? chart : null;
+  if (chartNode && chartNode.querySelectorAll) {
+    chartNode.querySelectorAll(".graph-link-label").forEach((element) => {
+      try {
+        const box = element.getBBox();
+        linkLabelBoxes.push({ left: box.x, right: box.x + box.width, top: box.y, bottom: box.y + box.height });
+      } catch (error) {
+        /* a label that cannot be measured is not worth failing a render over */
+      }
+    });
+  }
 
   const boxFor = (node, side, offset) => {
     const anchor = position.get(node.id);
@@ -1678,9 +2083,12 @@ function placeDefaultLabels(selection, position) {
     return { left, right: left + width, top: anchor.y - 8 + offset, bottom: anchor.y + 7 + offset };
   };
   const frame = chartSize().width;
+  const frameHeight = chartSize().height;
   const free = (box, node) =>
     box.left > 2 &&
     box.right < frame - 2 &&
+    box.top > 2 &&
+    box.bottom < frameHeight - 2 &&
     !placed.some(
       (other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top,
     ) &&
@@ -1691,6 +2099,9 @@ function placeDefaultLabels(selection, position) {
         box.right > point.x - point.r - 2 &&
         box.top < point.y + point.r + 2 &&
         box.bottom > point.y - point.r - 2,
+    ) &&
+    !linkLabelBoxes.some(
+      (other) => box.left < other.right + 2 && box.right > other.left - 2 && box.top < other.bottom + 2 && box.bottom > other.top - 2,
     );
 
   selection
@@ -1705,7 +2116,7 @@ function placeDefaultLabels(selection, position) {
       }
       node.labelText = label.text() || "";
       const sides = anchor.x > chartSize().width - 150 ? ["end", "start"] : ["start", "end"];
-      const offsets = [0, -13, 13, -26, 26];
+      const offsets = [0, -13, 13, -26, 26, -39, 39, -52, 52];
       let chosen = null;
       for (const side of sides) {
         for (const offset of offsets) {
@@ -1718,8 +2129,30 @@ function placeDefaultLabels(selection, position) {
         if (chosen) break;
       }
       if (!chosen && mandatory(node)) {
-        const side = sides[0];
-        chosen = { side, offset: 0, box: boxFor(node, side, 0) };
+        // A label that matters is kept even when every offset is taken, but it
+        // is kept inside the frame: running off the bottom edge loses the words
+        // entirely, which is worse than an overlap the reader can still read
+        // past. Offsets are tried in order and the first that fits vertically
+        // wins; if none does, the label is pulled up to the bottom edge.
+        let best = null;
+        for (const side of sides) {
+          for (const offset of offsets) {
+            const box = boxFor(node, side, offset);
+            const inside = box.left > 2 && box.right < frame - 2 && box.top > 2 && box.bottom < frameHeight - 2;
+            if (inside) {
+              best = { side, offset, box };
+              break;
+            }
+            if (best === null) best = { side, offset, box };
+          }
+          if (best && best.box.top > 2 && best.box.bottom < frameHeight - 2) break;
+        }
+        chosen = best || { side: sides[0], offset: 0, box: boxFor(node, sides[0], 0) };
+        const anchorY = anchor.y;
+        const maxOffset = frameHeight - 4 - (anchorY + 7);
+        const minOffset = 4 - (anchorY - 8);
+        chosen.offset = Math.min(Math.max(chosen.offset, minOffset), maxOffset);
+        chosen.box = boxFor(node, chosen.side, chosen.offset);
       }
       if (!chosen) {
         label.classed("is-shown", false);
@@ -1741,7 +2174,71 @@ function prefersReducedMotion() {
   return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 }
 
+/**
+ * What the numbers on the canvas are denominated in.
+ *
+ * The canvas prints amounts with no suffix, so the page has to say the unit
+ * somewhere, and it has to be the same words in all three places that mention it:
+ * under the canvas, in the trail sentence, and in the value rows. A token whose
+ * symbol did not resolve arrives as a TKN- placeholder, which is a debugging
+ * handle rather than a name, so the contract is what makes it identifiable.
+ */
+function amountUnitName(payload) {
+  const served = String(payload?.metadata?.amount_unit_name || "").trim();
+  if (served) {
+    let contract = "";
+    for (const link of payload?.links || []) {
+      if (link.contract_address) {
+        contract = String(link.contract_address);
+        break;
+      }
+    }
+    return { name: contract ? `${served} (${shortAddress(contract)})` : served, explained: false };
+  }
+  const symbol = String(payload?.trail?.token_symbol || payload?.conservation?.token_symbol || "").trim();
+  let contract = "";
+  for (const link of payload?.links || []) {
+    if (String(link.token || "").toLowerCase() === symbol.toLowerCase() && link.contract_address) {
+      contract = String(link.contract_address);
+      break;
+    }
+  }
+  const named = Boolean(symbol) && !looksPlaceholderToken(symbol);
+  if (named) {
+    return { name: contract ? `${symbol} (${shortAddress(contract)})` : symbol, explained: false };
+  }
+  if (!symbol && !contract) return { name: "", explained: false };
+  return {
+    name: `${symbol || "the token in this case"}${contract ? ` (${shortAddress(contract)})` : ""}`,
+    explained: true,
+  };
+}
+
+function renderChartUnit(payload) {
+  const line = document.querySelector("#chart-unit");
+  if (!line) return;
+  const unit = amountUnitName(payload);
+  // The server composes this sentence, because it is the one place that knows what
+  // the contract calls itself. The fallback covers a payload from an older build.
+  const fromServer = String(payload?.metadata?.amount_unit_line || "").trim();
+  // The server's line is shown even when the client could resolve no name. A case
+  // whose tokens all answer with no symbol has nothing to name, and the server's
+  // sentence is the only one that can say so: hiding it on the empty name left the
+  // caption silent on exactly the case that needed explaining.
+  if (!unit.name && !fromServer) {
+    line.hidden = true;
+    line.textContent = "";
+    return;
+  }
+  line.hidden = false;
+  line.textContent = fromServer
+    || (unit.explained ? `Amounts are in ${unit.name}, a token with no public symbol.` : `Amounts are in ${unit.name}.`);
+}
+
 function renderChart(rawPayload, options = {}) {
+  renderChartUnit(rawPayload);
+  // The tooltip names the token the same way the caption does.
+  state.amountUnitName = amountUnitName(rawPayload).name || "";
   if (!rawPayload?.nodes?.length || !rawPayload?.links?.length) {
     chart.className = "chart empty-state";
     chart.style.height = "";
@@ -1871,6 +2368,14 @@ function addFlowMarker(svg) {
 function renderNodeLink(graph, visible, animate) {
   state.sankeySummary = null;
   const visibleNodes = graph.nodes.filter((node) => visible.has(node.id));
+  // What this view draws, for the banner: the case has 78 links, this canvas has
+  // the ones whose two ends are both on it, and a sentence that mixes the two
+  // claims a picture the reader is not looking at.
+  state.drawnView = {
+    mode: "node-link",
+    wallets: visibleNodes.length,
+    links: graph.edges.filter((edge) => visible.has(edge.source) && visible.has(edge.target)).length,
+  };
   fitChartHeight(visibleNodes, Math.max(320, Math.floor(chart.getBoundingClientRect().width || 640)));
   const { width, height } = chartSize();
   const { svg, viewport } = resetSvg(width, height);
@@ -1919,11 +2424,16 @@ function renderNodeLink(graph, visible, animate) {
         fractions.set(`${edge.source}|${edge.target}`, stagger[index % stagger.length]);
       });
   });
+  // Largest amount first: when two labels compete for the same space, the one a
+  // reader most needs is the one that keeps its place.
+  const labelOrder = [...labelledEdgesList].sort(
+    (a, b) => Number(b.amount ?? b.value ?? 0) - Number(a.amount ?? a.value ?? 0),
+  );
   const edgeAmounts = viewport
     .append("g")
     .attr("class", "graph-edge-amounts")
     .selectAll("text")
-    .data(labelledEdgesList)
+    .data(labelOrder)
     .join("text")
     .attr("class", "graph-edge-amount")
     .attr("text-anchor", "middle")
@@ -1940,6 +2450,17 @@ function renderNodeLink(graph, visible, animate) {
       return from.y + (to.y - from.y) * f - 4;
     })
     .text(edgeAmountText);
+  // Where this label can move if it collides: off its own line, not off the graph.
+  edgeAmounts.each(function (edge) {
+    const from = position.get(edge.source);
+    const to = position.get(edge.target);
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const length = Math.hypot(dx, dy) || 1;
+    this.__perp = { x: -dy / length, y: dx / length };
+    this.__along = { x: dx, y: dy };
+    this.__base = { x: Number(this.getAttribute("x")), y: Number(this.getAttribute("y")) };
+  });
   placeLinkLabels(edgeAmounts);
 
 
@@ -2143,6 +2664,8 @@ function sankeyView(graph, visible) {
       count: edge.count || 1,
       txHashes: edge.txHashes ? [...edge.txHashes] : [],
       token: edge.token || "",
+      contract_address: edge.contract_address || "",
+      asset_standard: edge.asset_standard || "",
     });
   });
   const links = Array.from(linkMap.values()).map((link) => ({ ...link, value: sankeyScale(link.amount) }));
@@ -2226,6 +2749,7 @@ function renderSankey(graph, visible, animate) {
   const { width, height } = chartSize();
   const view = sankeyView(graph, visible);
   state.sankeySummary = view;
+  state.drawnView = { mode: "sankey", wallets: view.nodes.length, links: view.links.length };
 
   // Without a root in the forward flow there is nothing to lay out left to
   // right, so the node-link view draws the case instead.
@@ -2325,10 +2849,10 @@ function renderSankey(graph, visible, animate) {
     .attr("y", (item) => (item.y0 + item.y1) / 2)
     .attr("dy", "0.32em")
     .attr("text-anchor", "middle")
-    .text((item) => {
-      const token = item.token ? `${item.token} ` : "";
-      return `${token}${formatAmount(item.amount ?? item.value)}`;
-    });
+    .text((item) => assetText(item.token, item.asset_standard, item.amount ?? item.value, item.count));
+  // The band carries the same tooltip as a Node Link edge: the Sankey is the view
+  // a buyer opens second, and it told a different story about the same token.
+  linkLabels.append("title").text((item) => linkTooltip(item));
   placeLinkLabels(linkLabels);
 
   node.on("click", (event, item) => {
@@ -2359,36 +2883,128 @@ function renderSankey(graph, visible, animate) {
 function placeLinkLabels(selection) {
   // Two amounts printed over each other are two amounts nobody reads, and on a
   // graph the reader is meant to follow, that is the one place it must not
-  // happen. Boxes are measured after layout, in priority order (largest first,
-  // which is the order the data arrives in), and a label that would overlap one
-  // already placed is dropped: every line still carries its exact amount in its
-  // tooltip, and the legend says so.
+  // happen. Boxes are measured after the whole chart has laid out - node labels
+  // move after they are created, which is how an amount ended up printed inside
+  // one - and a label that collides moves along its own perpendicular, then
+  // along its edge, and only shrinks to 8px and finally marks the edge if no
+  // position fits. A dot is a promise of a number nobody on a phone can collect,
+  // so it is the last resort, not the first.
   const run = () => {
-    const PAD = 2;
+    const PAD = 5;
+    const PERP = [0, 7, -7, 12, -12, 17, -17, 22, -22, 27, -27];
+    // Along the edge is the move that clears a node: the circle sits at one end
+    // of a line that may be 200px long, so the search has to reach past a
+    // quarter of the way before it gives up and rings the edge.
+    const ALONG = [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4, 0.5, -0.5, 0.6, -0.6, 0.7, -0.7];
+    // A crowded phone canvas fits more numbers at 8px than at 10, and a small
+    // number in the right place beats a dot that promises one nobody can collect.
+    const SIZES = [10, 8, 7];
     const placed = [];
-    selection.nodes().forEach((node) => {
+    const svgRoot = selection.node() && selection.node().ownerSVGElement;
+    const viewBox = svgRoot && svgRoot.viewBox && svgRoot.viewBox.baseVal;
+    const bounds = {
+      width: (viewBox && viewBox.width) || (svgRoot && svgRoot.clientWidth) || 0,
+      height: (viewBox && viewBox.height) || (svgRoot && svgRoot.clientHeight) || 0,
+    };
+    const boxOf = (node) => {
       let box = null;
       try {
         box = node.getBBox();
       } catch (error) {
         box = null;
       }
-      if (!box) return;
-      const rect = {
+      if (!box || (!box.width && !box.height)) return null;
+      return {
         x: box.x - PAD,
         y: box.y - PAD,
         right: box.x + box.width + PAD,
         bottom: box.y + box.height + PAD,
       };
-      const collides = placed.some(
-        (other) =>
-          rect.x < other.right && rect.right > other.x && rect.y < other.bottom && rect.bottom > other.y,
+    };
+    // Node labels are drawn inside a group translated to the node, and they move
+    // after creation, so their own bounding box is in that group's coordinates.
+    // Translate it back into the canvas space the amounts live in.
+    if (svgRoot) {
+      svgRoot.querySelectorAll(".node-group").forEach((group) => {
+        const match = /translate\(([-\d.]+)[,\s]+([-\d.]+)\)/.exec(group.getAttribute("transform") || "");
+        const gx = match ? Number(match[1]) : 0;
+        const gy = match ? Number(match[2]) : 0;
+        // The dot itself, not only its label: a number drawn through a node reads
+        // as a node with a smudge on it, and the dot is 19px wide on the root.
+        // The drawn radius, not the attribute: the dot animates up from r=0, so a
+        // box measured a frame after the chart appears is a box of nothing. The
+        // datum is what the dot is on its way to being.
+        const datum = group.__data__ || {};
+        const radius = Number(datum.r) || 0;
+        if (radius > 0) {
+          const clear = radius + 2;
+          placed.push({
+            x: gx - clear,
+            y: gy - clear,
+            right: gx + clear,
+            bottom: gy + clear,
+          });
+        }
+        const label = group.querySelector(".node-label");
+        if (!label || !label.classList.contains("is-shown")) return;
+        const box = boxOf(label);
+        if (!box) return;
+        placed.push({
+          x: box.x + gx,
+          y: box.y + gy,
+          right: box.right + gx,
+          bottom: box.bottom + gy,
+        });
+      });
+    }
+    const collides = (rect) =>
+      placed.some(
+        (other) => rect.x < other.right && rect.right > other.x && rect.y < other.bottom && rect.bottom > other.y,
       );
-      if (collides) {
-        node.style.display = "none";
-        return;
+    const inside = (rect) =>
+      !bounds.width ||
+      !bounds.height ||
+      (rect.x >= 0 && rect.y >= 0 && rect.right <= bounds.width && rect.bottom <= bounds.height);
+    selection.nodes().forEach((node) => {
+      const base = node.__base || { x: Number(node.getAttribute("x")), y: Number(node.getAttribute("y")) };
+      const perp = node.__perp || { x: 0, y: -1 };
+      const along = node.__along || { x: 0, y: 0 };
+      node.style.display = "";
+      let fitted = false;
+      for (const size of SIZES) {
+        if (fitted) break;
+        node.style.fontSize = size === 10 ? "" : `${size}px`;
+        for (const shift of ALONG) {
+          if (fitted) break;
+          for (const offset of PERP) {
+            node.setAttribute("x", base.x + along.x * shift + perp.x * offset);
+            node.setAttribute("y", base.y + along.y * shift + perp.y * offset);
+            const rect = boxOf(node);
+            if (!rect) continue;
+            if (!collides(rect) && inside(rect)) {
+              placed.push(rect);
+              fitted = true;
+              break;
+            }
+          }
+        }
       }
-      placed.push(rect);
+      if (fitted) return;
+      node.style.fontSize = "";
+      node.setAttribute("x", base.x);
+      node.setAttribute("y", base.y);
+      node.style.display = "none";
+      const group = node.parentNode;
+      const key = `dot-${Math.round(base.x)}-${Math.round(base.y)}`;
+      if (group && !group.querySelector(`[data-edge-dot="${key}"]`)) {
+        const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        dot.setAttribute("class", "graph-edge-amount-dot");
+        dot.setAttribute("cx", base.x);
+        dot.setAttribute("cy", base.y);
+        dot.setAttribute("r", 2.4);
+        dot.setAttribute("data-edge-dot", key);
+        group.appendChild(dot);
+      }
     });
   };
   if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
@@ -2473,7 +3089,7 @@ function renderLegendOverlay() {
     <div class="legend-item legend-line"><span></span> ${
       state.mode === "sankey"
         ? "band width = square root of value moved, exact amount on hover"
-        : "width and opacity = value moved; the thinnest line is still drawn"
+        : "width and opacity = value moved; the thinnest line is still drawn; a dot on a line marks an amount shown on hover"
     }</div>
   `;
 
@@ -2541,10 +3157,62 @@ function chartSize() {
   };
 }
 
+/**
+ * True when every link in the case came out of one transaction.
+ *
+ * A window that holds a single transaction is the strongest thing this tool can
+ * say about a case: 78 links, two tokens and seven wallets, all read from one
+ * on-chain event rather than stitched together from a week of unrelated
+ * transfers. It also answers the question the graph raises by itself, which is why
+ * one hash appears on every edge.
+ */
+function singleTransaction(payload) {
+  const hashes = new Set();
+  for (const link of payload?.links || []) {
+    if (link.tx_hash) hashes.add(String(link.tx_hash));
+    if (hashes.size > 1) return null;
+  }
+  if (hashes.size !== 1) return null;
+  const [hash] = hashes;
+  // The transfers are the decoded events; the links are what the graph draws,
+  // because a transfer is drawn wallet to transaction to wallet. Saying "78
+  // transfer legs" when 45 transfers produced them is the kind of number that
+  // reads precise and is wrong.
+  const transfers = Number(payload?.metadata?.decoded_event_count) || 0;
+  return { hash, transfers, links: (payload?.links || []).length };
+}
+
+/**
+ * One amount, named for the asset that carried it.
+ *
+ * The canvas prints amounts with no suffix, but a band label and a tooltip have
+ * room for the name, and the name has to be the edge's own: a BSIDE band labelled
+ * with the fungible token the case is about is the same false label the value rows
+ * stopped printing. A non-fungible edge is counted in units.
+ */
+function assetText(token, standard, amount, count) {
+  const symbol = String(token || "");
+  const named = symbol && !looksPlaceholderToken(symbol) ? symbol : String(state.amountUnitName || "");
+  const units = /^(ERC721|TRC721)$/i.test(String(standard || ""));
+  if (units) {
+    return `${count || 1}${named ? ` ${named}` : ""} (ERC-721 units)`;
+  }
+  return `${formatAmount(amount)}${named ? ` ${named}` : ""}`;
+}
+
 function linkTooltip(edge) {
-  const tx = edge.txHashes?.length ? edge.txHashes.slice(0, 5).join("\n") : "";
-  const token = edge.token ? `${edge.token} ` : "";
-  return `${token}${formatAmount(edge.amount ?? edge.value)}\nTransfers: ${edge.count}${tx ? `\n${tx}` : ""}`;
+  // The name is the edge's own token, not the case's unit: an edge that carried
+  // BSIDE must not be labelled with the fungible token the case is about, which is
+  // the same mistake the value rows stopped making. A non-fungible edge is counted
+  // in units, never printed as an amount.
+  const amount = assetText(edge.token, edge.asset_standard, edge.amount ?? edge.value, edge.count);
+  // A hash on its own line says what it is: without the label it read as the
+  // token's contract, which it is not.
+  const tx = edge.txHashes?.length ? edge.txHashes.slice(0, 5).map((hash) => `Tx: ${hash}`).join("\n") : "";
+  const transfers = singleTransaction(state.payload)
+    ? `${edge.count} transfer${edge.count === 1 ? "" : "s"}, all in this one transaction`
+    : `Transfers: ${edge.count}`;
+  return `${amount}\n${transfers}${tx ? `\n${tx}` : ""}`;
 }
 
 function nodeTooltip(item) {
@@ -2598,6 +3266,15 @@ function buildExportPackage(payload) {
     // travels inside it: ml_risk.note carries the model's own words about what a
     // score is and is not, so the list can never arrive without them.
     ml_risk: payload.ml_risk,
+    // And so do the two things behind that ranking, which the file used to drop.
+    // value_read is what the decoder read per asset, and wallet_features is the
+    // per-wallet input each score was computed from; without them a reader can
+    // see the order and not check it. The methods page promises exactly this -
+    // the per-feature contributions behind each score are meant to be checkable -
+    // and a file that carries the judgement while withholding its inputs breaks
+    // that promise in the one artifact a buyer hands to someone else.
+    value_read: payload.value_read,
+    wallet_features: payload.wallet_features,
   };
 }
 
@@ -2630,6 +3307,34 @@ function buildReportHtml(payload) {
     ? `<p class="cut-notice"><b>Block window cut.</b> The request asked for blocks ${escapeHtml(String(requestedFrom))} - ${escapeHtml(String(requestedTo ?? metadata.to_block))}; this report read blocks ${escapeHtml(String(metadata.from_block))} - ${escapeHtml(String(metadata.to_block))} from the start of that range. Nothing outside the read range was fetched.</p>`
     : "";
 
+  // A trace the budget stopped is not reproducible and is not whole, and the
+  // coverage fields that say so live in a section a reader may never open. The
+  // document says it on page one, with the numbers it actually has: a partial
+  // report is allowed, a partial report that does not say so is not.
+  const coverage = payload.coverage || {};
+  const budgetCut =
+    Boolean(coverage.stopped_early) ||
+    (Number(coverage.blocks_not_read) > 0 && String(coverage.blocks_not_read_reason || "") === "budget");
+  const sentence = (text) => {
+    const clean = String(text || "").trim().replace(/\.?$/, ".");
+    return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : "";
+  };
+  const cutSentence =
+    sentence(coverage.window_cut_note) ||
+    `${Number(coverage.blocks_read_for_tokens) || 0} of the ${Number(coverage.blocks_requested) || 0} blocks requested were read.`;
+  const stopSentence = sentence(coverage.stopped_note);
+  // The floor sentence is added once, and not at all when the note already says
+  // it: the coverage note ends with it, and reading it twice makes the one
+  // sentence a reader must believe look like boilerplate.
+  const floorSentence = /floor/i.test(cutSentence + " " + stopSentence)
+    ? ""
+    : " Any total here is a floor rather than a whole.";
+  const partialNotice = budgetCut
+    ? `<p class="cut-notice"><b>Partial trace.</b> ${escapeHtml(cutSentence)}${
+        stopSentence ? ` ${escapeHtml(stopSentence)}` : ""
+      }${floorSentence}</p>`
+    : "";
+
   const transferCount = Number(metadata.decoded_event_count || 0);
   const hopBlock = ml && ml.exit_hop
     ? `<div class="hop">
@@ -2642,6 +3347,17 @@ function buildReportHtml(payload) {
     : transferCount === 0
       ? `<p class="muted">No transfers from this wallet appeared in the blocks read (${escapeHtml(String(metadata.from_block))} - ${escapeHtml(String(metadata.to_block))}), so there is no exit hop to report.</p>`
       : `<p class="muted">No exit hop: every transfer out of the traced wallet landed on an exchange or a contract.</p>`;
+
+  // The freeze fact belongs in the document. The page states it in the freeze
+  // block and the action list carries only the offer, so without this line the
+  // exported file - the copy a buyer keeps and forwards - would offer a letter
+  // without ever saying there is nowhere to send one on this case.
+  const exchangeRolesInCase = (report.protocol_roles || []).filter(
+    (role) => String(role.role || "") === "exchange_candidate",
+  );
+  const freezeLine = exchangeRolesInCase.length
+    ? `<p class="freeze-line">${escapeHtml(countText(exchangeRolesInCase.length, "exchange"))} received funds in this trace, so a freeze request can be addressed to ${agreeText(exchangeRolesInCase.length, "it", "them")}.</p>`
+    : '<p class="freeze-line">No exchange or custodian wallet was identified in this trace, so a freeze request has nowhere to go.</p>';
 
   // A case file that prints a Score / Band / Why it ranked table over an empty
   // list tells the reader to look at a ranking that was never produced. On a
@@ -2904,6 +3620,7 @@ function buildReportHtml(payload) {
       .rule-row { padding: 5px 0; border-bottom: 1px solid #e6e0d5;
         .cut-notice { border-left: 3px solid #b45309; padding: 8px 12px; margin: 12px 0; background: #fffbeb; }
         break-inside: avoid; page-break-inside: avoid; }
+      .freeze-line { margin: 8px 0 0; font-size: 10.5px; color: #2b2620; }
       @media print { body { background: #fff; padding: 0; } }
     </style>
   </head>
@@ -2916,6 +3633,7 @@ function buildReportHtml(payload) {
     ${report.plain_summary ? `<p class="plain-summary">${escapeHtml(report.plain_summary)}</p>` : ""}
     <p class="lede">${escapeHtml(report.summary || "")}</p>
     ${cutNotice}
+    ${partialNotice}
     <div class="meta">
       <span>Chain <b>${escapeHtml(metadata.chain || "")}</b></span>
       <span>Target <b>${escapeHtml(metadata.target || "")}</b></span>
@@ -2925,6 +3643,7 @@ function buildReportHtml(payload) {
 
     <h2>Where the money went</h2>
     ${hopBlock}
+    ${freezeLine}
     ${rankingSection}
 
     <h2>Dispersal candidates</h2>
@@ -2964,7 +3683,72 @@ function buildReportHtml(payload) {
 </html>`;
 }
 
+// The case file is a file. It used to open the browser's print dialog and leave
+// the buyer to find "Save as PDF" and name it themselves, which is not an export
+// and is not what a document handed to a lawyer should depend on.
+//
+// pdf-lib is fetched on the click and never on page load: a visitor who does not
+// export does not download it. The print view stays as the fallback for a browser
+// that refuses the download, so the worst case is the behaviour we already had.
+const PDF_LIB_SRC = "/static/vendor/pdf-lib.min.js";
+const CASE_FILE_SRC = "/static/case-file.js";
+let caseFileLoading = null;
+
+// The paid tier wraps this. Export is one of the things paid buys, so the gate is
+// a single function that returns true or false and can be replaced without
+// touching the builder.
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const tag = document.createElement("script");
+    tag.src = src;
+    tag.onload = () => resolve();
+    tag.onerror = () => reject(new Error(`Could not load ${src}`));
+    document.head.appendChild(tag);
+  });
+}
+
+function loadCaseFileBuilder() {
+  if (window.buildCaseFilePdf) return Promise.resolve(window.buildCaseFilePdf);
+  if (!caseFileLoading) {
+    caseFileLoading = loadScript(PDF_LIB_SRC)
+      .then(() => loadScript(CASE_FILE_SRC))
+      .then(() => window.buildCaseFilePdf)
+      .catch((error) => {
+        caseFileLoading = null;
+        throw error;
+      });
+  }
+  return caseFileLoading;
+}
+
 function exportPdf(payload) {
+  // No tier check: the pricing page lists PDF and JSON export on the free tier
+  // and on every paid one, so export is not the differentiator. Depth, case count
+  // and keeping the case are. A gate here made the page a promise the app broke.
+  setStatus("Building the case file...");
+  loadCaseFileBuilder()
+    .then((build) => build(payload))
+    .then((bytes) => {
+      const blob = new Blob([bytes], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${reportFileName(payload)}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      setStatus(`Case file downloaded: ${reportFileName(payload)}.pdf`);
+    })
+    .catch((error) => {
+      // The download path failed: hand the buyer the document the old way rather
+      // than a dead button, and say which happened.
+      setStatus("Could not build the file, opening the print view instead", true);
+      printReport(payload);
+    });
+}
+
+function printReport(payload) {
   const printWindow = window.open("", "_blank", "width=900,height=1200");
   if (!printWindow) {
     setStatus("Popup blocked", true);
@@ -3452,6 +4236,28 @@ function hideGraphPopup() {
   graphPopup.classList.add("hidden");
 }
 
+// A trace can run for a minute and a half, and the page used to sit on one
+// unchanging word for all of it: nothing on screen said whether it had been four
+// seconds or forty, so a working trace and a hung one looked the same. The pill
+// now counts up while the request is in flight.
+let elapsedTimer = null;
+
+function startElapsed() {
+  stopElapsed();
+  const started = Date.now();
+  elapsedTimer = window.setInterval(() => {
+    const seconds = Math.round((Date.now() - started) / 1000);
+    setStatus(`Tracing, ${seconds}s`);
+  }, 1000);
+}
+
+function stopElapsed() {
+  if (elapsedTimer) {
+    window.clearInterval(elapsedTimer);
+    elapsedTimer = null;
+  }
+}
+
 function setStatus(text, isError = false) {
   // The header carries no idle badge: it appears only while something is
   // happening. An error is not "something happening" - it is a sentence the
@@ -3758,3 +4564,8 @@ window.addEventListener("keydown", (event) => {
   ownerToggle.setAttribute("aria-expanded", "true");
   ownerKey.focus();
 });
+
+// A saved case can be opened by link, and a trace run before signing in is
+// saved on return. Both run once the page is up; neither blocks the tracer.
+openCaseFromUrl();
+resumePendingCase();

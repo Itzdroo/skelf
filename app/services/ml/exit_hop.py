@@ -44,9 +44,24 @@ def resolve_exit_hop(
     )
 
     skipped: list[str] = []
+    # The order is the chain's order, and it is total. Two transfers in one block
+    # carry their own log indexes, which are unique inside a transaction but not
+    # across transactions - and a native row's index is synthesised, so it can
+    # collide with a token row's. Ordering on (block, log index) alone left the
+    # first hop to whichever read answered first: on the WazirX case the exit hop
+    # was a GNO transfer in one run and 15,298 ETH in another, same address, and a
+    # report that names a different asset each time cannot be defended. The
+    # transaction hash is the tie-break that makes the same input give the same
+    # answer, and the asset standard after it for rows inside one transaction.
     outgoing = sorted(
         (event for event in events if event.from_address.lower() == target_key),
-        key=lambda event: (event.block_number, event.log_index),
+        key=lambda event: (
+            event.block_number,
+            event.tx_hash.lower(),
+            event.log_index,
+            str(event.asset_standard or ""),
+            event.to_address.lower(),
+        ),
     )
     for event in outgoing:
         recipient = event.to_address.lower()

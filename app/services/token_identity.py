@@ -313,6 +313,11 @@ class TokenFacts:
     address: str
     is_contract: bool = True
     symbol: str | None = None
+    # Why there is no symbol, when there is none: "none" means the contract
+    # answered and reports no ticker, "unavailable" means the read itself failed.
+    # The checker used to print the failure wording for both, so a token that is
+    # simply untickered read as broken or as a tool that had failed.
+    symbol_status: str = "none"
     name: str | None = None
     decimals: int | None = None
     total_supply: str | None = None
@@ -690,13 +695,27 @@ def assess(facts: TokenFacts) -> TokenVerdict:
 
     if not facts.symbol:
         signals.append(SIGNAL_UNREADABLE)
+        if str(getattr(facts, "symbol_status", "none")) == "unavailable":
+            return TokenVerdict(
+                verdict=VERDICT_UNVERIFIED,
+                headline="Symbol could not be retrieved",
+                reason=(
+                    "The provider could not be asked for this contract's symbol, so this is a "
+                    "statement about the read and not about the contract. Nothing here says the "
+                    "token is safe or unsafe; run the check again."
+                ),
+                characters=characters,
+                evidence=tuple(evidence),
+                signals=tuple(signals),
+                notes=tuple(notes),
+            )
         return TokenVerdict(
             verdict=VERDICT_UNVERIFIED,
-            headline="Symbol could not be read",
+            headline="No symbol reported",
             reason=(
-                "The contract did not return a symbol, so there is nothing to compare with the "
-                "protected list. A token that cannot report its own ticker is not a token a "
-                "buyer can check by name."
+                "The contract reports no symbol. That is legal for a token and it is not a "
+                "failure: there is simply no ticker to compare with the protected list. Judge it "
+                "by its address and its name, not by a ticker it does not have."
             ),
             characters=characters,
             evidence=tuple(evidence),

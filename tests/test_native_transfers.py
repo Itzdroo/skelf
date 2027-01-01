@@ -39,6 +39,7 @@ from app.services.web3_client import TRANSFER_TOPIC
 from app.services.wallet_history import (
     ALCHEMY_SOURCE,
     BLOCKSCOUT_SOURCE,
+    HISTORY_COMPLETE,
     HISTORY_PAGE_CAP,
     HISTORY_READ_ERROR,
 )
@@ -351,7 +352,13 @@ def test_a_wallet_that_sends_eth_gets_an_exit_hop(tmp_path, monkeypatch) -> None
     assert hop.address.lower() == thief
     assert hop.amount == 5.0
     assert hop.asset_standard == NATIVE_STANDARD
-    assert payload.report.highlights[0].startswith(f"Funds first left the traced wallet to {thief}")
+    # The hop is named by address and block, and what left for it is reported per
+    # asset: the first transfer out is not the case, so the amount that matters is
+    # the one that left for this destination, not the one that happened to be first.
+    lead = payload.report.highlights[0]
+    assert lead.startswith(f"Funds first left the traced wallet for {thief} at block ")
+    assert "that destination received 5 ETH from the traced wallet" in lead
+    assert "ETH here is the chain's own coin rather than a token" in lead
     assert "the chain's own coin rather than a token" in payload.report.highlights[0]
     # One hop past the thief is in the case even though only one level was read:
     # the thief's own transfers are what show where the money went next.
@@ -874,8 +881,8 @@ def test_a_refused_native_read_does_not_deny_the_transfers_it_found() -> None:
     refused_and_empty = native_warning(status=HISTORY_READ_ERROR, raw_logs=0, requested_from=1, native_to=5)
     assert "No token transfers in this window" in refused_and_empty
 
-    quiet_native_with_transfers = native_warning(status="ok", raw_logs=88, requested_from=1, native_to=5)
+    quiet_native_with_transfers = native_warning(status=HISTORY_COMPLETE, raw_logs=88, requested_from=1, native_to=5)
     assert "token transfers above are the case" in quiet_native_with_transfers
 
-    quiet_both = native_warning(status="ok", raw_logs=0, requested_from=1, native_to=5)
+    quiet_both = native_warning(status=HISTORY_COMPLETE, raw_logs=0, requested_from=1, native_to=5)
     assert "No token transfers and no native ETH movements" in quiet_both

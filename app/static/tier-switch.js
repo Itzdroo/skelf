@@ -15,21 +15,38 @@ const TIER_NAMES = {
 const form = document.getElementById("tier-switch-form");
 const status = document.getElementById("request-status");
 const signIn = document.getElementById("request-signin");
-const tierInput = document.getElementById("request-tier");
-const tierName = document.getElementById("request-tier-name");
+const tierNote = document.getElementById("request-tier-note");
 const emailInput = document.getElementById("request-email");
 const result = document.getElementById("request-result");
 
+function chosenTier() {
+  const checked = document.querySelector('input[name="tier"]:checked');
+  return checked ? checked.value : "case-pass";
+}
+
 function chooseTier(tier) {
-  if (!tier || !TIER_NAMES[tier]) return;
-  if (tierInput) tierInput.value = tier;
-  if (tierName) tierName.textContent = TIER_NAMES[tier];
+  if (!tier) return;
+  const radio = document.getElementById(`request-tier-${tier}`);
+  if (radio) radio.checked = true;
+  if (tierNote) tierNote.hidden = tier !== "free";
   const panel = document.getElementById("request-beta");
   if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 document.querySelectorAll("[data-request-tier]").forEach((button) => {
   button.addEventListener("click", () => chooseTier(button.dataset.requestTier));
+});
+
+// Free is on the list because it is a tier, but it is not something to ask for:
+// the button stays disabled while it is chosen, so nobody submits a request for
+// the tier they already have.
+document.querySelectorAll('input[name="tier"]').forEach((radio) => {
+  radio.addEventListener("change", () => {
+    const free = chosenTier() === "free";
+    if (tierNote) tierNote.hidden = !free;
+    const submit = form ? form.querySelector("button[type=submit]") : null;
+    if (submit) submit.disabled = free;
+  });
 });
 
 
@@ -104,7 +121,7 @@ if (form) {
     const button = form.querySelector("button[type=submit]");
     if (button) button.disabled = true;
     const body = {
-      tier: tierInput ? tierInput.value : "case-pass",
+      tier: chosenTier(),
       name: (document.getElementById("request-name") || {}).value || "",
       organisation: (document.getElementById("request-organisation") || {}).value || "",
       case_note: (document.getElementById("request-case") || {}).value || "",

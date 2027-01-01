@@ -73,6 +73,13 @@ code,
   justify-content: space-between;
   gap: 24px;
   padding: 26px 28px 20px;
+  /* The status pill lives here, and a trace can run for ninety seconds while the
+     reader is scrolled down to the graph: a counter that scrolls out of view is a
+     counter nobody sees. */
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--card-flat);
 }
 
 .brand h1 {
@@ -725,10 +732,17 @@ html[data-theme="editorial"] .owner-panel {
 .graph-link-label {
   font-family: var(--font-mono);
   font-size: 10px;
-  fill: var(--text, #1a1a1a);
+  /* The fallbacks here were a light theme's: a dark number filled with the dark
+     theme's ink, haloed in white that never applied, with its own band running
+     through it. An amount nobody can read is a defect, not a layout preference,
+     so the halo is the canvas colour and it is thick enough to break the line. */
+  fill: var(--ink);
   paint-order: stroke;
-  stroke: var(--bg, #fff);
-  stroke-width: 3px;
+  /* --card is a gradient, so it is not a colour an SVG stroke can take: the
+     declaration was invalid and the halo never applied. --card-flat is the
+     same surface as a solid, which is what a halo needs to be. */
+  stroke: var(--card-flat);
+  stroke-width: 4px;
   stroke-linejoin: round;
   pointer-events: none;
 }
@@ -818,6 +832,24 @@ html[data-theme="editorial"] .owner-panel {
   color: var(--accent);
 }
 
+/* The signed-in twin of the sign-in link: same weight, same accent, but a
+   button because it acts on the page rather than navigating away from it. */
+.save-case-button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.save-case-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .login-signed-in {
   margin: 0 0 16px;
   font-size: 13px;
@@ -835,13 +867,30 @@ html[data-theme="editorial"] .owner-panel {
   cursor: pointer;
 }
 
+/* A label that could not be placed anywhere along its edge leaves this mark
+   instead of disappearing: an edge with no number reads as an edge with no
+   amount. The legend says what the dot means. */
+.graph-edge-amount-dot {
+  /* A ring rather than a speck: a filled dot at this size reads as a stray mark,
+     a hollow one reads as a marker that means something. */
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.2;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
 .graph-edge-amount {
   font-size: 10px;
   font-weight: 600;
-  fill: var(--muted, #9aa4b2);
+  /* The same treatment as the band labels. This class kept the muted fill and a
+     black halo, so on a coloured band the number and its outline were both dark:
+     a block of ink with the edge running through it. */
+  fill: var(--ink);
   paint-order: stroke;
-  stroke: rgba(0, 0, 0, 0.6);
-  stroke-width: 3px;
+  stroke: var(--card-flat);
+  stroke-width: 4px;
+  stroke-linejoin: round;
   pointer-events: none;
 }
 
@@ -939,3 +988,155 @@ html[data-theme="editorial"] .owner-panel {
 .tier-terms { font-size: 14px; color: var(--ink); margin: 6px 0 0; }
 .tier-pay { font-size: 12px; color: var(--muted); margin: 6px 0 0; max-width: 62ch; }
 .tier-here { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin: 8px 0 0; }
+
+/* The address field shows about thirty of forty-two characters, so the tail of a
+   pasted address is hidden on the one field where a wrong value means a wrong
+   case. This line repeats both ends under the field rather than making the input
+   scroll, which would hide the head instead. */
+.field-full {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.field-full[hidden] {
+  display: none;
+}
+
+/* One line under the canvas saying what the numbers on it are denominated in.
+   The amounts themselves carry no suffix: on a narrow canvas the suffix is what
+   pushes a label off its edge, and the unit only has to be said once. */
+.chart-unit {
+  margin: 10px 2px 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+}
+.chart-unit[hidden] {
+  display: none;
+}
+
+/* The line under every page: pricing, terms and privacy. It had no rule at all,
+   so its links fell back to the browser's blue underline while every other link
+   in the product is ink or accent with no underline. It is the last thing on
+   every page, which is the wrong place to look unfinished. */
+.app-footer {
+  margin: 44px 0 0;
+  padding: 18px 2px 40px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.app-footer p { margin: 0; max-width: 62ch; }
+.app-footer a { color: var(--accent); text-decoration: none; }
+.app-footer a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+
+/* The header's sign-out is a button because it has to POST, and a button arrives
+   with the browser's own chrome. This makes it sit in the row exactly as the
+   links beside it do. */
+.topbar-button {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+}
+.topbar-button:disabled { opacity: 0.6; cursor: default; }
+
+/* The account's saved cases: one row each, the name opening it, the facts
+   quiet, and the delete at the end where a destructive control belongs. */
+.case-list { list-style: none; margin: 0; padding: 0; }
+.case-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.case-open { color: var(--accent); text-decoration: none; }
+.case-open:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.case-facts { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.case-delete {
+  margin-left: auto;
+  font: inherit;
+  font-size: 12px;
+  background: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 3px 10px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.case-delete:hover { color: var(--ink); border-color: var(--ink); }
+
+/* The one sentence a stranger reads first: what this is for, in their words,
+   before any of our vocabulary appears. */
+.page-hero {
+  max-width: 60ch;
+  margin: 26px auto 10px;
+  font-size: clamp(19px, 2.2vw, 25px);
+  line-height: 1.35;
+  font-weight: 600;
+  text-align: center;
+  color: var(--ink, #f5f7fa);
+}
+
+/* Where a judgement goes, on the saved case it belongs to. Plain on purpose: it
+   has to be usable tonight, not pretty. */
+.case-outcome {
+  width: 100%;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.case-outcome summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.case-outcome-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.case-outcome-fields input,
+.case-outcome-fields select,
+.case-outcome-fields textarea {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+
+.case-outcome-fields textarea {
+  flex: 1 1 100%;
+}
+
+.case-outcome-status {
+  color: var(--muted);
+}
+
+/* A band of wallets the model cannot separate: no order inside it, so the rows
+   lose their numbers and share one heading. */
+.rank-band-note {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 6px 0 2px;
+}
+
+.rank-tied .rank-index {
+  color: var(--muted);
+}

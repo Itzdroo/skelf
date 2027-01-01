@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "swerve-2026-12-28",
+      "name": "Swerve Finance swUSD StableSwap pool",
+      "chain": "ethereum",
+      "start": "0x329239599afb305da0a2ec69c58f8a6697f9f88d",
+      "from_block": 26728078,
+      "to_block": 26728078,
+      "max_depth": 2,
+      "reached": [
+        "0xb929c7215c0ec8ebad5fbf73b1da63bccfff1896"
+      ],
+      "known_intermediates": [
+        "0x206e3aa2bb8b340401ff3dd9d030b3727225ca37"
+      ],
+      "attack_tx": "0xe5f97a904ff73b805630692cf409c3f0f1029840479f2f866761c067fe1d6fb5",
+      "value_note": "attacker net ~37.75 ETH; ~60,314 stablecoin units drained from the pool",
+      "source": {
+        "publisher": "DeFiHackLabs (SunWeb3Sec), exploit reproduction",
+        "url": "https://github.com/SunWeb3Sec/DeFiHackLabs/blob/main/src/test/2026-12/Swerve_exp.sol",
+        "retrieved": "2026-12-31",
+        "states": "Attacker 0xb929c7215c0ec8ebad5fbf73b1da63bccfff1896; Attack Contract 0x206e3Aa2BB8B340401FF3Dd9d030b3727225CA37; Vulnerable Contract 0x329239599afb305da0a2ec69c58f8a6697f9f88d (Swerve swUSD StableSwap pool); Attack Tx 0xe5f97a904ff73b805630692cf409c3f0f1029840479f2f866761c067fe1d6fb5"
+      }
+    }
+  ]
+}

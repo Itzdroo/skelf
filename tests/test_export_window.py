@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-APP_JS = Path(__file__).resolve().parents[1] / "app" / "static" / "app.js"
+STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
+APP_JS = STATIC / "app.js"
 
 
 def source() -> str:
@@ -76,7 +77,10 @@ def test_the_trail_says_it_was_not_tested_when_nothing_was_read() -> None:
     """"The token carrying most of this case" implies there is one. On an empty
     window there is no token to name and no trail to test."""
 
-    text = source()
-    assert "it was not tested here: no transfer was read in this window" in text
-    # The sentence about a token still runs on a window that had transfers.
-    assert "The trail follows one token at a time. It followed ${followed}" in text
+    # The sentence moved into app/static/copy.js when the copy builders were made
+    # testable; tests/test_report_sentences.py now asserts what it says against a
+    # fixture payload rather than that the string exists in a file.
+    copy = (STATIC / "copy.js").read_text()
+    assert "it was not tested here" in copy
+    assert "no transfer was read in this" in copy
+    assert "The trail follows one token at a time. It followed ${followed}" in copy

@@ -1,5 +1,12 @@
 FROM python:3.12-slim
 
+# The commit is passed in at build time. Reading it only from the runtime
+# environment left /api/health reporting a build from twenty minutes earlier
+# while a newer one was serving, and tonight that cost a measurement: two answers
+# ninety seconds apart reported two different shas.
+ARG RENDER_GIT_COMMIT=""
+ENV RENDER_GIT_COMMIT=${RENDER_GIT_COMMIT}
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PERSISTENCE_PATH=/app/data/analyzer_cache.sqlite3

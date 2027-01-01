@@ -934,3 +934,113 @@ def test_a_retried_read_that_was_cut_at_the_cap_says_partial_not_complete() -> N
     assert note is not None
     assert "partial" in note and "truncated" in note
     assert "complete" not in note
+
+
+def test_a_fallback_read_is_served_from_the_cache_next_time(tmp_path: Path) -> None:
+    """The row a fallback read writes has to be the row the next read finds.
+
+    The lookup asked for the primary provider's key while the fallback stored
+    under "blockscout:eth+fallback:alchemy:eth", so every trace after a Blockscout
+    refusal paid the refusal, the two-second backoff and four Alchemy pages
+    again - about eight seconds per widened wallet, on every trace, forever.
+    """
+
+    from app.services.wallet_history import (
+        ALCHEMY_SOURCE,
+        BLOCKSCOUT_SOURCE,
+        HISTORY_READ_ERROR,
+        HistoryFetch,
+    )
+
+    asked = {"blockscout": 0, "alchemy": 0}
+
+    def blockscout(address, pages, base_url=None):
+        asked["blockscout"] += 1
+        return HistoryFetch(rows=[], source=BLOCKSCOUT_SOURCE, status=HISTORY_READ_ERROR)
+
+    def alchemy(address, pages, *, rpc_url, timeout=20.0):
+        asked["alchemy"] += 1
+        return HistoryFetch(rows=[blockscout_row("a")], source=ALCHEMY_SOURCE)
+
+    provider = WalletHistoryProvider(
+        WalletHistoryCache(tmp_path / "history.db"),
+        budget=HistoryBudget(pages=2),
+        fetcher=blockscout,
+        alchemy_rpc_url=ALCHEMY_URL,
+        alchemy_fetcher=alchemy,
+    )
+
+    first = provider.history_with_source("0xabc")
+    assert first.source == ALCHEMY_SOURCE
+    assert asked == {"blockscout": 1, "alchemy": 1}
+
+    second = provider.history_with_source("0xabc")
+    assert asked == {"blockscout": 1, "alchemy": 1}, (
+        "the second read went back to the providers instead of the row the first one wrote"
+    )
+    assert second.source == ALCHEMY_SOURCE
+    assert second.fallback_from == BLOCKSCOUT_SOURCE, (
+        "a cached stand-in has to keep saying which provider answered, or the report claims a source it did not use"
+    )
+    assert len(second.events) == 1
+
+
+def test_every_configured_fallback_is_looked_for_in_the_cache(tmp_path: Path) -> None:
+    """A stand-in is cached under its own name, so each name has to be asked for.
+
+    The first version of this fix asked only for Alchemy's key, which would have
+    left an Etherscan stand-in never read back - the same bug with the next
+    provider's name on it.
+    """
+
+    from app.services.wallet_history import ALCHEMY_SOURCE, ETHERSCAN_SOURCE
+
+    provider = WalletHistoryProvider(
+        WalletHistoryCache(tmp_path / "history.db"),
+        budget=HistoryBudget(pages=2),
+        alchemy_rpc_url=ALCHEMY_URL,
+        etherscan_api_key="key",
+    )
+
+    sources = provider.fallback_sources("ethereum")
+    assert sources == [ALCHEMY_SOURCE, ETHERSCAN_SOURCE], sources
+
+    bare = WalletHistoryProvider(WalletHistoryCache(tmp_path / "bare.db"), budget=HistoryBudget(pages=2))
+    assert bare.fallback_sources("ethereum") == []
+
+
+def test_the_history_cache_can_live_in_the_database(tmp_path: Path) -> None:
+    """On a deployment the rows must survive a restart, so they live in Postgres.
+
+    The instance disk on Render is thrown away on every restart and every idle
+    shutdown, so a cache in a file helped one visitor and nobody after them. The
+    file is still the default for tests and a local run.
+    """
+
+    from app.services.wallet_history import WalletHistoryCache
+
+    plain = WalletHistoryCache(tmp_path / "history.db")
+    assert plain.backend == "sqlite"
+
+    hosted = WalletHistoryCache(tmp_path / "unused.db", database_url="postgres://user:pw@host/db")
+    assert hosted.backend == "postgres"
+    assert hosted.database_url is not None and hosted.database_url.startswith("postgresql://"), (
+        "the postgres:// form has to be rewritten, or the driver refuses it"
+    )
+    assert not (tmp_path / "unused.db").exists(), "a hosted cache should not create a local file"
+
+
+def test_a_database_that_will_not_answer_misses_rather_than_failing_the_trace(tmp_path: Path) -> None:
+    """A trace that works slowly beats a trace that does not run."""
+
+    from app.services.wallet_history import WalletHistoryCache
+
+    cache = WalletHistoryCache(tmp_path / "unused.db", database_url="postgresql://user:pw@127.0.0.1:1/db")
+
+    def explode():
+        raise RuntimeError("no route to database")
+
+    cache._postgres = explode  # type: ignore[assignment]
+    assert cache.get("0xabc", "ethereum", 2, "blockscout:eth") is None
+    cache.put("0xabc", "ethereum", 2, [], "blockscout:eth", "complete")  # must not raise
+    assert cache.count() == 0

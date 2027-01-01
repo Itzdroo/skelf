@@ -27,11 +27,15 @@ from typing import Any
 
 from app.services.cases import CaseStore
 from app.services.complaint import ExchangeRegistry
-from app.services.conservation import build_conservation, dominant_token, wallet_flows, wallets_needing_opening_balance
+from app.services.conservation import asset_display_name, build_conservation, dominant_token, wallet_flows, wallets_needing_opening_balance
+from app.services.reporting import amount_unit_line as amount_unit_line_for
+from app.services.reporting import graph_dust_note as graph_dust_note_for
+from app.services.admission import admit
 from app.services.attribution import DEFAULT_DUST_THRESHOLD, build_trail
 from app.services.coverage import build_coverage
 from app.services.plain_summary import build_plain_summary
 from app.services.entity_labels import annotate_assessment, annotate_candidates, annotate_graph, attribution_highlights
+from app.services.walk_jobs import WalkJobStore
 from app.services.watchlist import WatchlistStore
 from app.services.decoder import TransferDecoder
 from app.services.etherscan import EtherscanClient
@@ -39,7 +43,8 @@ from app.services.feature_store import FeatureStore
 from app.services.graph_builder import GraphConstructionFactory
 from app.services.heuristics import ForensicsHeuristicsEngine
 from app.services.ml import MlRiskEngine, ranking_supported
-from app.services.native_transfers import NativeTransferCache, NativeTransferProvider
+from app.services.native_transfers import ChainNativeProvider, NativeTransferCache, NativeTransferProvider
+from app.services.tron_native import TronNativeProvider
 from app.services.wallet_history import HistoryBudget, WalletHistoryCache, WalletHistoryProvider
 from app.services.ingestion import IngestionEngine
 from app.services.persistence import AnalysisCache, provider_fingerprint
@@ -52,8 +57,98 @@ from app.services.plain_text import agree, count
 
 logger = logging.getLogger(__name__)
 
+# Above this many logs, decoding is prioritised by transfer value rather than by
+# block order: a 675-log window decodes in about a minute on a free provider, and
+# a budget cut in block order leaves a case that read everything and shows the
+# cheapest transfers.
+DECODE_PRIORITY_THRESHOLD = 200
 
-def exit_hop_highlight(hop, *, ranking_available: bool = True, native: bool = False) -> str:
+
+def _decode_priority(log: dict[str, Any], root: str) -> tuple[int, int]:
+    """What to decode first when the budget cannot cover every log.
+
+    The root's own transfers come first, always, because they are what the exit
+    hop is chosen from: order them by value and a cut keeps the big transfers and
+    drops a small early one, which moves the exit hop from one asset to another
+    between runs of the same case - measured on WazirX, where a 4.1 GNO transfer
+    at block 20331573 and a 15,298 ETH transfer at 20331578 took turns being named.
+    Everything else is decoded largest first, so a cut keeps the money.
+    """
+
+    root_key = str(root).lower()
+    topics = log.get("topics") or []
+    neighbours = []
+    for topic in topics[1:3]:
+        text = str(topic).removeprefix("0x")
+        if len(text) == 64:
+            neighbours.append("0x" + text[-40:].lower())
+    return (0 if root_key in neighbours else 1, -_transfer_value_of(log))
+
+
+def _transfer_value_of(log: dict[str, Any]) -> int:
+    try:
+        return int(str(log.get("data", "0x0")), 16)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _asset_total(value: float) -> str:
+    """An amount a reader can check at a glance: no exponent, no false precision."""
+
+    if abs(value) >= 1000:
+        return f"{value:,.0f}"
+    return f"{value:,.6g}"
+
+
+def _hop_totals(events, *, target: str, destination: str) -> dict:
+    """What left the traced wallet for this destination inside the window.
+
+    Per asset, in the asset's own units, because this repository carries no price
+    source: comparing a GNO amount with a SHIB amount would be comparing units.
+
+    Two facts are picked out of it. The largest by token amount is what a reader
+    recognises as the money that left - on WazirX, 5.43 trillion SHIB against a
+    published 5.43 trillion - and the sentence says "by token amount" rather than
+    implying a value comparison it cannot make. The most transferred is the asset
+    the window is mostly made of, which is a different and also useful fact.
+
+    Neither is `dominant_token`: that counts transfers across the whole case and
+    breaks ties arbitrarily, so on a window with two hundred single-transfer
+    assets it returns whichever tie it met first. Here the set is only what the
+    traced wallet sent to one destination, so an airdrop cannot inflate it - an
+    airdrop arrives, it is not paid out by the victim.
+    """
+
+    totals: dict[str, list[float]] = {}
+    target_key = str(target).lower()
+    destination_key = str(destination).lower()
+    for event in events:
+        if event.from_address.lower() != target_key or event.to_address.lower() != destination_key:
+            continue
+        row = totals.setdefault(event.token_symbol or "?", [0.0, 0])
+        row[0] += float(event.amount)
+        row[1] += 1
+    if not totals:
+        return {"assets": 0, "transfers": 0, "largest": None, "most_transferred": None}
+    largest = max(totals.items(), key=lambda item: (item[1][0], item[0]))
+    most = max(totals.items(), key=lambda item: (item[1][1], item[1][0], item[0]))
+    return {
+        "assets": len(totals),
+        "transfers": int(sum(values[1] for values in totals.values())),
+        "largest": (largest[0], largest[1][0], int(largest[1][1])),
+        "most_transferred": (most[0], most[1][0], int(most[1][1])),
+    }
+
+
+def exit_hop_highlight(
+    hop,
+    *,
+    ranking_available: bool = True,
+    native: bool = False,
+    events=None,
+    target: str = "",
+    dominant: str = "",
+) -> str:
     """The first highlight: where the funds went first, and what the two lists are.
 
     The two lists start from different places. The value list measures hops
@@ -66,6 +161,12 @@ def exit_hop_highlight(hop, *, ranking_available: bool = True, native: bool = Fa
 
     On a chain the model does not rank there is no second list, so the pointer
     goes to what the case does carry: the rule findings and the exit hop.
+
+    The hop itself is a structural fact - the first destination that is not
+    infrastructure - and it is named by address and block. What left for it is
+    reported per asset, because the first transfer out is not the case: on
+    WazirX the first was 4.1 GNO while the drain was 5.43 trillion SHIB, and a
+    sentence leading with the GNO made a $235M theft read as a rounding error.
     """
 
     where = (
@@ -75,11 +176,50 @@ def exit_hop_highlight(hop, *, ranking_available: bool = True, native: bool = Fa
         else "On this chain the report ranks nothing, so read the rule findings and the exit hop."
     )
     coin = f"{hop.token_symbol}, the chain's own coin rather than a token" if native else hop.token_symbol
-    lead = (
-        f"Funds first left the traced wallet to {hop.address} at block {hop.block_number} "
-        f"({hop.amount:g} {coin}). The value list below is in value order, "
-        "with hops counted from the traced wallet"
-    )
+    # An ERC-721 "amount" is a count of tokens, not a sum of money: the exit-hop
+    # block on the same page says so, and this sentence used to call it funds.
+    standard = str(getattr(hop, "asset_standard", "") or "").upper()
+    totals = _hop_totals(events, target=target, destination=hop.address) if events else {}
+    if standard in {"ERC721", "TRC721"}:
+        lead = (
+            f"The first asset out left the traced wallet to {hop.address} at block {hop.block_number} "
+            f"({hop.amount:g} {coin}). It is one unit of a non-fungible token, not a sum of money. "
+            "The value list below is in value order, with hops counted from the traced wallet"
+        )
+    elif totals and totals["largest"]:
+        # The hop is the structural fact; the number beside it is the largest
+        # amount that left for it, named as an amount and not as a value, then how
+        # many other assets there were. Listing the assets alphabetically made a
+        # two-hundred-million-dollar theft read as a column of dust, and put the
+        # one figure a buyer checks inside "and 194 other assets".
+        symbol, amount, count = totals["largest"]
+        others = totals["assets"] - 1
+        tail = f", and {others} other asset{'s' if others != 1 else ''}" if others else ""
+        most_symbol, most_amount, most_count = totals["most_transferred"]
+        busiest = ""
+        if most_symbol != symbol and most_count > 1:
+            busiest = (
+                f" The most transferred was {most_symbol}, in {most_count} transfers"
+                f" ({_asset_total(most_amount)} {most_symbol} in all)."
+            )
+        lead = (
+            f"Funds first left the traced wallet for {hop.address} at block {hop.block_number}. Inside "
+            f"this window that destination received {_asset_total(amount)} {symbol} from the traced wallet, "
+            f"the largest amount that left for it{tail}. Amounts are in each asset's own units"
+            + (
+                f"; {symbol} here is the chain's own coin rather than a token"
+                if native and symbol == hop.token_symbol
+                else ""
+            )
+            + f".{busiest} "
+            "The value list below is in value order, with hops counted from the traced wallet"
+        )
+    else:
+        lead = (
+            f"Funds first left the traced wallet to {hop.address} at block {hop.block_number} "
+            f"({hop.amount:g} {coin}). The value list below is in value order, "
+            "with hops counted from the traced wallet"
+        )
     return f"{lead}, {where}" if ranking_available else f"{lead}. {where}"
 
 
@@ -134,8 +274,24 @@ class AnalysisBudget:
     sentence they can act on.
     """
 
-    def __init__(self, seconds: float) -> None:
+    def __init__(
+        self,
+        seconds: float,
+        *,
+        max_logs: int | None = None,
+        max_addresses: int | None = None,
+    ) -> None:
         self.seconds = float(seconds)
+        # Work the trace may do, counted in the things it reads rather than in
+        # seconds. A cut by wall clock depends on how busy the provider was, so
+        # the same window came out as 134, 57 and 66 nodes on three runs. A cut
+        # by logs and addresses is a function of the window and the chain, so the
+        # same window reads the same slice every time, and a partial answer is
+        # reproducible instead of random.
+        self.max_logs = max_logs
+        self.max_addresses = max_addresses
+        self.logs_read = 0
+        self.addresses_read = 0
         self.started = time.monotonic()
         # Set by a walk that stopped itself inside the budget: which budget ran
         # out and what it covered. Empty when the trace finished.
@@ -159,6 +315,29 @@ class AnalysisBudget:
     def remaining(self) -> float:
         return self.seconds - self.elapsed
 
+    def set_work(self, *, logs: int | None = None, addresses: int | None = None) -> None:
+        """Record the work done so far. Monotone, so a later stage cannot undo it."""
+
+        if logs is not None:
+            self.logs_read = max(self.logs_read, int(logs))
+        if addresses is not None:
+            self.addresses_read = max(self.addresses_read, int(addresses))
+
+    @property
+    def exhausted(self) -> bool:
+        """Whether the trace has spent its work budget.
+
+        This is the question the walk asks instead of ``expired``: it is a fact
+        about the window and the chain, not about the provider's mood, so the
+        same case stops in the same place on every run.
+        """
+
+        if self.max_logs is not None and self.logs_read >= int(self.max_logs):
+            return True
+        if self.max_addresses is not None and self.addresses_read >= int(self.max_addresses):
+            return True
+        return False
+
     @property
     def expired(self) -> bool:
         """Whether the budget is spent, as a question rather than an exception.
@@ -176,9 +355,11 @@ class AnalysisBudget:
         if self.stopped_reason:
             # The walk already stopped itself and kept what it read. Raising now
             # would throw that away and hand the reader the nothing this guard
-            # exists to avoid, so the rest of the report is allowed a grace
-            # period to be built from the partial trace - and no more.
-            if self.elapsed <= self.seconds * 1.25:
+            # exists to avoid, so the rest of the report is built from the partial
+            # trace. The grace is a fixed slice rather than a fraction, because a
+            # short budget multiplied by a quarter is no time at all: a 30-second
+            # case with a partial in hand had 7 seconds to finish the report.
+            if self.elapsed <= self.seconds + 45:
                 return
         raise AnalysisTimeoutError(
             f"The trace passed its {int(self.seconds)}-second budget at {stage} and was stopped. "
@@ -240,17 +421,11 @@ def estimate_root_load(
         except AnalyzerError:
             is_contract_root = False
         if is_contract_root and blocks > contract_root_max_blocks:
-            raise AnalysisTooLargeError(
-                f"This root is a contract, and a contract's activity grows with the window: {blocks} blocks "
-                f"is past the {contract_root_max_blocks} a single trace can read. Narrow the block window to "
-                f"{contract_root_max_blocks} blocks or fewer, or start from the wallet that received the funds.",
-                details={
-                    "chain": chain,
-                    "target": target,
-                    "blocks": blocks,
-                    "contract_root_max_blocks": contract_root_max_blocks,
-                },
-            )
+            # A contract root's window is bounded, and the bound used to be a
+            # refusal: the reader was told to narrow it themselves and given
+            # nothing. The window it can read is knowable, so it is read and the
+            # cut is stated.
+            return contract_root_max_blocks
     # One block is a sample of a window, and a quiet block is a lie: the first
     # WETH window looked empty because the block sampled happened to carry
     # nothing for it, while the walk behind it still took minutes. Read both
@@ -334,22 +509,16 @@ def estimate_root_load(
         "budget_logs": budget_logs,
         "budget_addresses": budget_addresses,
     }
-    if estimated_seconds > seconds_budget:
-        raise AnalysisTooLargeError(
-            f"This case is too large for one trace in {seconds_budget:.0f} seconds: "
-            f"{len(counterparties)} address(es) in a single block across {blocks} blocks at depth {hops} "
-            f"is about {estimated_calls:,} provider calls at {per_call:.2f}s each. Narrow the block window "
-            f"to {blocks_that_fit} blocks or fewer, or lower the trace depth, and it will fit.",
-            details=details,
-        )
-    raise AnalysisTooLargeError(
-        f"This root is too large for one trace: one block of the window holds {probe} transfer(s) "
-        f"across {len(counterparties)} address(es), so the {blocks}-block window is about {estimate:,} "
-        f"transfer(s) and {estimate_addresses:,} address reads against a budget of {budget_logs:,} "
-        f"and {budget_addresses:,}. Narrow the block window, lower the trace depth, or start from the "
-        "wallet that received the funds.",
-        details=details,
-    )
+    # Nothing above fits, so the question changes from "does this window fit" to
+    # "how much of it does". The window that fits is returned and the caller reads
+    # that much and says where it stopped: a case that returns the part it could
+    # read is worth more than a refusal that returns nothing, and the estimate is
+    # still what stops a busy contract from holding the instance.
+    by_logs = budget_logs // max(1, probe)
+    by_addresses = budget_addresses // max(1, len(counterparties))
+    by_seconds = int(seconds_budget / max(per_block_seconds, 0.001))
+    fits = max(1, min(blocks, by_logs, by_addresses, by_seconds))
+    return fits if fits < blocks else None
 
 
 def _neighbors(log: dict[str, Any]) -> list[str]:
@@ -393,7 +562,12 @@ def value_read_rows(events) -> list[ValueReadRow]:
         row[0] += 1
         row[1] += float(event.amount)
     return [
-        ValueReadRow(token_symbol=symbol, asset_standard=standard, transfer_count=int(values[0]), amount=round(values[1], 6))
+        ValueReadRow(
+            token_symbol=asset_display_name(symbol, events),
+            asset_standard=standard,
+            transfer_count=int(values[0]),
+            amount=round(values[1], 6),
+        )
         for (symbol, standard), values in sorted(rows.items(), key=lambda item: item[1][1], reverse=True)
     ]
 
@@ -417,7 +591,13 @@ class FlowAnalyzer:
             self.cache.backend,
             bool(settings.database_url),
         )
-        self.cases = CaseStore(settings.persistence_path)
+        # Cases go to the configured database when there is one. A saved case on
+        # an ephemeral disk does not survive the next deploy, and two cases were
+        # saved and gone within minutes tonight.
+        self.cases = CaseStore(settings.persistence_path, database_url=settings.database_url)
+        logger.info("case_store_backend=%s", self.cases.backend)
+        # The cursor for a batched walk, in the same file as the case store.
+        self.walk_jobs = WalkJobStore(settings.persistence_path)
         self.watchlist = WatchlistStore(settings.persistence_path)
         self.exchange_registry = ExchangeRegistry(
             Path(os.getenv("EXCHANGE_REGISTRY_PATH", str(APP_DIR / "data" / "exchanges.json")))
@@ -429,7 +609,13 @@ class FlowAnalyzer:
         self.feature_store = FeatureStore(self.heuristics)
         self.ml_risk = MlRiskEngine()
         self.wallet_history = WalletHistoryProvider(
-            WalletHistoryCache(APP_DIR.parent / "data" / "wallet_history.sqlite3"),
+            # The database URL when the deployment has one, so the history rows
+            # survive a restart the way the analysis cache's do; the SQLite file
+            # otherwise, which is what tests and a local run use.
+            WalletHistoryCache(
+                APP_DIR.parent / "data" / "wallet_history.sqlite3",
+                database_url=getattr(self.settings, "database_url", None),
+            ),
             budget=HistoryBudget(pages=self.settings.ml_history_pages),
             # The URL is offered to the provider whenever the app has one; the
             # provider only uses it as a fallback, and only when the URL names
@@ -441,7 +627,13 @@ class FlowAnalyzer:
             # Etherscan is the second keyed source and only ever a stand-in: it
             # is asked after the public endpoint and Alchemy have both refused,
             # so a deployment with no key reads exactly what it read before.
-            etherscan_api_key=self.settings.etherscan_history_api_key,
+            # Either Etherscan key opens the read: ETHERSCAN_HISTORY_API_KEY is
+            # the one this was built for, and ETHERSCAN_API_KEY is what "the
+            # Etherscan key" means to whoever sets it. With only the second one
+            # set, the native read came back "the provider refused that read".
+            etherscan_api_key=(
+                self.settings.etherscan_history_api_key or self.settings.etherscan_api_key
+            ),
             etherscan_base_url=self.settings.etherscan_history_base_url,
             etherscan_pages=self.settings.etherscan_history_pages,
         )
@@ -476,12 +668,27 @@ class FlowAnalyzer:
             NativeTransferCache(settings.native_cache_path),
             pages=int(getattr(settings, "native_pages_per_address", 2)),
             alchemy_rpc_url=self.settings.ethereum_rpc_url,
-            etherscan_api_key=self.settings.etherscan_history_api_key,
+            # Either Etherscan key opens the read: ETHERSCAN_HISTORY_API_KEY is
+            # the one this was built for, and ETHERSCAN_API_KEY is what "the
+            # Etherscan key" means to whoever sets it. With only the second one
+            # set, the native read came back "the provider refused that read".
+            etherscan_api_key=(
+                self.settings.etherscan_history_api_key or self.settings.etherscan_api_key
+            ),
             etherscan_base_url=self.settings.etherscan_history_base_url,
         )
-        # The walk reads native value through this provider, and only when the
-        # token read found nothing at all.
-        self.ingestion.native_provider = self.native_transfers
+        # TRON reads its own coin through its own client: TronGrid's account
+        # endpoint is keyed by time, and the block headers are the only honest
+        # way to turn a block window into one. The client is built on first use,
+        # so a deployment without TRON configured never constructs it.
+        self.tron_native = TronNativeProvider(lambda: self.client_for("tron"))
+        # One provider per chain, behind the interface the walk already calls:
+        # the ingestion engine asks supports(chain) and events_for(...), and does
+        # not need to know which chain's reader answered.
+        self.native_by_chain = ChainNativeProvider(
+            {"ethereum": self.native_transfers, "tron": self.tron_native}
+        )
+        self.ingestion.native_provider = self.native_by_chain
         self.report_builder = UseCaseReportBuilder()
         self.serializer = D3PayloadSerializer()
         self._clients: dict[str, Any] = {}
@@ -546,6 +753,9 @@ class FlowAnalyzer:
         return self.cache.get(request, provider_fingerprint=self.provider_fingerprint_for(request.chain))
 
     def analyze(self, request: AnalyzeRequest, budget: AnalysisBudget | None = None) -> SankeyPayload:
+        from app.services import call_meter
+
+        call_meter.reset()
         stages = _StageTimer(request.target)
         client = self.client_for(request.chain)
         fingerprint = self.provider_fingerprint_for(request.chain)
@@ -559,11 +769,31 @@ class FlowAnalyzer:
         if get_chain_config(request.chain).family == "tron":
             reset_credits_spent()
         refuse_contract_root(request.chain, client, request.target)
+        if budget is not None:
+            # Work limits come from the deployment's own caps, so the slice a
+            # wide window reads is a property of the configuration rather than
+            # of how fast the provider answered that minute.
+            if getattr(budget, "max_logs", None) is None:
+                budget.max_logs = int(getattr(self.settings, "analysis_log_budget", 5_000))
+            if getattr(budget, "max_addresses", None) is None:
+                budget.max_addresses = int(getattr(self.settings, "analysis_address_budget", 400))
 
+        requested_from_block = int(request.from_block)
+        requested_to_block = int(request.to_block) if isinstance(request.to_block, int) else None
         resolver = getattr(client, "resolve_block_range", None)
+        window_cut_note = ""
+        # The user's own count, before any narrowing: coverage reports what was
+        # asked for as well as what was read, and a narrowed request must not be
+        # allowed to redefine the question.
+        requested_blocks = (
+            int(request.to_block) - int(request.from_block) + 1
+            if isinstance(request.to_block, int)
+            else 0
+        )
         if resolver is not None:
             resolved_from, resolved_to = resolver(request.from_block, request.to_block)
-            estimate_root_load(
+            readable_to = min(resolved_to, resolved_from + client.max_block_range - 1)
+            fits = estimate_root_load(
                 request.chain,
                 client,
                 request.target,
@@ -577,13 +807,36 @@ class FlowAnalyzer:
                 widen_pages=int(getattr(self.settings, "ml_history_pages", 0) or 0),
                 widen_wallets=int(getattr(self.settings, "ml_history_wallets", 0) or 0),
                 call_seconds_floor=float(getattr(self.settings, "analysis_call_seconds", 0.15)),
-                seconds_budget=float(
-                    min(
-                        int(getattr(self.settings, "analysis_timeout_seconds", 120)) * 0.75,
-                        int(getattr(self.settings, "analysis_estimate_seconds", 90)),
-                    )
-                ),
+                # The estimate narrows the window on how much work it will be,
+                # not on how long it might take: a measured-latency cut made the
+                # same window read a different slice on every run. The clock
+                # stays as a hard ceiling on a stuck provider, never as the
+                # reason a case stops.
+                # A large finite number, not infinity: the estimate divides by
+                # this to get blocks that fit, and int(inf) raises, which would
+                # have crashed every trace whose window reaches the estimate.
+                seconds_budget=1e9,
             )
+            # The window that fits is read, and the rest is stated rather than
+            # refused. A published case is a block range someone else chose; a
+            # trace that reads the first part of it and says where it stopped is
+            # an answer, and the refusal it replaced was not.
+            # The batched walk does not need the window to fit: it reads it in
+            # batches across runs, so narrowing here would defeat the point and
+            # leave the cursor nothing to continue into.
+            if (
+                fits is not None
+                and 0 < fits < (readable_to - resolved_from + 1)
+                and not bool(getattr(self.settings, "batched_walk", False))
+            ):
+                cut_to = resolved_from + int(fits) - 1
+                window_cut_note = (
+                    f"This window is {readable_to - resolved_from + 1} blocks and one trace reads "
+                    f"{int(fits)} of them at depth {min(int(request.max_depth), 4)}: blocks "
+                    f"{resolved_from}-{cut_to} were read and blocks {cut_to + 1}-{readable_to} were not. "
+                    "The ranking, the rules and every total below cover the blocks that were read."
+                )
+                request = request.model_copy(update={"to_block": cut_to})
         if budget is not None:
             budget.check("before the walk")
             # The walk reads through the client, and the client retries on a
@@ -595,15 +848,41 @@ class FlowAnalyzer:
 
         # Only hand the clock over when there is one: a stub ingestion in the
         # tests keeps the two-argument shape, and production always passes it.
+        walk_job = None
+        if bool(getattr(self.settings, "batched_walk", False)):
+            walk_job = self.walk_jobs.load_or_create(
+                chain=request.chain,
+                target=request.target,
+                from_block=int(request.from_block),
+                to_block=int(request.to_block) if isinstance(request.to_block, int) else int(request.from_block),
+                depth=min(int(request.max_depth), 4),
+            )
+        batch_blocks = int(getattr(self.settings, "walk_batch_blocks", 0) or 0)
+        # Only handed over when there is a job: a stub ingestion in the tests
+        # keeps the two-argument shape, and production only grows the call when
+        # the batched walk is switched on.
+        batched = (
+            {"job": walk_job, "job_store": self.walk_jobs, "batch_blocks": batch_blocks}
+            if walk_job is not None
+            else {}
+        )
         if budget is None:
-            ingestion_result = self.ingestion.fetch(request, client)
+            ingestion_result = self.ingestion.fetch(request, client, **batched)
         else:
-            ingestion_result = self.ingestion.fetch(request, client, clock=budget)
+            ingestion_result = self.ingestion.fetch(request, client, clock=budget, **batched)
         stages.mark("walk")
         if budget is not None:
             budget.check("after the transfer fetch")
         decoded_events: list[DecodedTransferEvent] = []
         warnings = list(ingestion_result.warnings)
+        if window_cut_note:
+            warnings.insert(0, window_cut_note)
+            # Coverage has to say the cut was a budget cut, and keep the window
+            # the caller asked for rather than the one that was read.
+            ingestion_result.blocks_requested = max(
+                int(getattr(ingestion_result, "blocks_requested", 0) or 0), requested_blocks
+            )
+            ingestion_result.blocks_not_read_reason = "budget"
         if not ingestion_result.raw_logs and get_chain_config(request.chain).family == "tron":
             warnings.append(
                 "No TRC-20 transfers involving this address in the block window. TRON traces start from a "
@@ -615,14 +894,46 @@ class FlowAnalyzer:
         # logs spent longer here than in the walk, with the clock never read,
         # which is how a trace that had already stopped its walk still ran past
         # the budget it was supposed to respect.
+        # Decoding is the cost centre on a busy window: a case can read 100% of
+        # its blocks and still show an empty graph because the budget ran out
+        # inside this loop. When the list is long the largest transfers are
+        # decoded first, so a cut leaves the money that moved rather than the
+        # first few hundred rows in block order. The events are put back in block
+        # order below, so nothing downstream can tell the difference.
+        raw_logs = list(ingestion_result.raw_logs)
+        if len(raw_logs) > DECODE_PRIORITY_THRESHOLD:
+            raw_logs.sort(key=lambda log: _decode_priority(log, request.target))
+        # Every log needs its block's timestamp and its token's name and
+        # decimals, and asking for them one at a time inside this loop was 45 of
+        # one trace's 67 seconds. They are fetched once, in batches, before the
+        # loop starts; the loop then reads from the caches it always used, and a
+        # provider that refuses a batch leaves the serial path to do the work.
+        prefetch_blocks = getattr(client, "prefetch_block_timestamps", None)
+        prefetch_tokens = getattr(client, "prefetch_token_metadata", None)
+        if prefetch_blocks is not None:
+            blocks = []
+            for raw_log in raw_logs:
+                try:
+                    blocks.append(int(raw_log["blockNumber"]))
+                except (KeyError, TypeError, ValueError):
+                    continue
+            prefetch_blocks(blocks)
+        if prefetch_tokens is not None:
+            tokens = [raw_log.get("address") for raw_log in raw_logs if raw_log.get("address")]
+            prefetch_tokens(tokens)
+
         decode_stopped_at = 0
-        for position, raw_log in enumerate(ingestion_result.raw_logs):
+        for position, raw_log in enumerate(raw_logs):
             if budget is not None and budget.expired:
                 decode_stopped_at = position
                 budget.stopped_reason = budget.stopped_reason or "time"
                 budget.stopped_note = budget.stopped_note or (
                     f"the trace stopped at its {int(budget.seconds)}-second budget while decoding transfers: "
-                    f"{position:,} of {len(ingestion_result.raw_logs):,} logs were decoded and the rest were not"
+                    f"{position:,} of {len(raw_logs):,} logs were decoded and the rest were not. The largest "
+                    "transfers were decoded first, so what is missing is the smaller ones"
+                    if len(raw_logs) > DECODE_PRIORITY_THRESHOLD
+                    else f"the trace stopped at its {int(budget.seconds)}-second budget while decoding transfers: "
+                    f"{position:,} of {len(raw_logs):,} logs were decoded and the rest were not"
                 )
                 warnings.append(budget.stopped_note)
                 break
@@ -643,6 +954,10 @@ class FlowAnalyzer:
                 if len(warnings) < 25:
                     warnings.append(f"decode skipped at log {raw_log.get('transactionHash')}:{raw_log.get('logIndex')}: {exc.message}")
 
+        if len(decoded_events) > 1:
+            # Decoded in value order when the list was long; the graph, the trail
+            # and the rules read a window in block order.
+            decoded_events.sort(key=lambda event: (event.block_number, event.log_index))
         # A native row is a transfer like any other from here on: it has an
         # amount, a sender, a recipient and a block, so the graph, the rules, the
         # features and the report read it with no special case. What stays
@@ -654,6 +969,15 @@ class FlowAnalyzer:
             if self._within_timeline(request, event.block_timestamp)
         ]
         decoded_events.extend(native_events)
+        # One gate before anything reads the list: the graph, the rules, the
+        # totals, the trail and every sentence in the report are arithmetic over
+        # these rows, and a row that is not a movement must not reach any of
+        # them. Each exclusion is counted and named in the payload rather than
+        # dropped quietly, so a reader can see what was left out.
+        admission = admit(decoded_events)
+        decoded_events = admission.events
+        warnings.extend(admission.notes)
+        self.admission = admission
         # Kept for scripts/value_coverage.py, which measures what share of a case's
         # moved value these events carry. Read-only, and nothing in the pipeline
         # depends on it.
@@ -684,7 +1008,7 @@ class FlowAnalyzer:
             root=client.normalize_address(request.target) if request.target_type == "address" else request.target,
             max_hops=max(1, min(request.max_depth, 4)),
             dust_threshold=DEFAULT_DUST_THRESHOLD,
-            token_symbol=dominant_token(decoded_events),
+            token_symbol=asset_display_name(dominant_token(decoded_events), decoded_events),
         )
         warnings.extend(_coverage_warnings(coverage, conservation))
         feature_result = self.feature_store.analyze(
@@ -723,6 +1047,9 @@ class FlowAnalyzer:
             exchange_addresses=frozenset(self.exchange_registry.addresses(request.chain)),
             profile_chosen=request.profile_chosen,
         )
+        # The unit the canvas cannot print: composed here, where the token's name
+        # and its contract are both known, and carried to the page and the export.
+        amount_unit_name, amount_unit_line = amount_unit_line_for(decoded_events)
         metadata = AnalysisMetadata(
             chain=request.chain,
             target=request.target,
@@ -730,8 +1057,16 @@ class FlowAnalyzer:
             analysis_profile=request.analysis_profile,
             from_block=ingestion_result.from_block,
             to_block=ingestion_result.to_block,
-            requested_from_block=request.from_block,
-            requested_to_block=request.to_block if isinstance(request.to_block, int) else None,
+            # The request as it arrived. `request` is rewritten when the window
+            # is cut, so reading it here reported the cut value as the request:
+            # a 368-block ask showed up as 200 and a reader could not tell that
+            # anything had been left out.
+            requested_from_block=requested_from_block,
+            requested_to_block=requested_to_block,
+            exclusions=dict(admission.excluded),
+            excluded_transfers=list(admission.rows),
+            graph_excluded_note=admission.summary(),
+            graph_dust_note=graph_dust_note_for(getattr(trail, "dust_count", 0), amount_unit_name),
             max_depth=min(request.max_depth, 4),
             raw_log_count=len(ingestion_result.raw_logs),
             decoded_event_count=len(decoded_events),
@@ -740,7 +1075,11 @@ class FlowAnalyzer:
             graph_link_count=graph.number_of_edges(),
             full_graph_node_count=graph.number_of_nodes(),
             full_graph_link_count=graph.number_of_edges(),
+            amount_unit_name=amount_unit_name,
+            amount_unit_line=amount_unit_line,
             cache_status="miss" if self.settings.cache_enabled and request.use_cache else "disabled",
+            stage_seconds=dict(stages.stages),
+            provider_calls=call_meter.snapshot(),
             timeline_start_at=request.incident_started_at,
             timeline_end_at=request.complaint_received_at,
             feature_schema_version=feature_result.schema_version,
@@ -824,7 +1163,7 @@ class FlowAnalyzer:
             exit_hop=(payload.ml_risk.exit_hop if payload.ml_risk else None),
             trail=trail,
             has_events=bool(decoded_events),
-            token_symbol=dominant_token(decoded_events),
+            token_symbol=asset_display_name(dominant_token(decoded_events), decoded_events),
             protocol_addresses=frozenset(
                 role.address
                 for role in payload.report.protocol_roles
@@ -853,6 +1192,9 @@ class FlowAnalyzer:
                     payload.ml_risk.exit_hop,
                     ranking_available=ranking_supported(request.chain),
                     native=str(payload.ml_risk.exit_hop.asset_standard or "").upper() == "NATIVE",
+                    events=decoded_events,
+                    target=request.target,
+                    dominant=dominant_token(decoded_events),
                 ),
             )
         if self.settings.cache_enabled and request.use_cache:
@@ -863,6 +1205,12 @@ class FlowAnalyzer:
                 extra={"chain": request.chain, "credits": credits_spent()},
             )
         stages.mark("tail")
+        # The payload is built before the report, the export and the scoring are
+        # finished, so a snapshot taken there leaves the last third of the trace
+        # outside every stage and unaccounted for. Written once more here, at the
+        # end, so the numbers add up to the wall clock.
+        payload.metadata.stage_seconds = dict(stages.stages)
+        payload.metadata.provider_calls = call_meter.snapshot()
         stages.log(request.target, request.chain)
         return payload
 
@@ -980,8 +1328,12 @@ def _coverage_warnings(coverage: Any, conservation: Any) -> list[str]:
         return warnings
     if conservation.wallets_needing_opening_balance and not conservation.balance_lookups:
         warnings.append(
+            # The quantity is named: the report has another sentence about wallets
+            # whose outflow exceeds their inflow, counted over a different set, and
+            # two "5 wallets" lines that agree today by coincidence are a trap.
             f"{count(conservation.wallets_needing_opening_balance, 'wallet')} "
-            f"{agree(conservation.wallets_needing_opening_balance, 'shows', 'show')} more outflow than visible inflow. "
+            f"{agree(conservation.wallets_needing_opening_balance, 'shows', 'show')} more outflow than visible "
+            "inflow in the transfers read, with no opening balance to explain the difference. "
             "Opening balances are not available on this chain, so "
             f"{agree(conservation.wallets_needing_opening_balance, 'its', 'their')} conservation is unknown rather than broken."
         )

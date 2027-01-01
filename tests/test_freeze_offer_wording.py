@@ -23,9 +23,12 @@ def test_the_panel_states_the_fact_and_offers_the_letter_once() -> None:
     """
 
     text = APP_JS.read_text()
-    assert "there is no touchpoint to address a freeze request to" in text
+    # The fact is stated once, in the freeze block, and the wording does not end
+    # on a dangling "to".
+    assert "so a freeze request has nowhere to go" in text
+    assert "no touchpoint to address a freeze request to" not in text
     assert "so there is no freeze request to send" not in text
-    assert text.count("Give us a case with a confirmed exchange touchpoint") <= 1
+    assert "we will send you one" not in text
 
 
 def test_the_report_action_offers_the_letter_instead_of_denying_it() -> None:
@@ -42,6 +45,14 @@ def test_the_report_action_offers_the_letter_instead_of_denying_it() -> None:
         events=[object()],
     )
     joined = " ".join(actions)
-    assert "no touchpoint to address a freeze request to" in joined
-    assert "Give us a case with a confirmed exchange touchpoint and we will send you one." in joined
+    assert "no touchpoint" not in joined, (
+        "the freeze block already states that this trace has no touchpoint; the action must not repeat it"
+    )
+    # The condition comes before the promise: this line used to sit above the
+    # sentence saying no touchpoint was found and read as a promise the next line
+    # withdrew.
+    assert "Where a touchpoint was confirmed above, the case carries the freeze letter" in joined
+    assert "we will send you one" not in joined, (
+        "a published report promises a follow-up that nothing in the product tracks"
+    )
     assert "no freeze request can be drafted" not in joined

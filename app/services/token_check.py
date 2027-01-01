@@ -287,7 +287,16 @@ class Erc20TokenSource:
         if not code:
             return TokenFacts(chain=self.chain, address=checksum, is_contract=False, explorer_url=explorer)
         contract = self.client.w3.eth.contract(address=checksum, abi=ERC20_METADATA_ABI)
-        symbol = self._attempt(lambda: contract.functions.symbol().call(), "read token symbol")
+        symbol_status = "none"
+        try:
+            symbol = contract.functions.symbol().call()
+        except Exception as exc:  # noqa: BLE001 - the difference is the point
+            # A contract that does not implement symbol() reverts or answers with
+            # nothing; that is a token without a ticker. A connection, timeout or
+            # rate limit is a read that did not happen, and the checker must not
+            # report the second as the first.
+            symbol = None
+            symbol_status = "unavailable" if _is_transport_error(exc) else "none"
         if not isinstance(symbol, str):
             symbol = self._bytes32_symbol(checksum) or (None if symbol is None else str(symbol))
         name = self._attempt(lambda: contract.functions.name().call(), "read token name")
@@ -298,6 +307,7 @@ class Erc20TokenSource:
             address=checksum,
             is_contract=True,
             symbol=symbol,
+            symbol_status=symbol_status if symbol is None else "reported",
             name=name if isinstance(name, str) else None,
             decimals=_bounded_int(decimals, 0, 255),
             total_supply=_format_supply(supply, _bounded_int(decimals, 0, 255)),
@@ -322,6 +332,23 @@ class Erc20TokenSource:
             return operation()
         except Exception:
             return None
+
+
+def _is_transport_error(exc: BaseException) -> bool:
+    """Whether a failed metadata call failed because of the provider rather than the contract.
+
+    A revert or an empty return is the contract answering; a connection error, a
+    timeout or a rate limit is the provider never answering. The checker says
+    different things about those two, so the difference has to survive the except
+    block that swallows them.
+    """
+
+    name = type(exc).__name__.lower()
+    text = str(exc).lower()
+    markers = ("connection", "timeout", "timed out", "rate limit", "too many", "http", "ssl", "proxy", "unreachable")
+    if any(marker in name for marker in ("connection", "timeout", "proxy")):
+        return True
+    return any(marker in text for marker in markers)
 
 
 class TronTokenSource:

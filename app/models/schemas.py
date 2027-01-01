@@ -124,6 +124,10 @@ class TokenMetadata(BaseModel):
     contract_address: str
     symbol: str
     decimals: int = Field(default=18, ge=0, le=255)
+    # What the contract calls itself when it answers no symbol. A contract that
+    # answers neither is not a token a reader can name, and the report says so
+    # rather than inventing a word for it.
+    name: str | None = None
 
 
 class DecodedTransferEvent(BaseModel):
@@ -143,6 +147,7 @@ class DecodedTransferEvent(BaseModel):
     amount: float = Field(ge=0)
     token_symbol: str
     decimals: int = Field(ge=0, le=255)
+    token_name: str | None = None
     token_id: int | None = None
     block_number: int = Field(ge=0)
     block_timestamp: int = Field(ge=0)
@@ -334,8 +339,51 @@ class UseCaseReport(BaseModel):
     report_version: str = "1.1.0"
 
 
+class CaseOutcome(BaseModel):
+    """What a case turned out to be, recorded by the person who worked it.
+
+    Nothing in this product recorded a judgement until now, which is why the risk
+    model can only ever learn from public post-mortems: every case solved in the
+    tool produced data and labelled none of it. This is the smallest honest place
+    for that judgement to go - who was the attacker, who was flagged and was not,
+    and whether the case was decided at all.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    verdict: Literal["solved", "inconclusive"] = "inconclusive"
+    # The wallets the investigator concluded took the money. Not a guess and not
+    # a ranking: a named conclusion.
+    attacker_wallets: list[str] = Field(default_factory=list)
+    # Wallets the tool ranked or flagged that the investigator cleared. These are
+    # the labels a false-positive measurement needs.
+    cleared_wallets: list[str] = Field(default_factory=list)
+    notes: str | None = Field(default=None, max_length=4000)
+    recorded_at: datetime | None = None
+
+
 class AnalysisMetadata(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+    # What the amounts on the canvas are denominated in. The canvas prints no
+    # suffix, so this is the one place the page can say it.
+    amount_unit_name: str | None = None
+    amount_unit_line: str | None = None
+    # Why a row is not in any total below. Every decoded transfer gets a
+    # disposition, and the ones that were not admitted are listed here with the
+    # reason, so a reader can ask the payload instead of asking us. Capped, with
+    # the counts carrying the full picture when a case has thousands.
+    exclusions: dict[str, int] = Field(default_factory=dict)
+    excluded_transfers: list[dict] = Field(default_factory=list)
+    # What the graph itself left out, in one sentence. The graph used to be drawn
+    # from every decoded row while the report spoke about the admitted ones, so
+    # the picture and the prose described different data.
+    graph_excluded_note: str | None = None
+    # What the graph draws that the trail did not follow, in one sentence. The
+    # trail leaves dust out and the graph draws it, so a reader comparing the two
+    # was comparing different data with nothing saying so. Composed on the server
+    # so the API and the page carry the same sentence rather than two.
+    graph_dust_note: str | None = None
 
     chain: str = "ethereum"
     target: str
@@ -363,6 +411,11 @@ class AnalysisMetadata(BaseModel):
     visible_graph_node_count: int = 0
     visible_graph_link_count: int = 0
     cache_status: Literal["disabled", "hit", "miss"] = "disabled"
+    # Where the wall clock went, and how many provider calls it took to get
+    # there. A trace's cost is round trips, and a number per phase is what makes
+    # the biggest one obvious instead of arguable.
+    stage_seconds: dict[str, float] = Field(default_factory=dict)
+    provider_calls: dict[str, int] = Field(default_factory=dict)
     timeline_start_at: datetime | None = None
     timeline_end_at: datetime | None = None
     feature_schema_version: str = "cupel.transfer.v1"
@@ -561,7 +614,7 @@ class TraceCoverage(BaseModel):
     blocks_requested: int = Field(default=0, ge=0)
     blocks_read_for_tokens: int = Field(default=0, ge=0)
     blocks_not_read: int = Field(default=0, ge=0)
-    blocks_not_read_reason: Literal["cap", "provider", "none"] = "none"
+    blocks_not_read_reason: Literal["cap", "provider", "budget", "none"] = "none"
     window_cut_note: str | None = None
     wallets_discovered: int = Field(default=0, ge=0)
     wallets_queried: int = Field(default=0, ge=0)
@@ -687,6 +740,11 @@ class TrailReport(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     root: str
+    #: How many transfers the trail classified as dust and did not follow. The
+    #: graph draws them anyway, because it draws every transfer that was read, and
+    #: the graph says so using this number rather than leaving a reader to wonder
+    #: why the picture and the trail disagree.
+    dust_count: int = 0
     #: The token this trail followed. The walk is per-token by construction: a
     #: payout is only a step if it is denominated in this token, so a case that
     #: moved other tokens, or NFTs, has no trail for them. Saying which token was
@@ -770,11 +828,18 @@ class CaseSummary(BaseModel):
     analysis_profile: AnalysisProfile
     created_at: int = Field(ge=0)
     notes: str | None = None
+    # What the investigator concluded, when they have. The list shows it so a
+    # judgement that was recorded is visible without opening the case.
+    verdict: str | None = None
 
 
 class CaseRecord(CaseSummary):
     request: AnalyzeRequest
     payload: SankeyPayload
+    #: The investigator's judgement, when they have recorded one. The list carries
+    #: the verdict and this carries the whole thing, and they disagreed for an
+    #: evening: the list said solved while the record a reader opens said null.
+    outcome: CaseOutcome | None = None
 
 class TimelineEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")

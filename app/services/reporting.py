@@ -37,6 +37,51 @@ from app.models.schemas import (
 from app.services.plain_text import agree, count
 
 
+def _asset_phrase(totals: dict[tuple[str, str], float], counts: dict[tuple[str, str], int]) -> str:
+    """One wallet's movements, named per asset rather than summed into one figure.
+
+    A wallet's inflow is not one number. On the documented case the same wallet
+    receives BSIDE units and Blur Pool amounts, and a single total printed beside
+    one unit is a false claim about the other: the row said "9.0000 Blur Pool
+    received" when the 9 was a count of ERC-721 transfers. A non-fungible row is
+    counted in units, never dressed as an amount.
+    """
+
+    parts: list[str] = []
+    for (symbol, standard), amount in sorted(totals.items(), key=lambda item: (-item[1], item[0][0])):
+        if standard in {"ERC721", "TRC721"}:
+            units = counts.get((symbol, standard), 0)
+            parts.append(f"{units} {symbol} (ERC-721 units)")
+        else:
+            parts.append(f"{amount:,.4f} {symbol}")
+    return " and ".join(parts)
+
+
+def _wallet_movement(events: list[DecodedTransferEvent], wallet: str) -> str:
+    """What this wallet received and sent on in the window, per asset."""
+
+    address = str(wallet).lower()
+    inflow: dict[tuple[str, str], float] = {}
+    outflow: dict[tuple[str, str], float] = {}
+    in_counts: dict[tuple[str, str], int] = {}
+    out_counts: dict[tuple[str, str], int] = {}
+    for event in events:
+        # The contract's own name when it gave one: on the documented case the
+        # placeholder TKN-000000 is a debugging handle, and the caption above the
+        # graph already calls that token Blur Pool.
+        label = str(getattr(event, "token_name", None) or event.token_symbol or "")
+        key = (label, str(event.asset_standard or "").upper())
+        if str(event.to_address or "").lower() == address:
+            inflow[key] = inflow.get(key, 0.0) + float(event.amount)
+            in_counts[key] = in_counts.get(key, 0) + 1
+        if str(event.from_address or "").lower() == address:
+            outflow[key] = outflow.get(key, 0.0) + float(event.amount)
+            out_counts[key] = out_counts.get(key, 0) + 1
+    received = _asset_phrase(inflow, in_counts) or "nothing"
+    sent = _asset_phrase(outflow, out_counts) or "nothing"
+    return f"{received} received, {sent} sent on"
+
+
 def _format_value(value: float, unit: str = "tokens") -> str:
     """An amount as the card prints it: dollars above 100, units below.
 
@@ -66,12 +111,84 @@ def native_only(events: list[DecodedTransferEvent]) -> bool:
 
 
 def native_unit(events: list[DecodedTransferEvent]) -> str:
-    """The noun a case's amounts are printed in."""
+    """The noun a case's amounts are printed in.
+
+    A case that moved one fungible token names it, because "9.0000 tokens
+    received" tells a reader nothing about what the 9 is. A case that moved two,
+    or only non-fungible units, keeps the generic word: a name that is right for
+    one row and wrong for the next is worse than no name at all.
+    """
 
     if native_only(events):
         symbols = sorted({event.token_symbol for event in events})
         return symbols[0] if len(symbols) == 1 else "native units"
-    return "tokens"
+    fungible = [
+        event
+        for event in events
+        if str(getattr(event, "asset_standard", "") or "").upper() in {"ERC20", "TRC20"}
+        and str(event.token_symbol or "").strip()
+    ]
+    symbols = sorted({event.token_symbol for event in fungible})
+    if len(symbols) != 1:
+        return "tokens"
+    # A contract that answers no symbol may still name itself. The name is the
+    # contract's claim, and a row that says "9.0000 Blur Pool received" attributes
+    # it to the contract in the same breath as it prints the amount.
+    names = sorted({str(event.token_name) for event in fungible if getattr(event, "token_name", None)})
+    if len(names) == 1:
+        return names[0]
+    return symbols[0]
+
+
+def amount_unit_line(events: list[DecodedTransferEvent]) -> tuple[str | None, str | None]:
+    """The name and the sentence a case's amounts are printed in.
+
+    The canvas prints amounts with no suffix, so the page says the unit once. A
+    contract that answers a symbol is named by it. A contract that answers none is
+    named by what it calls itself, attributed to the contract rather than asserted,
+    with the address a reader can look up. A contract that answers neither is
+    described by its address alone.
+    """
+
+    fungible = [
+        event
+        for event in events
+        if str(getattr(event, "asset_standard", "") or "").upper() in {"ERC20", "TRC20"}
+    ]
+    if not fungible:
+        # A case that moved the chain's own coin has no token contract to name,
+        # and returning nothing here left the caption silent on exactly the
+        # cases where the amounts are largest: a Phemex trace printed seven
+        # million with no unit beside it.
+        native = [
+            event
+            for event in events
+            if str(getattr(event, "asset_standard", "") or "").upper() == "NATIVE"
+        ]
+        symbols = sorted({str(event.token_symbol or "") for event in native if event.token_symbol})
+        if len(symbols) == 1:
+            return symbols[0], f"Amounts are in {symbols[0]}, the chain's own coin rather than a token."
+        return None, None
+    contracts = {str(event.contract_address or "").lower() for event in fungible}
+    if len(contracts) != 1:
+        # A case that moved the coin and more than one token has no single unit,
+        # and naming one of them would mislabel the rest. Silent was worse: the
+        # caption said nothing at all on a case whose amounts are the largest in
+        # the product, so it now names the assets and says why no unit applies.
+        return None, _mixed_asset_line(events)
+    # The first spelling seen, not the lowered one: an address prints in the case
+    # the decoder gave it, and the canvas labels use that same spelling.
+    contract = next((str(event.contract_address) for event in fungible if event.contract_address), "")
+    symbols = sorted({str(event.token_symbol or "") for event in fungible if event.token_symbol})
+    names = sorted({str(event.token_name) for event in fungible if getattr(event, "token_name", None)})
+    # Six characters at each end, the same shape the canvas uses for an address,
+    # so the line and the labels name the contract the same way.
+    shown = f"0x{contract[2:8]}\u2026{contract[-6:]}" if len(contract) >= 42 else contract
+    if len(symbols) == 1 and not symbols[0].startswith("TKN-"):
+        return symbols[0], f"Amounts are in {symbols[0]} ({shown})."
+    if len(names) == 1:
+        return names[0], f"Amounts are in the token at {shown}, which the contract names {names[0]} and gives no symbol."
+    return None, f"Amounts are in the token at {shown}, which gives neither a symbol nor a name."
 
 
 class UseCaseReportBuilder:
@@ -374,8 +491,14 @@ class UseCaseReportBuilder:
             )
         else:
             actions.append(
-                "No exchange candidate appeared in this window, so this trace has no touchpoint to address a freeze "
-                "request to. Give us a case with a confirmed exchange touchpoint and we will send you one."
+                # The fact is stated once, in the freeze block above the actions,
+                # in the wording that reads better. Saying it again here made the
+                # same paragraph appear twice on one screen. The action keeps only
+                # what an action can carry: what the letter needs.
+                # The condition has to be visible before the promise: this line
+                # used to sit above the sentence saying no touchpoint was found,
+                # and read as a promise the next line withdrew.
+                "Where a touchpoint was confirmed above, the case carries the freeze letter with the report."
             )
         if bridge_roles:
             actions.append(
@@ -596,7 +719,7 @@ class UseCaseReportBuilder:
         blocks = [event.block_number for event in events]
         unique_recipients = {event.to_address for event in events}
         high_findings = [finding for finding in anomalies if finding.severity == "high"]
-        narrative = self._reconstruction_narrative(graph, events, anomalies, "exploit dispersal from the suspicious root wallet")
+        narrative = self._reconstruction_narrative(graph, events, anomalies, "exploit dispersal from the traced wallet")
         highlights = [
             f"{len(unique_recipients)} unique recipient addresses observed.",
             f"{len(high_findings)} high-severity findings identified for escalation.",
@@ -608,9 +731,14 @@ class UseCaseReportBuilder:
         if blocks:
             first_block, last_block = min(blocks), max(blocks)
             highlights.append(
-                f"Activity confined to block {first_block}."
+                # A reader who asked for a range and is told "confined to block
+                # 16905894" cannot see that this sentence describes the transfers
+                # that were read, not the window that was requested.
+                f"Every transfer read in this case sits in block {first_block}; the requested window is printed "
+                "in the header."
                 if first_block == last_block
-                else f"Transfer activity spans blocks {first_block} through {last_block}."
+                else f"The transfers read in this case span blocks {first_block} through {last_block}; the requested "
+                "window is printed in the header."
             )
         if exchange_roles:
             highlights.append(self._exchange_tag_line(exchange_roles, exchange_addresses))
@@ -727,10 +855,14 @@ class UseCaseReportBuilder:
 
         first_block = min(event.block_number for event in events)
         last_block = max(event.block_number for event in events)
+        # "blocks X to Y" rather than "from block X to Y": the focus phrase ends
+        # in a place ("from the traced wallet"), so a second "from" read as a
+        # stutter once the profile copy changed - "dispersal from the traced
+        # wallet from block 16818032 to 16818102".
         window = (
             f"within block {first_block}"
             if first_block == last_block
-            else f"from block {first_block} to {last_block}"
+            else f"blocks {first_block} to {last_block}"
         )
         # The anchor used to be the alphabetically first node any finding named,
         # which picked an address for its spelling and then said "the surrounding
@@ -740,24 +872,26 @@ class UseCaseReportBuilder:
         if node_counts:
             primary, named = sorted(node_counts.items(), key=lambda item: (-item[1], item[0]))[0]
             total = len(anomalies)
+            # The sentence used to claim the trace started at the wallet a finding
+            # names. It does not: the trace starts at the address the complainant
+            # gave, and a finding names a wallet the trace reached. On the
+            # documented case the old wording put 0xa3e8Af at the head of a trail
+            # that begins at the root and ends there. The sentence now says only
+            # what is true, which is which wallet the findings name.
             if named == total and len(node_counts) == 1:
                 if total == 1:
-                    return (
-                        f"Reconstructed {focus} {window}. The one finding names {primary}, "
-                        "so the trail is read from there."
-                    )
+                    return f"Reconstructed {focus}, {window}. The one finding names {primary}."
                 return (
-                    f"Reconstructed {focus} {window}. All {count(total, 'finding')} "
-                    f"name {primary}, so the trail is read from there."
+                    f"Reconstructed {focus}, {window}. All {count(total, 'finding')} "
+                    f"name {primary}."
                 )
             if named > 1:
                 return (
-                    f"Reconstructed {focus} {window}, anchoring the trail at {primary}, "
-                    f"which {named} of the {total} findings name."
+                    f"Reconstructed {focus}, {window}. {named} of the {total} findings "
+                    f"name {primary}."
                 )
             return (
-                f"Reconstructed {focus} {window}, anchoring the trail at {primary}, "
-                "the one wallet a finding names."
+                f"Reconstructed {focus}, {window}. The one wallet a finding names is {primary}."
             )
         root = max(
             graph.nodes,
@@ -765,8 +899,8 @@ class UseCaseReportBuilder:
             default=None,
         )
         if root:
-            return f"Reconstructed {focus} from block {first_block} to {last_block} around {root}."
-        return f"Reconstructed {focus} from block {first_block} to {last_block}."
+            return f"Reconstructed {focus}, {window}, around {root}."
+        return f"Reconstructed {focus}, {window}."
 
     def _rank_dispersal_candidates(
         self,
@@ -877,8 +1011,10 @@ class UseCaseReportBuilder:
             # wallet that kept most of what arrived actually passed on.
             total_in = float(graph.nodes[w].get("total_in", 0.0))
             total_out = float(graph.nodes[w].get("total_out", 0.0))
-            unit = native_unit(events)
-            movement = f"{_format_value(total_in, unit)} received, {_format_value(total_out, unit)} sent on"
+            # The totals on the node are sums of transfer units across assets. The
+            # row says what the wallet actually received and sent, asset by asset,
+            # because one unit printed beside a mixed total is a false label.
+            movement = _wallet_movement(events, w)
             hop_str = f"{hops} hop{'s' if hops > 1 else ''}"
             ex_str = "; flagged as Exchange/Bridge Touchpoint" if is_ex else ""
             if w in top_up:
@@ -939,3 +1075,56 @@ class UseCaseReportBuilder:
             )
 
         return results
+
+
+def _mixed_asset_line(events: list[DecodedTransferEvent]) -> str | None:
+    """One sentence naming every asset in a case that carries more than one."""
+
+    names: list[str] = []
+    native = sorted({str(event.token_symbol or "") for event in events
+                     if str(getattr(event, "asset_standard", "") or "").upper() == "NATIVE"
+                     and event.token_symbol})
+    names.extend(native)
+    seen: set[str] = set()
+    for event in events:
+        if str(getattr(event, "asset_standard", "") or "").upper() not in {"ERC20", "TRC20"}:
+            continue
+        contract = str(event.contract_address or "")
+        key = contract.lower()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        symbol = str(event.token_symbol or "")
+        if symbol and not symbol.startswith("TKN-"):
+            names.append(symbol)
+        elif len(contract) >= 42:
+            names.append(f"the token at {contract[:6]}\u2026{contract[-6:]}")
+        else:
+            names.append("an unnamed token")
+    if len(names) < 2:
+        return None
+    listed = ", ".join(names[:-1]) + " and " + names[-1]
+    return (
+        f"This case carries more than one asset: {listed}. Each transfer is drawn at its own asset's amount, "
+        "so no single unit applies to the canvas."
+    )
+
+
+def graph_dust_note(dust_count: int, unit_name: str | None = None) -> str | None:
+    """The sentence that reconciles the graph with the trail's dust rule.
+
+    The graph draws every transfer that was read; the trail leaves dust out. A
+    reader comparing the two was comparing different data with nothing saying so,
+    so the case says how many transfers the trail dropped. Composed here rather
+    than in the page, so the API and the page cannot disagree about the number.
+    """
+
+    count = int(dust_count or 0)
+    if count <= 0:
+        return None
+    noun = "transfer" if count == 1 else "transfers"
+    unit = f" in {unit_name}" if unit_name else ""
+    return (
+        f"This view draws every transfer that was read, including {count} {noun}{unit} the trail treated as dust "
+        "and did not follow."
+    )

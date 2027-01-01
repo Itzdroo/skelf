@@ -40,6 +40,42 @@ class WalletFlow:
     out_count: int = 0
 
 
+def display_name(symbol: str | None, name: str | None) -> str:
+    """The one rule for naming an asset: a real symbol, else the contract's own name.
+
+    The placeholder a decoder gives a contract with no symbol() is a debugging
+    handle, not a name. Where the contract names itself, that name is what the
+    page, the caption and now the export all print; where it does not, the
+    placeholder stays because it is still better than an empty word.
+    """
+
+    symbol_text = str(symbol or "")
+    name_text = str(name or "")
+    if name_text and (not symbol_text or symbol_text.startswith("TKN-")):
+        return name_text
+    return symbol_text or name_text
+
+
+def asset_display_name(symbol: str | None, events: Iterable[DecodedTransferEvent]) -> str | None:
+    """The name a case prints for a symbol, resolved once for every call site.
+
+    A contract that answers no symbol is given a placeholder (TKN-000000) so a
+    decoder never prints an empty word. The links, the caption and the page
+    resolve such a contract to what it calls itself; the transaction subtitles,
+    the conservation block and the trail were still printing the placeholder, so
+    the export disagreed with the screen about the same transfer. The placeholder
+    stays only where nothing resolves it.
+    """
+
+    key = str(symbol or "")
+    if not key.startswith("TKN-"):
+        return symbol
+    for event in events:
+        if str(event.token_symbol or "") == key and getattr(event, "token_name", None):
+            return display_name(key, str(event.token_name))
+    return symbol
+
+
 def dominant_token(events: Iterable[DecodedTransferEvent]) -> str | None:
     """The token that most of the transfers are, for one-token reporting.
 
@@ -153,7 +189,7 @@ def build_conservation(
         wallets.append(
             WalletConservation(
                 address=address,
-                token_symbol=flow.token_symbol,
+                token_symbol=asset_display_name(flow.token_symbol, events) or flow.token_symbol,
                 inflow=round(flow.inflow, 6),
                 outflow=round(flow.outflow, 6),
                 opening_balance=None if opening is None else round(opening, 6),
@@ -167,7 +203,7 @@ def build_conservation(
         )
 
     return ConservationReport(
-        token_symbol=symbol,
+        token_symbol=asset_display_name(symbol, events) or symbol,
         window_start_block=window_start_block,
         window_end_block=window_end_block,
         window_ends_at_head=window_ends_at_head,

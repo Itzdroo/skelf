@@ -7,7 +7,7 @@ import os
 import secrets
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -35,6 +35,7 @@ from app.core.exceptions import (
 )
 from app.services import quota_guard
 from app.models.schemas import (
+    CaseOutcome,
     AnalysisProfile,
     AnalyzeRequest,
     CaseCreateRequest,
@@ -52,6 +53,7 @@ from app.services.pipeline import AnalysisBudget, FlowAnalyzer
 from app.services.token_check import TokenChecker
 from app.services.token_identity import PROTECTED_TOKENS, chain_label
 from app.services.watchlist import WatchlistScanner
+from app.services.persistence import BUILD_ID
 
 
 router = APIRouter(prefix="/api", tags=["analysis"])
@@ -232,6 +234,39 @@ _daily_lock = threading.Lock()
 # back under three a day.
 _lifted_accounts: set[str] = set()
 _lifted_loaded = False
+# Accounts the limiter skips because they are on TRACE_EXEMPT_EMAILS, and the
+# email each account key resolved to, so a trace does not pay a session lookup
+# every time it is asked. Only ever holds signed-in accounts.
+_exempt_accounts: set[str] = set()
+_account_emails: dict[str, str] = {}
+
+
+def trace_exempt(account_key: str, token: str | None, settings: Any) -> bool:
+    """True when this signed-in account is on the exemption list.
+
+    A connection is never exempt: the exemption is for a person who has to
+    measure the deployed app, and a client key is not a person. An empty or
+    unset list means nobody is exempt, which is the default.
+    """
+
+    if not account_key.startswith("account:") or not token:
+        return False
+    if account_key in _exempt_accounts:
+        return True
+    exempt = getattr(settings, "trace_exempt_emails", frozenset()) or frozenset()
+    if not exempt:
+        return False
+    email = _account_emails.get(account_key)
+    if email is None:
+        user = user_for_token(settings, token)
+        if not user:
+            return False
+        email = str(user.get("email") or "").strip().lower()
+        _account_emails[account_key] = email
+    if email in exempt:
+        _exempt_accounts.add(account_key)
+        return True
+    return False
 
 
 def daily_trace_key(request: Request | None) -> str:
@@ -244,23 +279,67 @@ def daily_trace_key(request: Request | None) -> str:
     return "client:" + client_address(request)
 
 
-def daily_trace_limited(key: str) -> bool:
+def _daily_hits(key: str, now: float | None = None) -> list[float]:
+    moment = time.monotonic() if now is None else now
+    return [stamp for stamp in _daily_traces.get(key, []) if moment - stamp < DAILY_WINDOW_SECONDS]
+
+
+def daily_trace_exhausted(key: str) -> bool:
     """True when this account or connection has already spent its day."""
 
     if key.startswith("account:") and key in _lifted_accounts:
         return False
+    with _daily_lock:
+        hits = _daily_hits(key)
+        _daily_traces[key] = hits
+        return len(hits) >= FREE_TRACES_PER_DAY
+
+
+def daily_trace_spend(key: str) -> None:
+    """Record a trace that was actually walked.
+
+    Called after the analysis, not before it: a request answered from the
+    analysis cache in a third of a second is not a trace, and the page says
+    "three traces a day", so a visitor who reopens their own case to re-read the
+    report must not lose one of them for it.
+    """
+
+    if key.startswith("account:") and key in _lifted_accounts:
+        return
     now = time.monotonic()
     with _daily_lock:
-        hits = [stamp for stamp in _daily_traces.get(key, []) if now - stamp < DAILY_WINDOW_SECONDS]
-        if len(hits) >= FREE_TRACES_PER_DAY:
-            _daily_traces[key] = hits
-            return True
+        hits = _daily_hits(key, now)
         hits.append(now)
         _daily_traces[key] = hits
         if len(_daily_traces) > 4096:
             for stale in [k for k, v in _daily_traces.items() if not v]:
                 _daily_traces.pop(stale, None)
+
+
+def daily_trace_retry_after(key: str) -> int:
+    """Seconds until the first of today's traces falls out of the window.
+
+    A client told 3600 on a 24-hour window comes back in an hour and is refused
+    again, which teaches it to ignore the header.
+    """
+
+    with _daily_lock:
+        hits = _daily_hits(key)
+    if not hits:
+        return 60
+    remaining = DAILY_WINDOW_SECONDS - (time.monotonic() - min(hits))
+    return max(60, int(remaining))
+
+
+def daily_trace_limited(key: str) -> bool:
+    """True when this account or connection has already spent its day, counting this one."""
+
+    if key.startswith("account:") and key in _lifted_accounts:
         return False
+    if daily_trace_exhausted(key):
+        return True
+    daily_trace_spend(key)
+    return False
 
 
 def require_not_demo(request: Request) -> None:
@@ -281,9 +360,58 @@ def require_not_demo(request: Request) -> None:
         )
 
 
+SAVE_PROMISE_DEMO = (
+    "It is saved to your account and only you can read it. On this shared demo the store is not guaranteed: "
+    "a deploy can wipe saved cases."
+)
+SAVE_PROMISE_REAL = "It is saved to your account until you delete it, and only you can read it."
+
+
+#: The refusal a signed-out visitor gets. It ends with the same sentence the panel
+#: prints, because both describe one fact: what saving means on this instance.
+DEMO_CASES_OFF = "Sign in to save or open a case. " + SAVE_PROMISE_DEMO
+
+
+def case_account(request: Request) -> dict[str, Any]:
+    """Who may use cases: a signed-in account, on the demo or off it.
+
+    The demo flag used to switch cases off for everybody, because the store had
+    no owners and a case could carry a complainant's name. Now that a case
+    belongs to the account that saved it, the flag means what the copy says: off
+    for a visitor who has not signed in, on for one who has.
+
+    Order matters. A signed-out visitor on the demo is told the feature is off
+    rather than told to sign in, because signing in is not what turns it on for
+    them; and off the demo they are told to sign in, because nothing else is
+    missing.
+    """
+
+    account = current_account(request)
+    settings = getattr(request.app.state, "settings", None)
+    if account is not None:
+        return account
+    if settings is not None and bool(getattr(settings, "public_demo", False)):
+        raise HTTPException(status_code=403, detail={"message": DEMO_CASES_OFF, "details": {"public_demo": True}})
+    raise HTTPException(
+        status_code=401,
+        detail={"message": "Sign in to save or open a case", "details": {}},
+    )
+
+
 @router.get("/demo-status")
-def demo_status(request: Request) -> dict[str, bool]:
-    return {"public_demo": request.app.state.settings.public_demo}
+def demo_status(request: Request) -> dict[str, object]:
+    """What this instance is, and what saving means on it.
+
+    The panel and the API's refusal used to describe the same fact in two
+    different sentences on one screen. The sentence now comes from here, so the
+    page prints the server's words rather than its own opinion of them.
+    """
+
+    public_demo = bool(request.app.state.settings.public_demo)
+    return {
+        "public_demo": public_demo,
+        "save_promise": SAVE_PROMISE_DEMO if public_demo else SAVE_PROMISE_REAL,
+    }
 
 
 @router.post("/signup", status_code=201)
@@ -534,9 +662,34 @@ def parse_optional_datetime(value: str | None) -> datetime | None:
     return datetime.fromisoformat(trimmed)
 
 
+PROCESS_STARTED_AT = datetime.now(timezone.utc).isoformat()
+
+
 @router.get("/health")
-def health(response: Response) -> dict[str, object]:
+def health(
+    response: Response,
+    analyzer: FlowAnalyzer = Depends(get_analyzer),
+) -> dict[str, object]:
     state = _trace_state_snapshot()
+    # How many wallet-history rows this instance can see. It leaks nothing and
+    # it answers the question the cache exists to answer - is it storing rows,
+    # and are they still there after a restart - in one request, without a log
+    # or an admin key.
+    try:
+        provider = getattr(analyzer, "wallet_history", None)
+        cache = getattr(provider, "cache", None)
+        state["history_cache_rows"] = int(cache.count()) if cache is not None else None
+        state["history_cache_backend"] = getattr(cache, "backend", None)
+    except Exception as exc:  # noqa: BLE001 - a diagnostic must never fail the health check
+        state["history_cache_rows"] = None
+        state["history_cache_error"] = type(exc).__name__
+    # The commit this process is running. The keep-warm job waits for this to
+    # change before it warms, so a deploy is warmed against the build that will
+    # serve visitors rather than against the instance it is replacing.
+    state["build"] = BUILD_ID or None
+    # Two instances can answer while a deploy rolls, and a build id alone cannot
+    # tell them apart. The start time can.
+    state["process_started_at"] = PROCESS_STARTED_AT
     if state["status"] == "stuck":
         # A process that is up but cannot serve anyone is not healthy. The
         # budget means this should never be reached; if it is, the instance is
@@ -864,14 +1017,18 @@ async def _run_analysis(
     # a refusal here costs no provider call, which is the whole point of it.
     if http_request is not None:
         daily_key = daily_trace_key(http_request)
-        if daily_key.startswith("account:") and daily_key not in _lifted_accounts:
+        if daily_key.startswith("account:") and trace_exempt(
+            daily_key, http_request.cookies.get(COOKIE_NAME), settings
+        ):
+            daily_key = ""
+        if daily_key and daily_key.startswith("account:") and daily_key not in _lifted_accounts:
             global _lifted_loaded
             if not _lifted_loaded:
                 store = getattr(http_request.app.state, "analytics", None)
                 if store is not None:
                     _lifted_accounts.update(store.lifted_account_keys())
                     _lifted_loaded = True
-        if daily_trace_limited(daily_key):
+        if daily_key and daily_trace_exhausted(daily_key):
             raise HTTPException(
                 status_code=429,
                 detail={
@@ -888,7 +1045,7 @@ async def _run_analysis(
                         "pricing": "https://skelf.vercel.app/pricing",
                     },
                 },
-                headers={"Retry-After": "3600"},
+                headers={"Retry-After": str(daily_trace_retry_after(daily_key))},
             )
     held = guarded and _demo_trace_slot.acquire(blocking=False)
     if guarded and not held:
@@ -930,6 +1087,13 @@ async def _run_analysis(
         if held:
             _trace_state.update({"started_at": None, "target": None, "chain": None, "budget_seconds": None})
             _demo_trace_slot.release()
+    # The allowance is spent here, on a trace that was actually walked. A request
+    # answered from the analysis cache never reaches this line, which is what the
+    # sentence "three traces a day" promises: re-reading your own case is free.
+    if http_request is not None and daily_key:
+        status = getattr(getattr(payload, "metadata", None), "cache_status", "miss")
+        if status != "hit":
+            daily_trace_spend(daily_key)
     if analytics is not None:
         visitor = None
         if http_request is not None:
@@ -940,33 +1104,102 @@ async def _run_analysis(
         analytics.safe_record_event(EVENT_ANALYSIS, visitor_hash=visitor)
     return payload
 
+def current_account(request: Request) -> dict[str, Any] | None:
+    """The account behind the session cookie, or None. Never raises.
+
+    The cookie holds a refresh token, so this costs one call to the identity
+    provider. It is used by the case routes, which must answer 404 rather than
+    403 for someone else's id: a reader who is not the owner learns nothing about
+    whether the case exists.
+    """
+
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return None
+    settings = getattr(request.app.state, "settings", None)
+    if settings is None:
+        return None
+    try:
+        return user_for_token(settings, token)
+    except Exception:  # noqa: BLE001 - a failed lookup is nobody, not a crash
+        return None
+
+
+def require_account(request: Request) -> dict[str, Any]:
+    account = current_account(request)
+    if account is None:
+        raise HTTPException(
+            status_code=401,
+            detail={"message": "Sign in to save or open a case", "details": {}},
+        )
+    return account
+
+
 @router.post("/cases", response_model=CaseSummary, status_code=201)
 async def create_case(
     body: CaseCreateRequest,
     analyzer: FlowAnalyzer = Depends(get_analyzer),
-    _: None = Depends(require_not_demo),
+    account: dict[str, Any] = Depends(case_account),
 ) -> CaseSummary:
     payload = await _run_analysis(analyzer, body.request)
-    record = analyzer.cases.create(name=body.name, request=body.request, payload=payload, notes=body.notes)
+    record = analyzer.cases.create(
+        name=body.name,
+        request=body.request,
+        payload=payload,
+        owner_email=str(account["email"]),
+        owner_provider=str(account.get("provider") or ""),
+        notes=body.notes,
+    )
     return record
 
 
 @router.get("/cases", response_model=list[CaseSummary])
-def list_cases(analyzer: FlowAnalyzer = Depends(get_analyzer), _: None = Depends(require_not_demo)) -> list[CaseSummary]:
-    return analyzer.cases.list()
+def list_cases(
+    analyzer: FlowAnalyzer = Depends(get_analyzer),
+    account: dict[str, Any] = Depends(case_account),
+) -> list[CaseSummary]:
+    return analyzer.cases.list(str(account["email"]))
 
 
 @router.get("/cases/{case_id}", response_model=CaseRecord)
-def get_case(case_id: str, analyzer: FlowAnalyzer = Depends(get_analyzer), _: None = Depends(require_not_demo)) -> CaseRecord:
-    record = analyzer.cases.get(case_id)
+def get_case(
+    case_id: str,
+    analyzer: FlowAnalyzer = Depends(get_analyzer),
+    account: dict[str, Any] = Depends(case_account),
+) -> CaseRecord:
+    record = analyzer.cases.get(case_id, str(account["email"]))
     if record is None:
         raise HTTPException(status_code=404, detail={"message": "Case not found", "details": {"case_id": case_id}})
     return record
 
 
+@router.post("/cases/{case_id}/outcome", response_model=CaseOutcome)
+def record_case_outcome(
+    case_id: str,
+    body: CaseOutcome,
+    analyzer: FlowAnalyzer = Depends(get_analyzer),
+    account: dict[str, Any] = Depends(case_account),
+) -> CaseOutcome:
+    """Record what the case turned out to be.
+
+    The judgement belongs to the person who worked the case, and it is stored
+    with the case rather than in a table of its own: the corpus reads it back
+    beside the trace it describes.
+    """
+
+    stored = analyzer.cases.record_outcome(case_id, str(account["email"]), body)
+    if stored is None:
+        raise HTTPException(status_code=404, detail={"message": "Case not found", "details": {"case_id": case_id}})
+    return stored
+
+
 @router.delete("/cases/{case_id}")
-def delete_case(case_id: str, analyzer: FlowAnalyzer = Depends(get_analyzer), _: None = Depends(require_not_demo)) -> dict[str, object]:
-    if not analyzer.cases.delete(case_id):
+def delete_case(
+    case_id: str,
+    analyzer: FlowAnalyzer = Depends(get_analyzer),
+    account: dict[str, Any] = Depends(case_account),
+) -> dict[str, object]:
+    if not analyzer.cases.delete(case_id, str(account["email"])):
         raise HTTPException(status_code=404, detail={"message": "Case not found", "details": {"case_id": case_id}})
     return {"deleted": True, "case_id": case_id}
 

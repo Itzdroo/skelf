@@ -18,6 +18,14 @@ from app.services.heuristics import ForensicsHeuristicsEngine
 FEATURE_SCHEMA_VERSION = "cupel.transfer.v1"
 
 
+def _display_token(symbol: str, events: list[DecodedTransferEvent]) -> str:
+    """The asset name a feature row prints, by the same rule as the links and the caption."""
+
+    from app.services.conservation import asset_display_name
+
+    return asset_display_name(symbol, events) or symbol
+
+
 @dataclass(frozen=True)
 class FeatureStoreResult:
     schema_version: str
@@ -125,7 +133,7 @@ class FeatureStore:
                     schema_version=FEATURE_SCHEMA_VERSION,
                     address=display_wallet.get(address, address),
                     contract_address=display_contract.get(contract, contract),
-                    token_symbol=token,
+                    token_symbol=_display_token(token, wallet_activity),
                     event_count=len(wallet_activity),
                     total_in=round(total_in, 12),
                     total_out=round(total_out, 12),

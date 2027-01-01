@@ -150,7 +150,18 @@ async function boot() {
       window.location.assign("/");
     });
   }
-  if (signedIn) return;
+  if (signedIn) {
+    // A signed-in visitor has no business being offered Google and GitHub: the
+    // page was doing both, which reads as if the sign-in had not worked. Take
+    // them to the account page, and leave the sign-out button reachable for the
+    // moment it takes.
+    const box = document.getElementById("login-providers");
+    if (box) box.replaceChildren();
+    const pending = document.getElementById("login-pending");
+    if (pending) pending.hidden = true;
+    window.setTimeout(() => window.location.assign("/subscription"), 1500);
+    return;
+  }
   const code = new URLSearchParams(window.location.search).get("code");
   if (code) {
     await finishPkce(code).catch(() => showError("That sign-in did not complete. Try again."));

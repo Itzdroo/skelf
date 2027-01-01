@@ -22,7 +22,9 @@
         <a class="topbar-link" href="/settings">Settings</a>
         <a class="topbar-link" href="/subscription">Subscription</a>
         <a class="topbar-link" href="https://skelf.vercel.app/pricing">Pricing</a>
-        <a class="topbar-link" id="account-link" href="/login">Sign in</a>
+        <a class="topbar-link" href="https://skelf.vercel.app/terms">Terms</a>
+        <a class="topbar-link" href="https://skelf.vercel.app/privacy">Privacy</a>
+        <a class="topbar-link" id="account-link" aria-busy="true">Reading your session...</a>
       </div>
     </header>
 
@@ -30,7 +32,7 @@
       <h2 class="account-title">Subscription</h2>
       <p class="account-lede">
         Which tier this account is on, and what the tiers are. Nothing on this page charges anything, and there is no
-        card checkout in the app: a paid tier is free during beta and requested, not bought. The free trace is the
+        card checkout in the app: a paid tier is paid by UPI and the case is run by hand. The free trace is the
         whole free product, and it is read once at any case size.
       </p>
 
@@ -42,7 +44,7 @@
           <strong id="standing-tier-name">Free</strong>
         </p>
         <p class="account-fineprint" id="standing-note" hidden>
-          No paid tier is attached to this account. A paid tier is free during beta: request one below, and there is
+          No paid tier is attached to this account. A paid tier is paid by UPI: request one below, and there is
           no card checkout in the app.
         </p>
         <p class="account-signed-out" id="standing-signed-out" hidden>
@@ -60,7 +62,7 @@
               <span class="tier-name">Free</span>
               <span class="tier-price">₹0</span>
             </div>
-            <p class="tier-terms">Pass one at any case size: the exit hop, the flow it can see, and a plain sentence naming what was not read and why. Three traces a day per account.</p>
+            <p class="tier-terms">Pass one at any case size: the exit hop, the flow it can see, and a plain sentence naming what was not read and why. Three traces a day per account. PDF and JSON export included.</p>
             <p class="tier-terms">No card, no account needed, no invoice. Sign in only to keep the case.</p>
             <p class="tier-here" data-here-for="free" hidden>You are here</p>
           </li>
@@ -69,8 +71,8 @@
               <span class="tier-name">Case Pass</span>
               <span class="tier-price">₹1,999 <span class="tier-unit">per deep case, or ₹4,999 for three</span></span>
             </div>
-            <p class="tier-terms">Passes one, two and three, the signer and deployer read, PDF and JSON export, the case saved for 90 days, one user. Plus GST.</p>
-            <p class="tier-pay">Free during beta: requested rather than bought, and no card is needed.</p>
+            <p class="tier-terms">One case, PDF and JSON export, the case saved for 90 days, one user.</p>
+            <p class="tier-pay">Paid by UPI, and the case is run by hand. No card checkout.</p>
             <button type="button" class="btn btn-ghost tier-request" data-request-tier="case-pass">Request beta access</button>
             <p class="tier-here" data-here-for="case-pass" hidden>You are here</p>
 
@@ -82,8 +84,8 @@
               <span class="tier-name">Investigator</span>
               <span class="tier-price">₹5,999 <span class="tier-unit">per month, or ₹59,990 a year</span></span>
             </div>
-            <p class="tier-terms">Everything in Case Pass, eight deep cases a month, unlimited free-tier traces, unlimited saved cases, twelve months of history, ten watched wallets. Plus GST.</p>
-            <p class="tier-pay">Free during beta: requested rather than bought, and no card is needed.</p>
+            <p class="tier-terms">Everything in Case Pass, eight deep cases a month, unlimited saved cases.</p>
+            <p class="tier-pay">Paid by UPI, and the case is run by hand. No card checkout.</p>
             <button type="button" class="btn btn-ghost tier-request" data-request-tier="investigator">Request beta access</button>
             <p class="tier-here" data-here-for="investigator" hidden>You are here</p>
           </li>
@@ -92,28 +94,34 @@
               <span class="tier-name">Firm</span>
               <span class="tier-price">₹14,999 <span class="tier-unit">per month, or ₹1,49,990 a year</span></span>
             </div>
-            <p class="tier-terms">Three seats, twenty-five deep cases a month, a shared workspace, fifty watched wallets, a priority queue, a GST invoice, and payment by PO or bank transfer. Plus GST.</p>
-            <p class="tier-pay">Free during beta: requested rather than bought, and no card is needed.</p>
+            <p class="tier-terms">Twenty-five deep cases a month, and payment by PO or bank transfer as well as UPI.</p>
+            <p class="tier-pay">Paid by UPI, and the case is run by hand. No card checkout.</p>
             <button type="button" class="btn btn-ghost tier-request" data-request-tier="firm">Request beta access</button>
             <p class="tier-here" data-here-for="firm" hidden>You are here</p>
           </li>
         </ol>
         <p class="account-fineprint">
-          The prices above are the site's published prices, word for word, and all of them are plus GST. A paid tier is free during beta: it is requested in the form above, and it costs nothing and takes no card. This page does not take a payment.
+          The prices above are the site's published prices, word for word, and nothing is added at invoicing. A paid tier is paid by UPI, and the case is run by hand. This page does not take a payment.
         </p>
       </section>
 
       <section class="account-panel" id="request-beta" aria-labelledby="request-heading">
         <h3 id="request-heading">Request beta access</h3>
         <p class="account-note">
-          A paid tier is free while Skelf is in beta: instead of paying, tell us who you are and what case you are
-          working on. Beta access is free while Skelf is early. When it comes out of beta, beta accounts move onto
-          the paid ladder and start paying.
+          A paid tier is paid by UPI. Tell us who you are and what case you are
+          working on. Access is granted by hand. Paid accounts pay by UPI on the
+          pricing page, and the case is run by hand.
         </p>
         <p class="account-note" id="request-status">Reading your session…</p>
         <form id="tier-switch-form" class="tier-switch-form" hidden>
-          <p class="tier-switch-tier">Requesting: <strong id="request-tier-name">Case Pass</strong></p>
-          <input type="hidden" id="request-tier" name="tier" value="case-pass" />
+          <fieldset class="tier-switch-choice">
+            <legend>Which tier are you asking for?</legend>
+            <label><input type="radio" name="tier" value="free" id="request-tier-free" /> Free, three traces a day: no request needed</label>
+            <label><input type="radio" name="tier" value="case-pass" id="request-tier-case-pass" checked /> Case Pass</label>
+            <label><input type="radio" name="tier" value="investigator" id="request-tier-investigator" /> Investigator</label>
+            <label><input type="radio" name="tier" value="firm" id="request-tier-firm" /> Firm</label>
+          </fieldset>
+          <p class="tier-switch-tier" id="request-tier-note" hidden>Free needs no request: three traces a day, no card.</p>
           <label for="request-name">Your name</label>
           <input id="request-name" name="name" type="text" maxlength="120" required autocomplete="name" />
           <label for="request-email">Email</label>
@@ -124,8 +132,9 @@
           <textarea id="request-case" name="case_note" rows="3" maxlength="800"
             placeholder="A sentence is enough. Do not paste a real client's confidential details yet, there is no signed agreement in place."></textarea>
           <div class="tier-switch-consent">
-            <input id="request-consent" name="consent" type="checkbox" required />
-            <span id="request-consent-text">I agree that Skelf may email me about Skelf. What you type here, your name, email, organisation and the note about your case, is stored so we can reply to you. Your case description is not shared with anyone outside Skelf. Reply to that email to have it deleted and we will.</span>
+            <input id="request-consent" name="consent" type="checkbox" required
+              aria-label="I agree that Skelf may email me about Skelf, and that my name, email, organisation and case note are stored so Skelf can reply to me" />
+            <span id="request-consent-text">I agree that Skelf may email me about Skelf. What you type here, your name, email, organisation and the note about your case, is stored so we can reply to you. Your case description is not shared with anyone outside Skelf.<br />Reply to that email to have it deleted.</span>
           </div>
           <button type="submit" class="btn">Request beta access</button>
           <p class="account-fineprint" id="request-result" hidden></p>

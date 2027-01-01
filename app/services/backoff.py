@@ -110,6 +110,9 @@ def retry_with_backoff(
             retryable = should_retry(exc) if should_retry else is_retryable_message(str(exc))
             if not retryable or attempt == max_attempts - 1:
                 raise
+            from app.services import call_meter
+
+            call_meter.count_retry()
             jitter = random.uniform(0, base_delay_seconds)
             delay = min(max_delay_seconds, base_delay_seconds * (2**attempt)) + jitter
             if deadline is not None and time.monotonic() + delay > deadline:

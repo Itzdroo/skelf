@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+import json
 import logging
 import time
+import urllib.request
 from typing import Any
 
 from web3 import Web3
@@ -46,7 +48,28 @@ PROVIDER_MARKERS = (
     ("ankr", "Ankr"),
     ("infura", "Infura"),
     ("quicknode", "QuickNode"),
+    ("quiknode", "QuickNode"),
     ("blockscout", "Blockscout"),
+    # The public endpoints a deployment falls back to. Without a marker here
+    # every one of them is written down as "custom", which is the same word the
+    # app uses for an endpoint it has never heard of, so a log line saying
+    # "custom refused the call" names nothing a reader can act on. dRPC is the
+    # one that cost a diagnosis: it refused calls all evening and every log line
+    # about it said "custom".
+    ("drpc", "dRPC"),
+    ("publicnode", "PublicNode"),
+    ("llamarpc", "LlamaRPC"),
+    ("flashbots", "Flashbots"),
+    ("mevblocker", "MEV Blocker"),
+    ("1rpc", "1RPC"),
+    ("blastapi", "Blast API"),
+    ("chainstack", "Chainstack"),
+    ("tenderly", "Tenderly"),
+    ("getblock", "GetBlock"),
+    ("nodereal", "NodeReal"),
+    ("blockpi", "BlockPI"),
+    ("onfinality", "OnFinality"),
+    ("cloudflare-eth", "Cloudflare"),
 )
 
 # How long the backup is asked first after the primary refuses a call. A
@@ -65,6 +88,32 @@ def provider_label(url: str | None) -> str:
             return label
     return "custom" if text else "none"
 
+def _decode_string(result: str) -> str | None:
+    """A token symbol out of an eth_call result, in either ABI shape.
+
+    MKR and a few others answer bytes32 where ERC-20 says string, so both shapes
+    are read here rather than making the batch path the only one that fails on
+    them. Anything unreadable returns None and the serial path decides.
+    """
+
+    try:
+        raw = bytes.fromhex(result[2:] if result.startswith("0x") else result)
+    except ValueError:
+        return None
+    if not raw:
+        return None
+    if len(raw) < 64:
+        return raw.rstrip(b"\x00").decode("utf-8", "ignore").strip() or None
+    offset = int.from_bytes(raw[0:32], "big")
+    if offset + 32 > len(raw):
+        return None
+    length = int.from_bytes(raw[offset : offset + 32], "big")
+    if length <= 0 or offset + 32 + length > len(raw):
+        return None
+    text = raw[offset + 32 : offset + 32 + length].decode("utf-8", "ignore").strip("\x00").strip()
+    return text or None
+
+
 ERC20_STRING_ABI: list[dict[str, Any]] = [
     {
         "constant": True,
@@ -80,6 +129,20 @@ ERC20_STRING_ABI: list[dict[str, Any]] = [
         "inputs": [],
         "name": "decimals",
         "outputs": [{"name": "", "type": "uint8"}],
+        "payable": False,
+        "stateMutability": "view",
+        "type": "function",
+    },
+]
+
+# The name function is its own ABI: the symbol ABI above deliberately carries only
+# what the decoder needs, and calling name() through it fails before the call.
+ERC20_NAME_ABI: list[dict[str, Any]] = [
+    {
+        "constant": True,
+        "inputs": [],
+        "name": "name",
+        "outputs": [{"name": "", "type": "string"}],
         "payable": False,
         "stateMutability": "view",
         "type": "function",
@@ -344,11 +407,205 @@ class EthereumClient:
         if cache_key in self._token_cache:
             return self._token_cache[cache_key]
 
-        symbol = self._read_symbol(checksum) or f"TKN-{checksum[2:8]}"
+        read_symbol = self._read_symbol(checksum)
+        symbol = read_symbol or f"TKN-{checksum[2:8]}"
+        # A contract with no symbol may still say what it is called. That name is
+        # the contract's own claim, so it travels as a name and never as a symbol:
+        # the report attributes it rather than asserting it.
+        name = None if read_symbol else self._read_name(checksum)
         decimals = self._read_decimals(checksum)
-        metadata = TokenMetadata(contract_address=checksum, symbol=symbol, decimals=decimals)
+        metadata = TokenMetadata(contract_address=checksum, symbol=symbol, decimals=decimals, name=name)
         self._token_cache[cache_key] = metadata
         return metadata
+
+    # A trace spent 45 of its 67 seconds in decode, and almost all of it was one
+    # provider round trip per block timestamp and three per token, taken one
+    # after another. These read the same answers in a few batched requests: one
+    # batch is one request, so the provider sees a handful of calls per trace
+    # instead of a hundred and thirty, and nothing here fans out into the rate
+    # limit. A provider that will not take a batch falls back to the serial path
+    # it has always used.
+    BATCH_LIMIT = 40
+
+    def _batch_post(self, calls: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
+        """One JSON-RPC batch request, or None when the provider will not take it."""
+
+        provider = getattr(self.w3, "provider", None)
+        endpoint = getattr(provider, "endpoint_uri", None)
+        if not endpoint:
+            return None
+        headers = {"content-type": "application/json", "accept": "application/json"}
+        try:
+            extra = provider.get_request_headers() if hasattr(provider, "get_request_headers") else None
+            if isinstance(extra, dict):
+                headers.update(extra)
+        except Exception:  # noqa: BLE001 - headers are a nicety, not a requirement
+            pass
+        request = urllib.request.Request(
+            endpoint,
+            data=json.dumps(calls).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=float(self.settings.rpc_timeout_seconds)) as response:
+                body = json.loads(response.read().decode("utf-8"))
+        except Exception as exc:  # noqa: BLE001 - the caller falls back to serial reads
+            logger.info("rpc_batch_refused error=%s", type(exc).__name__)
+            return None
+        if not isinstance(body, list) or len(body) != len(calls):
+            logger.info("rpc_batch_unexpected_shape entries=%s", len(body) if isinstance(body, list) else "none")
+            return None
+        return body
+
+    @staticmethod
+    def _chunks(items: list[Any], size: int) -> Iterable[list[Any]]:
+        for start in range(0, len(items), size):
+            yield items[start : start + size]
+
+    def prefetch_block_timestamps(self, block_numbers: Iterable[int]) -> None:
+        """Fill the timestamp cache for every block in the window, in batches."""
+
+        missing = [number for number in dict.fromkeys(block_numbers) if number not in self._timestamp_cache]
+        if not missing:
+            return
+        for chunk in self._chunks(missing, self.BATCH_LIMIT):
+            calls = [
+                {"jsonrpc": "2.0", "id": index, "method": "eth_getBlockByNumber", "params": [hex(number), False]}
+                for index, number in enumerate(chunk)
+            ]
+            body = self._batch_post(calls)
+            if body is None:
+                for number in chunk:
+                    try:
+                        self.get_block_timestamp(number)
+                    except Exception:  # noqa: BLE001 - the serial path already reports its own failures
+                        pass
+                continue
+            by_id = {entry.get("id"): entry for entry in body if isinstance(entry, dict)}
+            for index, number in enumerate(chunk):
+                result = (by_id.get(index) or {}).get("result") or {}
+                raw_timestamp = result.get("timestamp", 0) or 0
+                try:
+                    # JSON-RPC answers in hex, so the string form is the normal
+                    # one and the integer form is what a stub returns.
+                    timestamp = int(raw_timestamp, 16) if isinstance(raw_timestamp, str) else int(raw_timestamp)
+                except (TypeError, ValueError):
+                    timestamp = 0
+                if timestamp:
+                    self._timestamp_cache[number] = timestamp
+
+    def prefetch_token_metadata(self, contract_addresses: Iterable[str]) -> None:
+        """Fill the token cache for every contract in the window, in batches.
+
+        A token whose symbol or decimals cannot be read keeps the placeholder the
+        serial path already gives it - a name by address and no amount - so a
+        failed metadata call can never turn into a wrong number.
+        """
+
+        wanted = []
+        for address in dict.fromkeys(contract_addresses):
+            try:
+                checksum = self.checksum_address(address)
+            except Exception:  # noqa: BLE001 - an unreadable address is skipped, not fatal
+                continue
+            if checksum.lower() not in self._token_cache:
+                wanted.append(checksum)
+        if not wanted:
+            return
+        for chunk in self._chunks(wanted, max(1, self.BATCH_LIMIT // 2)):
+            calls: list[dict[str, Any]] = []
+            slots: list[tuple[int, str, str]] = []
+            for index, checksum in enumerate(chunk):
+                data_symbol = self._encode_call(ERC20_STRING_ABI, "symbol")
+                data_decimals = self._encode_call(ERC20_STRING_ABI, "decimals")
+                if data_symbol:
+                    calls.append(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": len(calls),
+                            "method": "eth_call",
+                            "params": [{"to": checksum, "data": data_symbol}, "latest"],
+                        }
+                    )
+                    slots.append((len(calls) - 1, checksum, "symbol"))
+                if data_decimals:
+                    calls.append(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": len(calls),
+                            "method": "eth_call",
+                            "params": [{"to": checksum, "data": data_decimals}, "latest"],
+                        }
+                    )
+                    slots.append((len(calls) - 1, checksum, "decimals"))
+            body = self._batch_post(calls) if calls else None
+            if body is None:
+                for checksum in chunk:
+                    try:
+                        self.get_token_metadata(checksum)
+                    except Exception:  # noqa: BLE001
+                        pass
+                continue
+            answers = {entry.get("id"): entry for entry in body if isinstance(entry, dict)}
+            symbols: dict[str, str] = {}
+            decimals: dict[str, int] = {}
+            for index, checksum, field in slots:
+                result = (answers.get(index) or {}).get("result")
+                if not isinstance(result, str) or not result or result == "0x":
+                    continue
+                if field == "symbol":
+                    decoded = _decode_string(result)
+                    if decoded:
+                        symbols[checksum.lower()] = decoded
+                else:
+                    try:
+                        value = int(result, 16)
+                    except (TypeError, ValueError):
+                        continue
+                    if 0 <= value <= 255:
+                        decimals[checksum.lower()] = value
+            for checksum in chunk:
+                key = checksum.lower()
+                if key in self._token_cache:
+                    continue
+                symbol = symbols.get(key)
+                if symbol is None:
+                    # Not read here: let the serial path try the bytes32 shape
+                    # and the placeholder, rather than inventing a name.
+                    try:
+                        self.get_token_metadata(checksum)
+                    except Exception:  # noqa: BLE001
+                        pass
+                    continue
+                self._token_cache[key] = TokenMetadata(
+                    contract_address=checksum,
+                    symbol=symbol,
+                    decimals=decimals.get(key, 18),
+                )
+
+    @staticmethod
+    def _encode_call(abi: list[dict[str, Any]], function: str) -> str | None:
+        try:
+            contract = Web3().eth.contract(abi=abi)
+            return contract.encode_abi(function, args=[])
+        except Exception:  # noqa: BLE001 - an encoding failure means the serial path decides
+            return None
+
+    def _read_name(self, contract_address: str) -> str | None:
+        try:
+            value = self._rpc_call(
+                lambda: self.w3.eth.contract(address=contract_address, abi=ERC20_NAME_ABI)
+                .functions.name()
+                .call(),
+                "read token name",
+            )
+        except Exception:
+            return None
+        if isinstance(value, bytes):
+            return value.rstrip(b"\x00").decode("utf-8", errors="ignore")[:64] or None
+        text = str(value)[:64] if value is not None else ""
+        return text or None
 
     def _read_symbol(self, contract_address: str) -> str | None:
         # The contract is built inside the call, not before it: a call answered
@@ -433,6 +690,9 @@ class EthereumClient:
         self._deadline = deadline
 
     def _rpc_call(self, operation: Any, action: str) -> Any:
+        from app.services import call_meter
+
+        call_meter.count_call("rpc")
         last_error: Exception | None = None
         for index in self._provider_order():
             label, _w3 = self._providers[index]

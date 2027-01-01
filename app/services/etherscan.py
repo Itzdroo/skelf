@@ -74,6 +74,9 @@ class EtherscanClient:
         return self._deadline - time.monotonic()
 
     def _request(self, params: dict[str, str]) -> str | None:
+        from app.services import call_meter
+
+        call_meter.count_call("etherscan")
         query = urllib.parse.urlencode(params)
         url = f"{self.base_url}?{query}"
         last_error: Exception | None = None

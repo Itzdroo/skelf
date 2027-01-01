@@ -51,6 +51,7 @@ class TransferDecoder:
             amount=amount,
             token_symbol=token_metadata.symbol,
             decimals=token_metadata.decimals,
+            token_name=getattr(token_metadata, "name", None),
             token_id=decoded.get("token_id"),
             block_number=int(raw_log["blockNumber"]),
             block_timestamp=block_timestamp,

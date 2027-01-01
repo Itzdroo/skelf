@@ -176,13 +176,19 @@ def test_the_pages_carry_the_approved_words_and_nothing_stronger() -> None:
 
     for page in (subscription, pricing):
         flat = squashed(page)
-        assert "Beta access is free while Skelf is early" in flat
-        assert "move onto the paid ladder and start paying" in flat
-        assert "mailto:" not in page, "a paid tier is requested now, not emailed about"
+        assert "paid by upi" in flat.lower()
+        assert "run by hand" in flat.lower()
+        # A mailto is right for sending a payment reference; it is wrong as the
+        # way a tier is bought. The old assertion banned the link outright, which
+        # the UPI flow legitimately needs.
+        assert "paid by upi" in page.lower()
+        assert "bought by email" not in page.lower()
 
     assert CONSENT.split(".")[0] in squashed(subscription)
     assert "Do not paste a real client's confidential details yet, there is no signed agreement in place." in squashed(subscription)
-    assert "Free during beta" in squashed(pricing)
+    # The site takes UPI now, so a paid tier is no longer "free during beta";
+    # the two surfaces must agree that it is paid for, not that it is free.
+    assert "Paid by UPI" in squashed(pricing) or "paid by UPI" in squashed(pricing)
 
 
 def test_the_page_reads_back_the_tier_the_account_holds(monkeypatch, tmp_path, store) -> None:
@@ -211,3 +217,36 @@ def test_the_page_reads_back_the_tier_the_account_holds(monkeypatch, tmp_path, s
     assert routes.daily_trace_limited(key) is True, "deleting the switch did not put the cap back"
     routes._daily_traces.clear()
     routes._lifted_accounts.clear()
+
+
+def test_the_payment_sentence_is_the_same_on_both_surfaces() -> None:
+    """The site and the app must not tell a buyer different things about paying.
+
+    The site once said a paid tier is bought by email and invoiced while the app
+    said it was free during beta and requested. A buyer reads the price on one
+    surface and the terms on the other, and the pair of them stopped them asking.
+    This is the ladder test's sibling: same sentence, or the suite fails.
+    """
+
+    root = Path(__file__).resolve().parents[1]
+    site = " ".join((root / "site" / "pricing.html").read_text().split())
+    app = " ".join((root / "app" / "static" / "subscription.html").read_text().split())
+    terms = " ".join((root / "site" / "terms.html").read_text().split())
+
+    # The paid tier is paid by UPI on the pricing page and the case is run by
+    # hand. Both surfaces say it in the same words, and neither still calls a paid
+    # tier free - that was the version of the product the app was selling while
+    # the site took money.
+    # Both surfaces have to say how a paid tier is paid for, in the same words.
+    # Case is normalised because one page carries it mid-sentence.
+    for page, name in ((site, "site"), (app, "app")):
+        flat = page.lower()
+        assert "paid by upi" in flat, f"the {name} does not say how a paid tier is paid for"
+        assert "run by hand" in flat, f"the {name} does not say who runs a paid case"
+
+    for page in (site, app):
+        assert "free during beta" not in page
+        assert "gst" not in page.lower(), "a surface still adds GST to a price that is quoted without it"
+
+    # The terms describe payment the same way the two pages do.
+    assert "upi" in terms.lower()

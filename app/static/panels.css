@@ -130,8 +130,15 @@ html[data-theme="dense"] .chart {
 }
 
 .chart.empty-state {
+  /* Top of the canvas, not the middle of it: centred, the one thing a first-time
+     visitor should press sat in the middle of a large empty box, a long way from
+     the address field it belongs to. */
   display: grid;
-  place-items: center;
+  place-items: start stretch;
+  align-content: start;
+  justify-items: start;
+  gap: 10px;
+  padding: 20px 22px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -423,6 +430,21 @@ html[data-theme="editorial"] .graph-banner strong {
   background: transparent;
   border: 1.2px dashed var(--node-plain);
   border-radius: 2px;
+}
+
+/* The legend line is inline-flex with nowrap, so its clause ran 579px wide and
+   at 390 the document scrolled sideways with the dot explanation off screen.
+   This rule lives here, not in styles.css, because .legend-item sets nowrap and
+   panels.css loads after styles.css: the same specificity, so the later file wins. */
+.graph-legend .legend-line {
+  white-space: normal;
+  flex: 1 1 100%;
+  min-width: 0;
+  align-items: flex-start;
+}
+.graph-legend .legend-line span {
+  flex: 0 0 auto;
+  margin-top: 5px;
 }
 
 .legend-line span {
@@ -1049,4 +1071,99 @@ html[data-theme="editorial"] .rank-row {
 }
 .tier-request {
   margin-top: 10px;
+}
+
+/* The tier radios: the account pages set labels as a two-column grid, which
+   put the radio at the far right of the row, away from the tier it names. */
+.tier-switch-choice {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin: 0 0 14px;
+}
+.tier-switch-choice legend {
+  padding: 0 6px;
+  font-size: 11px;
+  letter-spacing: var(--label-spacing);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.tier-switch-choice label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: none;
+  font-size: 14px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.tier-switch-choice input {
+  order: -1;
+  margin: 0;
+  width: 15px;
+  height: 15px;
+}
+
+/* The app's tier rows at phone width: the name and the price were fighting for
+   the same line, so "Case Pass" wrapped to two lines beside a two-line price and
+   Investigator's price broke inside "Rs 59,990 a year". Below 520px the head
+   stacks, and the price keeps its own line and its own words together. */
+@media (max-width: 520px) {
+  .tier-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .tier-price {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .tier-name {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* A page this long needs a way in. On a phone it is eleven thousand pixels and
+   the sections were reachable only by scrolling. */
+.methods-contents {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 18px 16px;
+  margin: 0 0 26px;
+  background: var(--card);
+}
+.methods-contents h2 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  letter-spacing: var(--label-spacing);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.methods-contents ol {
+  margin: 0;
+  padding-left: 18px;
+  columns: 2;
+  column-gap: 28px;
+}
+.methods-contents li {
+  margin: 3px 0;
+  font-size: 13.5px;
+  break-inside: avoid;
+}
+/* The contents list is the only place on this page whose links are not in the
+   topbar, so they fell back to the browser's blue underline: the one element on
+   a cream page that read as unstyled HTML. They take the page's own link
+   treatment - ink, a hairline under it, the accent on hover. */
+.methods-contents a {
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line-strong);
+  padding-bottom: 1px;
+}
+.methods-contents a:hover,
+.methods-contents a:focus-visible {
+  border-bottom-color: var(--accent);
+}
+@media (max-width: 560px) {
+  .methods-contents ol { columns: 1; }
 }

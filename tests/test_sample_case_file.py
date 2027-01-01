@@ -260,16 +260,17 @@ def test_every_published_sample_link_serves_the_same_document() -> None:
     wrong once should not stay wrong for whoever holds the old link.
     """
 
-    current = ROOT / "app" / "static" / "skelf-sample-case-file-v4.pdf"
+    current = ROOT / "app" / "static" / "skelf-sample-case-file-v5.pdf"
     for name in (
         "skelf-sample-case-file.pdf",
         "skelf-sample-case-file-v2.pdf",
         "skelf-sample-case-file-v3.pdf",
         "skelf-sample-case-file-v4.pdf",
+        "skelf-sample-case-file-v5.pdf",
     ):
         assert (ROOT / "app" / "static" / name).read_bytes() == current.read_bytes(), name
     page = (ROOT / "app" / "static" / "index.html").read_text()
-    assert "/static/skelf-sample-case-file-v4.pdf" in page
+    assert "/static/skelf-sample-case-file-v5.pdf" in page
 
 
 def test_the_sample_payload_is_a_defaulted_run() -> None:
@@ -285,3 +286,27 @@ def test_the_sample_payload_is_a_defaulted_run() -> None:
     assert "Rapidly reconstruct" not in payload["report"]["summary"]
     assert payload["metadata"].get("analysis_profile") == "incident_response"
     assert not payload.get("metadata", {}).get("profile_chosen")
+
+
+def test_the_published_pdf_does_not_carry_a_sentence_the_app_no_longer_says() -> None:
+    """The sample file is a copy of the build, and it drifted a day behind it.
+
+    The app stopped calling the victim's wallet suspicious and stopped calling a
+    non-fungible transfer funds; the published PDF still said both, because it is
+    printed from a stored capture. A stranger reads that document first, so it
+    gets the same guard the pricing pages have: text the current pipeline would
+    no longer generate fails the suite here.
+    """
+
+    text = squash(extract_text(PDF)).lower()
+
+    assert "suspiciousrootwallet" not in text, (
+        "the published case file still calls the traced wallet suspicious, which the exploit narrative no longer does"
+    )
+    payload = json.loads(PAYLOAD.read_text())
+    hop = ((payload.get("ml_risk") or {}).get("exit_hop")) or {}
+    if str(hop.get("asset_standard") or "").upper() in {"ERC721", "TRC721"}:
+        assert "fundsfirstleftthetracedwallet" not in text, (
+            "the exit hop is a non-fungible token, so the first highlight must call it an asset, not funds"
+        )
+        assert "thefirstassetout" in text

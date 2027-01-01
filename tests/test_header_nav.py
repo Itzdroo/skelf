@@ -16,9 +16,25 @@ PAGES = ["index.html", "check.html", "methods.html", "login.html", "404.html"]
 
 
 def test_every_page_sends_the_account_link_to_the_page_that_signs_you_out() -> None:
+    """The link exists on every page, in one of two states.
+
+    It ships as a neutral loading state, because a signed-out control shown before
+    the session resolves reads as being logged out on a slow connection. The script
+    paints the address and sets href to /login; this holds both states to the
+    sign-in page so the destination cannot drift.
+    """
+
     for name in PAGES:
         html = (STATIC / name).read_text()
-        assert 'id="account-link" href="/login"' in html, name
+        assert 'id="account-link"' in html, name
+        assert 'id="account-link" aria-busy="true"' in html, (
+            f"{name} ships the account link in a resolved state; it must start neutral "
+            "until the session is read"
+        )
+        assert "Reading your session..." in html, name
+    script = (STATIC / "account.js").read_text()
+    assert 'link.href = "/login";' in script
+    assert 'link.removeAttribute("aria-busy")' in script
 
 
 def test_the_login_page_keeps_the_same_nav_as_the_rest() -> None:
@@ -32,7 +48,11 @@ def test_the_login_page_keeps_the_same_nav_as_the_rest() -> None:
 def test_a_signed_in_reader_gets_a_control_beside_the_address() -> None:
     source = (STATIC / "account.js").read_text()
     assert 'control.textContent = "Sign out"' in source
-    assert 'control.href = "/login"' in source
+    # It used to be a link to /login, which shows the real sign-out and then
+    # redirects a signed-in visitor to /subscription: the header control left
+    # them signed in. It posts the endpoint now.
+    assert 'control.href = "/login"' not in source
+    assert '"/api/auth/signout"' in source
     assert "paintSignOutLink(link, signedIn)" in source
     # And it is taken away again when the session goes.
     assert "if (existing) existing.remove()" in source

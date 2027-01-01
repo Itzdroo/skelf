@@ -11,6 +11,7 @@
     <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/d3-sankey@0.12.3/dist/d3-sankey.min.js" defer></script>
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
+    <script src="/static/copy.js"></script>
     <script src="/static/app.js" defer></script>
   </head>
   <body>
@@ -30,17 +31,20 @@
         <a class="topbar-link" href="/settings">Settings</a>
         <a class="topbar-link" href="/subscription">Subscription</a>
         <a class="topbar-link" href="https://skelf.vercel.app/pricing">Pricing</a>
-        <a class="topbar-link" id="account-link" href="/login">Sign in</a>
+        <a class="topbar-link" href="https://skelf.vercel.app/terms">Terms</a>
+        <a class="topbar-link" href="https://skelf.vercel.app/privacy">Privacy</a>
+        <a class="topbar-link" id="account-link" aria-busy="true">Reading your session...</a>
         <div class="status-pill" id="status-pill" hidden></div>
       </div>
     </header>
 
+    <p class="page-hero">
+      Follow stolen crypto to the wallet it reached, and hand over a report that says what the trace proves and what
+      it does not.
+    </p>
     <p class="page-lede">
-      Trace stolen funds on Ethereum and TRON. What comes out first is the exit hop: the wallet the money went to,
-      named from one address and one block window, with the flow, the rule findings and a report that says what the
-      trace does not prove. When the money moved again inside the window, a ranked list of the wallets downstream
-      follows it, each score carrying the features that moved it; when it did not, the list is empty and the page says
-      so. The graph is how you move around a case, not the deliverable.
+      Give one address and one block window. Skelf names the first wallet the money reached, follows it onward where
+      the window shows it moving, and writes the case file you would otherwise assemble by hand.
     </p>
 
     <main class="app-shell">
@@ -54,7 +58,7 @@
               A documented Ethereum case, printed by this app: the wallets ranked for triage and the reason behind each
               rank, the rule findings, and the section that states what the trace does not prove.
             </p>
-            <a class="sample-link" href="/static/skelf-sample-case-file-v4.pdf" target="_blank" rel="noopener">
+            <a class="sample-link" href="/static/skelf-sample-case-file-v5.pdf" target="_blank" rel="noopener">
               Open the sample case file (PDF)
             </a>
           </section>
@@ -91,6 +95,10 @@
               minlength="34"
               maxlength="66"
             />
+            <!-- An address is 42 characters and the field shows about thirty, so
+                 the end of a pasted address sits out of sight. On the one field
+                 where a wrong value means a wrong case, both ends are shown here. -->
+            <small class="field-full" id="target-full" hidden></small>
           </label>
 
           <div class="field-grid">
@@ -143,11 +151,12 @@
           <!-- Only shown after a trace runs with no session: the reason to sign in
                is the case you just paid ten seconds for, not a link in the corner. -->
           <div class="save-case-offer" id="save-case-offer" role="note" hidden>
-            <p>
+            <p id="save-case-copy">
               This trace is not saved. Sign in and it stays on your account until you delete it, and
               only you can read it.
             </p>
             <a class="save-case-link" href="/login">Sign in to save this case</a>
+            <button class="save-case-button" id="save-case-button" type="button" hidden>Save this case</button>
           </div>
         </form>
 
@@ -167,6 +176,16 @@
             <li><strong>Focus</strong> the graph opens on the root and its neighbours; click a wallet to open its own.</li>
           </ol>
           <p id="guide-scores">Scores are a ranking signal, not a probability.</p>
+          <p id="guide-rank-score">
+            The score in the ranking list is the model's own ordering, and it does not use the role percentage: on the
+            documented case #2 is labelled Collector at 92% and ranks second, #3 is labelled Dispersal hub at 95% and
+            ranks third. The two answer different questions, so a higher percentage does not mean a higher rank.
+          </p>
+          <p id="guide-role-percent">
+            A percentage beside a wallet's role, such as Collector Wallet 92%, is how confident the role check is that
+            the label fits that wallet. A wallet on a path a rule flagged shows at least 85% whatever its role, so the
+            number is a reason to read the wallet, not a measure of wrongdoing.
+          </p>
         </section>
       </section>
 
@@ -199,6 +218,10 @@
           </div>
           <div id="graph-popup" class="graph-popup hidden" aria-live="polite"></div>
         </div>
+        <!-- The canvas prints amounts without a suffix, because a suffix costs the
+             width that decides whether a label fits at all. The unit is said once,
+             here, in the same words the report uses. -->
+        <p class="chart-unit" id="chart-unit" hidden></p>
       </section>
 
       <aside class="side-panel" aria-label="Findings">
@@ -242,7 +265,7 @@
        name belongs on the app's home page: the trace here is free, and the price
        is a different page's job. -->
   <footer class="app-footer">
-    <p>Pricing and plans are on <a href="https://skelf.vercel.app/pricing">the pricing page</a>.</p>
+    <p>Pricing and plans are on <a href="https://skelf.vercel.app/pricing">the pricing page</a>. The <a href="https://skelf.vercel.app/terms">terms</a> and the <a href="https://skelf.vercel.app/privacy">privacy policy</a> are there too.</p>
   </footer>
       <script type="module" src="/static/account.js"></script>
   </body>
