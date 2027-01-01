@@ -626,6 +626,8 @@ def score_case(row: dict, case: dict, trained: set[str]) -> dict:
         # Which endpoint answered this case. A rate is only as good as the reads
         # behind it, and a second provider changes what a row means.
         "read_provider": case.get("read_provider", ""),
+        "walk_endpoint": case.get("walk_endpoint", ""),
+        "coverage": row.get("coverage"),
         "root_is_contract": case.get("root_is_contract"),
         "held_out": not leaked,
         "attacker_in_training": leaked,
@@ -782,11 +784,21 @@ def main(argv: list[str] | None = None) -> int:
                 skipped.append({"id": row.get("case_id"), "bucket": bucket, "why": problem})
                 continue
             chain_name = str(case.get("chain") or "ethereum")
-            endpoint = CHAIN_RPC.get(chain_name, args.rpc_url)
+            # The endpoint the walk actually uses wins: --rpc-url is what the
+            # trace is given, so a row that names the chain default instead
+            # reports a provider that may never have been asked.
+            endpoint = args.rpc_url or CHAIN_RPC.get(chain_name, "")
             env_name = CHAIN_RPC_ENV.get(chain_name)
             if env_name and endpoint:
                 os.environ[env_name] = endpoint
-            case["read_provider"] = (endpoint or "").split("//")[-1].split("/")[0]
+            if (endpoint or "").startswith("etherscan"):
+                # The reader is a REST module, not an RPC host: naming it after
+                # the path segment would report a provider called "1".
+                case["read_provider"] = "etherscan"
+            else:
+                case["read_provider"] = (endpoint or "").split("//")[-1].split("/")[0] or endpoint
+            case["walk_endpoint"] = endpoint
+            case["chain_endpoint"] = CHAIN_RPC.get(chain_name, "")
             built.append(case)
         rows: dict[str, dict] = {}
         for case in built:

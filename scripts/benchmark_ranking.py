@@ -163,6 +163,22 @@ def run_case(case: dict, *, rpc_url: str, native_root: bool, widen: int,
         "read_to_block": meta.to_block,
         "warnings": list(meta.warnings or []),
     })
+    # What the case could not read, carried on the row. A provider that serves a
+    # partial day changes the graph, and without this the same case reads as two
+    # different facts depending on who answered.
+    coverage = getattr(payload, "coverage", None)
+    if coverage is not None:
+        row["coverage"] = {
+            "blocks_requested": getattr(coverage, "blocks_requested", None),
+            "blocks_read_for_tokens": getattr(coverage, "blocks_read_for_tokens", None),
+            "blocks_not_read": getattr(coverage, "blocks_not_read", None),
+            "blocks_not_read_reason": getattr(coverage, "blocks_not_read_reason", None),
+            "wallets_discovered": getattr(coverage, "wallets_discovered", None),
+            "wallets_queried": getattr(coverage, "wallets_queried", None),
+            "inflow_from_unqueried_share": getattr(coverage, "inflow_from_unqueried_share", None),
+            "stopped_early": getattr(coverage, "stopped_early", None),
+            "stopped_reason": getattr(coverage, "stopped_reason", None),
+        }
     ml = payload.ml_risk
     if ml is None:
         row.update({"ranking_kind": "none", "ranking": [], "structural_order": []})
