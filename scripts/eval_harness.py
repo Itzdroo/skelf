@@ -140,13 +140,29 @@ def corpus_to_case(row: dict, *, rpc_url: str) -> tuple[dict | None, str]:
     moment = stated_moment(row)
     if block is None and moment and chain == "ethereum":
         block = block_at(rpc_url, moment)
+    policy: dict = {}
     if block is None:
         if chain != "ethereum":
             return None, f"day-level window on {chain}: no block resolution configured for this chain"
-        start = block_at(rpc_url, str(row.get("window_start_utc") or ""))
-        end = block_at(rpc_url, str(row.get("window_end_utc") or ""))
-        if end <= start:
-            end = start + EXACT_WINDOW_BLOCKS
+        day_start = block_at(rpc_url, str(row.get("window_start_utc") or ""))
+        day_end = block_at(rpc_url, str(row.get("window_end_utc") or ""))
+        if day_end <= day_start:
+            day_end = day_start + 7_200
+        activity = find_root_activity(rpc_url, root, day_start, day_end)
+        policy = {
+            "kind": "whole day walked, first root transfer",
+            "day_start_block": day_start,
+            "day_end_block": day_end,
+            "chunks_read": activity["chunks_read"],
+            "day_covered": activity["covered"],
+            "refusal": activity["reason"],
+        }
+        if activity["first_block"] is None:
+            return None, ("no evidence in window: the root shows no token transfer anywhere in the "
+                          f"incident day ({day_start}-{day_end}, {activity['chunks_read']} chunks read, "
+                          f"covered={activity['covered']})")
+        start = activity["first_block"]
+        end = start + EXACT_WINDOW_BLOCKS
     else:
         start, end = block, block + EXACT_WINDOW_BLOCKS
     named = [{"address": str(row.get("attacker_address") or "").strip(), "what": "named attacker",
@@ -166,7 +182,9 @@ def corpus_to_case(row: dict, *, rpc_url: str) -> tuple[dict | None, str]:
         "source": str(row.get("source_url") or ""),
         "attribution_confidence": str(row.get("attribution_confidence") or ""),
         "shadow": chain == "tron",
-        "window_source": "stated block" if block is not None else "day resolved to blocks",
+        "root_is_contract": root_is_contract(rpc_url, root, int(start)),
+        "window_source": "stated block" if block is not None else "day walked to the root's first transfer",
+        "window_policy": policy,
     }, ""
 
 
@@ -224,6 +242,64 @@ def stated_moment(row: dict) -> str:
             continue
         return moment.strftime("%Y-%m-%dT%H:%M:%S")
     return ""
+
+
+TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+
+
+def _topic_for(address: str) -> str:
+    return "0x" + "0" * 24 + address[2:].lower()
+
+
+def find_root_activity(url: str, root: str, start: int, end: int, *, step: int = 500) -> dict:
+    """The first block in a day where the root moved or received a token.
+
+    A day-level window is 7,166 blocks on Ethereum, which one trace cannot read.
+    Rather than reading a fixed slice and hoping the drain is inside it, this
+    walks the whole day in bounded chunks, address-filtered, and stops at the
+    first block the root appears in. If the root never appears, the case has no
+    evidence in the window and is counted as neither a hit nor a miss.
+    """
+
+    from_topic = [TRANSFER_TOPIC, _topic_for(root), None]
+    to_topic = [TRANSFER_TOPIC, None, _topic_for(root)]
+    chunks = 0
+    for block in range(int(start), int(end) + 1, step):
+        chunks += 1
+        firsts: list[int] = []
+        for topics in (from_topic, to_topic):
+            result = _rpc(url, "eth_getLogs", [{
+                "fromBlock": hex(block), "toBlock": hex(min(block + step - 1, int(end))), "topics": topics,
+            }])
+            if result.get("error"):
+                # A refused read is not an empty one: the day is not covered.
+                return {"first_block": None, "chunks_read": chunks, "covered": False,
+                        "reason": f"provider refused a chunk at {block}: {str(result['error'].get('message'))[:80]}"}
+            for log in result.get("result") or []:
+                firsts.append(int(log.get("blockNumber", "0x0"), 16))
+        if firsts:
+            return {"first_block": min(firsts), "chunks_read": chunks, "covered": True, "reason": ""}
+    return {"first_block": None, "chunks_read": chunks, "covered": True, "reason": ""}
+
+
+def root_is_contract(url: str, address: str, block: int) -> bool | None:
+    """Whether the row's victim root is a contract, which changes what a trace can see.
+
+    A vault, a helper contract or an exploited contract is not a wallet: it has no
+    outgoing wallet transfers to walk, and the value leaves inside the exploit
+    transaction itself. A case like that reads as "no transfers from this wallet"
+    if the shape is not named.
+    """
+
+    if not address:
+        return None
+    try:
+        code = _rpc(url, "eth_getCode", [address, hex(int(block))]).get("result")
+    except Exception:  # a read that fails is unknown, not a guess
+        return None
+    if not isinstance(code, str):
+        return None
+    return code not in ("0x", "0x0", "")
 
 
 def stated_block(row: dict) -> int | None:
@@ -316,6 +392,7 @@ def score_case(row: dict, case: dict, trained: set[str]) -> dict:
         "confidence": str(case.get("attribution_confidence") or ""),
         "chain": str(case.get("chain") or ""),
         "shadow": bool(case.get("shadow")),
+        "root_is_contract": case.get("root_is_contract"),
         "held_out": not leaked,
         "attacker_in_training": leaked,
         "error": row.get("error"),
@@ -423,6 +500,10 @@ def main(argv: list[str] | None = None) -> int:
         scored = [score_case(rows[case["id"]], case, trained) for case in built if case["id"] in rows]
         summary = summarise(scored)
         summary["skipped"] = skipped
+        summary["no_evidence_in_window"] = [
+            entry["id"] for entry in skipped if entry["why"].startswith("no evidence in window")
+        ]
+        summary["no_evidence_count"] = len(summary["no_evidence_in_window"])
         out = {"summary": summary, "cases": scored, "rejected": []}
         if args.json:
             Path(args.json).write_text(json.dumps(out, indent=1))
