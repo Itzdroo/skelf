@@ -145,3 +145,24 @@ def test_cases_saved_before_ownership_exist_are_visible_to_nobody(app_and_store)
         connection.commit()
 
     assert alice.get("/api/cases").json() == []
+
+
+def test_on_the_demo_a_signed_in_account_keeps_its_case_and_a_visitor_cannot(app_and_store) -> None:
+    # The flag means what the copy says: off for a visitor who has not signed in,
+    # on for one who has. A signed-out visitor is told the feature is off rather
+    # than told to sign in, because signing in is not what turns it on for them.
+    app, store = app_and_store
+    app.state.settings.public_demo = True
+    app.state.analyzer.settings.public_demo = True
+
+    visitor = _client(app, None)
+    refused = _create(visitor, "Nobody's case")
+    assert refused.status_code == 403
+    assert "Sign in" in refused.json()["detail"]["message"]
+    assert "off on this public demo" in refused.json()["detail"]["message"]
+
+    alice = _client(app, "refresh-alice")
+    created = _create(alice, "Alice case")
+    assert created.status_code == 201, created.text
+    assert [case["name"] for case in alice.get("/api/cases").json()] == ["Alice case"]
+    assert alice.get(f"/api/cases/{created.json()['case_id']}").status_code == 200

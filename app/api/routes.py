@@ -359,6 +359,38 @@ def require_not_demo(request: Request) -> None:
         )
 
 
+DEMO_CASES_OFF = (
+    "Cases are off on this public demo for anyone not signed in. Sign in and a case you save stays on your "
+    "account."
+)
+
+
+def case_account(request: Request) -> dict[str, Any]:
+    """Who may use cases: a signed-in account, on the demo or off it.
+
+    The demo flag used to switch cases off for everybody, because the store had
+    no owners and a case could carry a complainant's name. Now that a case
+    belongs to the account that saved it, the flag means what the copy says: off
+    for a visitor who has not signed in, on for one who has.
+
+    Order matters. A signed-out visitor on the demo is told the feature is off
+    rather than told to sign in, because signing in is not what turns it on for
+    them; and off the demo they are told to sign in, because nothing else is
+    missing.
+    """
+
+    account = current_account(request)
+    settings = getattr(request.app.state, "settings", None)
+    if account is not None:
+        return account
+    if settings is not None and bool(getattr(settings, "public_demo", False)):
+        raise HTTPException(status_code=403, detail={"message": DEMO_CASES_OFF, "details": {"public_demo": True}})
+    raise HTTPException(
+        status_code=401,
+        detail={"message": "Sign in to save or open a case", "details": {}},
+    )
+
+
 @router.get("/demo-status")
 def demo_status(request: Request) -> dict[str, bool]:
     return {"public_demo": request.app.state.settings.public_demo}
@@ -1083,8 +1115,7 @@ def require_account(request: Request) -> dict[str, Any]:
 async def create_case(
     body: CaseCreateRequest,
     analyzer: FlowAnalyzer = Depends(get_analyzer),
-    _: None = Depends(require_not_demo),
-    account: dict[str, Any] = Depends(require_account),
+    account: dict[str, Any] = Depends(case_account),
 ) -> CaseSummary:
     payload = await _run_analysis(analyzer, body.request)
     record = analyzer.cases.create(
@@ -1101,8 +1132,7 @@ async def create_case(
 @router.get("/cases", response_model=list[CaseSummary])
 def list_cases(
     analyzer: FlowAnalyzer = Depends(get_analyzer),
-    _: None = Depends(require_not_demo),
-    account: dict[str, Any] = Depends(require_account),
+    account: dict[str, Any] = Depends(case_account),
 ) -> list[CaseSummary]:
     return analyzer.cases.list(str(account["email"]))
 
@@ -1111,8 +1141,7 @@ def list_cases(
 def get_case(
     case_id: str,
     analyzer: FlowAnalyzer = Depends(get_analyzer),
-    _: None = Depends(require_not_demo),
-    account: dict[str, Any] = Depends(require_account),
+    account: dict[str, Any] = Depends(case_account),
 ) -> CaseRecord:
     record = analyzer.cases.get(case_id, str(account["email"]))
     if record is None:
@@ -1124,8 +1153,7 @@ def get_case(
 def delete_case(
     case_id: str,
     analyzer: FlowAnalyzer = Depends(get_analyzer),
-    _: None = Depends(require_not_demo),
-    account: dict[str, Any] = Depends(require_account),
+    account: dict[str, Any] = Depends(case_account),
 ) -> dict[str, object]:
     if not analyzer.cases.delete(case_id, str(account["email"])):
         raise HTTPException(status_code=404, detail={"message": "Case not found", "details": {"case_id": case_id}})

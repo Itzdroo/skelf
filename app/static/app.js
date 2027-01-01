@@ -597,7 +597,48 @@ async function offerToSaveCase() {
   if (!offer) return;
   const account = window.skelfAccount;
   const signedIn = account ? await account.signedIn() : false;
-  offer.hidden = signedIn;
+  const copy = document.getElementById("save-case-copy");
+  const link = offer.querySelector(".save-case-link");
+  const button = document.getElementById("save-case-button");
+  offer.hidden = false;
+  if (copy) {
+    copy.textContent = signedIn
+      ? "This trace is not saved yet. Save it and it stays on your account until you delete it, and only you can read it."
+      : "This trace is not saved. Sign in and it stays on your account until you delete it, and only you can read it.";
+  }
+  if (link) link.hidden = signedIn;
+  if (button) button.hidden = !signedIn;
+}
+
+// A signed-in visitor saves the trace they are looking at. Cases are on for
+// signed-in accounts on the demo, so this is the button the copy has always
+// promised and the one control that made the promise true.
+const saveCaseButton = document.getElementById("save-case-button");
+if (saveCaseButton) {
+  saveCaseButton.addEventListener("click", async () => {
+    if (!state.payload || !state.lastRequest) return;
+    saveCaseButton.disabled = true;
+    try {
+      const response = await fetch("/api/cases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ name: caseName(state.lastRequest), request: state.lastRequest }),
+      });
+      if (!response.ok) {
+        setFormMessage("That case could not be saved. Try again in a moment.");
+        saveCaseButton.disabled = false;
+        return;
+      }
+      const record = await response.json();
+      state.lastRequest = record.request || state.lastRequest;
+      hideSaveCaseOffer();
+      setFormMessage("Saved to your account. It stays there until you delete it.");
+    } catch (error) {
+      setFormMessage("That case could not be saved. Try again in a moment.");
+      saveCaseButton.disabled = false;
+    }
+  });
 }
 
 // The offer used to be a link to /login with the trace only in memory, so the

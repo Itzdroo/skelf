@@ -149,11 +149,12 @@
           <!-- Only shown after a trace runs with no session: the reason to sign in
                is the case you just paid ten seconds for, not a link in the corner. -->
           <div class="save-case-offer" id="save-case-offer" role="note" hidden>
-            <p>
+            <p id="save-case-copy">
               This trace is not saved. Sign in and it stays on your account until you delete it, and
               only you can read it.
             </p>
             <a class="save-case-link" href="/login">Sign in to save this case</a>
+            <button class="save-case-button" id="save-case-button" type="button" hidden>Save this case</button>
           </div>
         </form>
 

@@ -832,6 +832,24 @@ html[data-theme="editorial"] .owner-panel {
   color: var(--accent);
 }
 
+/* The signed-in twin of the sign-in link: same weight, same accent, but a
+   button because it acts on the page rather than navigating away from it. */
+.save-case-button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.save-case-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .login-signed-in {
   margin: 0 0 16px;
   font-size: 13px;
