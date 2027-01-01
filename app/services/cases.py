@@ -124,7 +124,8 @@ class CaseStore:
         with self._connect() as connection:
             row = self._run(connection, 
                 """
-                select case_id, name, chain, target, analysis_profile, created_at, notes, request_json, payload_json
+                select case_id, name, chain, target, analysis_profile, created_at, notes, request_json,
+                       payload_json, outcome_json
                 from cases
                 where case_id = ? and owner_email = ?
                 """,
@@ -142,6 +143,8 @@ class CaseStore:
             notes=row[6] or None,
             request=AnalyzeRequest.model_validate_json(row[7]),
             payload=SankeyPayload.model_validate_json(row[8]),
+            outcome=_outcome_of(row[9] if len(row) > 9 else ""),
+            verdict=_verdict_of(row[9] if len(row) > 9 else ""),
         )
 
     def record_outcome(self, case_id: str, owner_email: str, outcome: CaseOutcome) -> CaseOutcome | None:
@@ -253,5 +256,17 @@ def _verdict_of(outcome_json: str | None) -> str | None:
         return None
     try:
         return str(CaseOutcome.model_validate_json(text).verdict)
+    except Exception:  # a row written by an older build is simply unlabelled
+        return None
+
+
+def _outcome_of(outcome_json: str | None) -> CaseOutcome | None:
+    """The stored judgement, or None when nobody has recorded one."""
+
+    text = str(outcome_json or "").strip()
+    if not text:
+        return None
+    try:
+        return CaseOutcome.model_validate_json(text)
     except Exception:  # a row written by an older build is simply unlabelled
         return None

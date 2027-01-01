@@ -3689,10 +3689,6 @@ let caseFileLoading = null;
 // The paid tier wraps this. Export is one of the things paid buys, so the gate is
 // a single function that returns true or false and can be replaced without
 // touching the builder.
-function exportAllowed() {
-  return true;
-}
-
 function loadScript(src) {
   return new Promise((resolve, reject) => {
     const tag = document.createElement("script");
@@ -3718,10 +3714,9 @@ function loadCaseFileBuilder() {
 }
 
 function exportPdf(payload) {
-  if (!exportAllowed()) {
-    setStatus("The case file is part of the paid tiers. Ask for one and it is free during beta.", true);
-    return;
-  }
+  // No tier check: the pricing page lists PDF and JSON export on the free tier
+  // and on every paid one, so export is not the differentiator. Depth, case count
+  // and keeping the case are. A gate here made the page a promise the app broke.
   setStatus("Building the case file...");
   loadCaseFileBuilder()
     .then((build) => build(payload))

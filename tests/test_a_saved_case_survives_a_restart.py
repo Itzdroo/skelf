@@ -90,3 +90,32 @@ def test_the_list_says_what_was_concluded(tmp_path) -> None:
         created.case_id, "alice@example.com", CaseOutcome(verdict="solved", attacker_wallets=["T1"])
     )
     assert store.list("alice@example.com")[0].verdict == "solved"
+
+
+def test_the_record_and_the_list_agree_about_the_outcome(tmp_path) -> None:
+    # The list said solved while the record a reader opens said null, seconds
+    # apart on a settled instance.
+    db = tmp_path / "cases.sqlite3"
+    payload = SankeyPayload.model_validate(json.loads(SAMPLE.read_text()))
+    store = CaseStore(db)
+    created = store.create(name="Phemex", request=_request(), payload=payload, owner_email="alice@example.com")
+    store.record_outcome(
+        created.case_id,
+        "alice@example.com",
+        CaseOutcome(
+            verdict="solved",
+            attacker_wallets=["TLz7tV8B4hAwYZ54ES1HQfRrdi8SFfxbA1"],
+            cleared_wallets=["0xabc"],
+            notes="native TRX leg, two payments",
+        ),
+    )
+
+    listed = store.list("alice@example.com")[0]
+    record = store.get(created.case_id, "alice@example.com")
+    assert record is not None
+    assert listed.verdict == "solved"
+    assert record.verdict == listed.verdict
+    assert record.outcome is not None
+    assert record.outcome.attacker_wallets == ["TLz7tV8B4hAwYZ54ES1HQfRrdi8SFfxbA1"]
+    assert record.outcome.cleared_wallets == ["0xabc"]
+    assert record.outcome.notes == "native TRX leg, two payments"

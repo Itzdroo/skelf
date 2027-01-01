@@ -405,6 +405,30 @@ textarea { resize: vertical; min-height: 96px; }
 #cases .limit dd a { color: var(--accent); }
 #cases .limit dd a:hover { color: var(--ink); }
 
+/* Payment block: one small thing a buyer who has decided to pay has to look at.
+   QR on the left for a phone, the ID in text underneath it for a desktop, the
+   three amounts, and one instruction line. Nothing else. */
+.pay {
+  display: flex; gap: 26px; align-items: center;
+  margin: 40px 0 0; padding: 24px;
+}
+.pay-qr {
+  width: 176px; height: 176px; flex: 0 0 auto;
+  border-radius: 12px; background: #fff; padding: 8px;
+}
+.pay-body { min-width: 0; }
+.pay-id { font-size: 15px; color: var(--muted); margin: 0 0 10px; }
+.pay-id .mono { color: var(--ink); font-size: 15px; }
+.pay-amounts { font-size: 13.5px; color: var(--ink-soft); margin: 0 0 10px; }
+.pay-how { font-size: 13px; color: var(--muted); margin: 0; max-width: 54ch; line-height: 1.5; }
+.pay-how a { color: var(--accent); }
+.pay-how a:hover { color: var(--ink); }
+
+@media (max-width: 700px) {
+  .pay { flex-direction: column; align-items: flex-start; gap: 18px; padding: 20px; }
+  .pay-qr { width: 148px; height: 148px; }
+}
+
 /* ---------------------------------------------------------------- glass
 
    Frosted panels, used twice and nowhere else: the proof strip in the hero and

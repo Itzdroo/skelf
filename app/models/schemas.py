@@ -831,6 +831,10 @@ class CaseSummary(BaseModel):
 class CaseRecord(CaseSummary):
     request: AnalyzeRequest
     payload: SankeyPayload
+    #: The investigator's judgement, when they have recorded one. The list carries
+    #: the verdict and this carries the whole thing, and they disagreed for an
+    #: evening: the list said solved while the record a reader opens said null.
+    outcome: CaseOutcome | None = None
 
 class TimelineEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")

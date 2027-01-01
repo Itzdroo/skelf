@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>What Skelf costs — four ways to work with it</title>
-<meta name="description" content="Free to trace, at any case size. Case Pass ₹1,999 a deep case or three for ₹4,999. Investigator ₹5,999 a month. Firm ₹14,999 a month. All plus GST. No checkout: a paid tier is free during beta and requested, not bought, and you will be asked before anything is charged.">
+<meta name="description" content="Free to trace, at any case size. Case Pass ₹1,999 a deep case or three for ₹4,999. Investigator ₹5,999 a month. Firm ₹14,999 a month. Paid by UPI and invoiced by hand: pay the UPI ID on this page, email the reference, and the case is run by hand. No card checkout.">
 <meta name="theme-color" content="#080808">
 <meta property="og:title" content="What Skelf costs">
 <meta property="og:description" content="Free to trace. Paid tiers for volume, history and a person who answers.">
@@ -51,10 +51,10 @@
     <h1 data-reveal>Four ways to work with Skelf</h1>
     <p class="lede" data-reveal>
       The trace is free and the demo is free, and a free case is read once, at any case size. What
-      you pay for is depth: a paid case is read three times, with the signatures on its transfers
-      and the contract that deployed what it touched. Prices are in rupees and all of them are plus
-      GST. The paid tiers are free during beta: instead of paying, you tell us who you are and what
-      case you are working on, and we switch the account. No card, and no card checkout in the app.
+      you pay for is more cases, the case kept, and a person who answers: a paid case is run by
+      hand and comes back as a case file you can export. Prices are in rupees and are what you
+      pay: nothing is added at invoicing. There is no card checkout, here or in the app. A paid
+      tier is paid by UPI, and the case is run by hand.
     </p>
     <p class="fineprint" data-reveal>
       The free trace is the whole free product: pass one only, and it always finishes. It names in
@@ -71,7 +71,7 @@
         </svg>
         <h2 class="tier-name">Free</h2>
         <p class="tier-price">₹0</p>
-        <p class="tier-terms">Pass one at any case size: the exit hop, the flow it can see, and a plain sentence naming what was not read and why. Three traces a day per account.</p>
+        <p class="tier-terms">Pass one at any case size: the exit hop, the flow it can see, and a plain sentence naming what was not read and why. Three traces a day per account. PDF and JSON export included.</p>
         <p class="tier-terms">No card, no account needed, no invoice. Sign in only to keep the case.</p>
         <a class="btn btn-ghost tier-cta" href="https://skelf.onrender.com">Trace a wallet</a>
       </article>
@@ -84,9 +84,8 @@
         </svg>
         <h2 class="tier-name">Case Pass</h2>
         <p class="tier-price">₹1,999 <span>per deep case, or ₹4,999 for three</span></p>
-        <p class="tier-terms">Passes one, two and three, the signer and deployer read, PDF and JSON export, the case saved for 90 days, one user. Plus GST.</p>
-        <p class="tier-terms tier-pay">Free during beta: requested rather than bought, and no card is needed.</p>
-        <a class="btn btn-ghost tier-cta" href="https://skelf.onrender.com/subscription?tier=case-pass#request-beta">Request beta access</a>
+        <p class="tier-terms">One case, PDF and JSON export, the case saved for 90 days, one user.</p>
+        <a class="btn btn-ghost tier-cta" href="#pay">Pay by UPI</a>
       </article>
 
       <article class="tier" data-reveal style="--d:.12s">
@@ -97,9 +96,8 @@
         </svg>
         <h2 class="tier-name">Investigator</h2>
         <p class="tier-price">₹5,999 <span>per month, or ₹59,990 a year</span></p>
-        <p class="tier-terms">Everything in Case Pass, eight deep cases a month, unlimited free-tier traces, unlimited saved cases, twelve months of history, ten watched wallets. Plus GST.</p>
-        <p class="tier-terms tier-pay">Free during beta: requested rather than bought, and no card is needed.</p>
-        <a class="btn btn-ghost tier-cta" href="https://skelf.onrender.com/subscription?tier=investigator#request-beta">Request beta access</a>
+        <p class="tier-terms">Everything in Case Pass, eight deep cases a month, unlimited saved cases.</p>
+        <a class="btn btn-ghost tier-cta" href="#pay">Pay by UPI</a>
       </article>
 
       <article class="tier" data-reveal style="--d:.18s">
@@ -110,11 +108,20 @@
         </svg>
         <h2 class="tier-name">Firm</h2>
         <p class="tier-price">₹14,999 <span>per month, or ₹1,49,990 a year</span></p>
-        <p class="tier-terms">Three seats, twenty-five deep cases a month, a shared workspace, fifty watched wallets, a priority queue, a GST invoice, and payment by PO or bank transfer. Plus GST.</p>
-        <p class="tier-terms tier-pay">Free during beta: requested rather than bought, and no card is needed.</p>
-        <a class="btn btn-ghost tier-cta" href="https://skelf.onrender.com/subscription?tier=firm#request-beta">Request beta access</a>
+        <p class="tier-terms">Twenty-five deep cases a month, and payment by PO or bank transfer as well as UPI.</p>
+        <a class="btn btn-ghost tier-cta" href="#pay">Pay by UPI</a>
       </article>
 
+    </div>
+
+    <div class="pay glass" id="pay" data-reveal>
+      <img class="pay-qr" src="/assets/upi-qr.png" alt="UPI QR code for Skelf" width="176" height="176">
+      <div class="pay-body">
+        <p class="pay-id">UPI ID <span class="mono">dhruvraj1306@okhdfcbank</span></p>
+        <p class="pay-amounts">₹1,999 a deep case · ₹5,999 a month · ₹14,999 a month</p>
+        <p class="pay-how">Pay, then email the reference to
+          <a href="mailto:dhruv.rajagopalan1306@gmail.com">dhruv.rajagopalan1306@gmail.com</a>. The case is run by hand, and the invoice carries the same reference.</p>
+      </div>
     </div>
   </section>
 
@@ -144,7 +151,7 @@
         </thead>
         <tbody>
           <tr class="row-price">
-            <th scope="row">Price, plus GST</th>
+            <th scope="row">Price</th>
             <td>₹0</td>
             <td>₹1,999 per deep case, or ₹4,999 for three</td>
             <td>₹5,999 per month, or ₹59,990 a year</td>
@@ -153,34 +160,13 @@
           <tr>
             <th scope="row">What you are buying</th>
             <td>One read of a case</td>
-            <td>Three reads of one case</td>
+            <td>One case, kept for 90 days</td>
             <td>Eight deep cases a month</td>
             <td>Twenty-five deep cases a month</td>
           </tr>
           <tr>
-            <th scope="row">Depth</th>
-            <td>Pass one only, at any case size</td>
-            <td>Passes one, two and three</td>
-            <td>Passes one, two and three</td>
-            <td>Passes one, two and three</td>
-          </tr>
-          <tr>
-            <th scope="row">Signer and deployer read</th>
-            <td class="off">—</td>
-            <td>Yes</td>
-            <td>Yes</td>
-            <td>Yes</td>
-          </tr>
-          <tr>
-            <th scope="row">Free traces</th>
-            <td>Three a day</td>
-            <td class="off">—</td>
-            <td>Unlimited</td>
-            <td>Unlimited</td>
-          </tr>
-          <tr>
             <th scope="row">Output</th>
-            <td>The report on screen</td>
+            <td>PDF and JSON export</td>
             <td>PDF and JSON export</td>
             <td>PDF and JSON export</td>
             <td>PDF and JSON export</td>
@@ -193,46 +179,11 @@
             <td>Unlimited</td>
           </tr>
           <tr>
-            <th scope="row">History</th>
-            <td class="off">—</td>
-            <td>Ninety days</td>
-            <td>Twelve months</td>
-            <td>Twelve months</td>
-          </tr>
-          <tr>
-            <th scope="row">Watchlist</th>
-            <td class="off">—</td>
-            <td class="off">—</td>
-            <td>Ten wallets</td>
-            <td>Fifty wallets</td>
-          </tr>
-          <tr>
-            <th scope="row">Seats</th>
-            <td>One</td>
-            <td>One</td>
-            <td>One</td>
-            <td>Three, with a shared workspace</td>
-          </tr>
-          <tr>
-            <th scope="row">Queue</th>
-            <td class="off">—</td>
-            <td class="off">—</td>
-            <td>Standard</td>
-            <td>Priority</td>
-          </tr>
-          <tr>
-            <th scope="row">GST invoice</th>
-            <td class="off">—</td>
-            <td>On request</td>
-            <td>Yes</td>
-            <td>Yes, and payment by PO or bank transfer</td>
-          </tr>
-          <tr>
             <th scope="row">How it is bought</th>
-            <td>No card, no request</td>
-            <td>Free during beta: requested rather than bought</td>
-            <td>Free during beta: requested rather than bought</td>
-            <td>Free during beta: requested rather than bought</td>
+            <td>No card, no account needed</td>
+            <td>UPI, then email the reference</td>
+            <td>UPI, then email the reference</td>
+            <td>UPI, then email the reference</td>
           </tr>
         </tbody>
       </table>
@@ -244,56 +195,40 @@
         <dl>
           <dt>Depth</dt><dd>Pass one only, at any case size</dd>
           <dt>Volume</dt><dd>Three traces a day</dd>
-          <dt>Output</dt><dd>The report on screen</dd>
+          <dt>Output</dt><dd>PDF and JSON export</dd>
           <dt>Saved cases</dt><dd>Nothing saved</dd>
-          <dt>GST invoice</dt><dd>—</dd>
-          <dt>How it is bought</dt><dd>No card, no request</dd>
+          <dt>How it is bought</dt><dd>No card, no account needed</dd>
         </dl>
       </article>
       <article class="tier-card">
         <h3>Case Pass</h3>
         <p class="tc-price">₹1,999 per deep case, or ₹4,999 for three</p>
         <dl>
-          <dt>Depth</dt><dd>Passes one, two and three</dd>
-          <dt>Signer and deployer read</dt><dd>Yes</dd>
           <dt>Output</dt><dd>PDF and JSON export</dd>
           <dt>Saved cases</dt><dd>Ninety days</dd>
-          <dt>GST invoice</dt><dd>On request</dd>
-          <dt>How it is bought</dt><dd>Requested, free during beta</dd>
+          <dt>How it is bought</dt><dd>UPI, then email the reference</dd>
         </dl>
       </article>
       <article class="tier-card">
         <h3>Investigator</h3>
         <p class="tc-price">₹5,999 per month, or ₹59,990 a year</p>
         <dl>
-          <dt>Volume</dt><dd>Eight deep cases a month, unlimited free traces</dd>
-          <dt>History</dt><dd>Twelve months</dd>
-          <dt>Watchlist</dt><dd>Ten wallets</dd>
-          <dt>Queue</dt><dd>Standard</dd>
-          <dt>GST invoice</dt><dd>Yes</dd>
-          <dt>How it is bought</dt><dd>Requested, free during beta</dd>
+          <dt>Volume</dt><dd>Eight deep cases a month, unlimited saved cases</dd>
+          <dt>How it is bought</dt><dd>UPI, then email the reference</dd>
         </dl>
       </article>
       <article class="tier-card">
         <h3>Firm</h3>
         <p class="tc-price">₹14,999 per month, or ₹1,49,990 a year</p>
         <dl>
-          <dt>Seats</dt><dd>Three, with a shared workspace</dd>
           <dt>Volume</dt><dd>Twenty-five deep cases a month</dd>
-          <dt>Watchlist</dt><dd>Fifty wallets</dd>
-          <dt>Queue</dt><dd>Priority</dd>
-          <dt>GST invoice</dt><dd>Yes, and payment by PO or bank transfer</dd>
-          <dt>How it is bought</dt><dd>Requested, free during beta</dd>
+          <dt>How it is bought</dt><dd>UPI, then email the reference</dd>
         </dl>
       </article>
     </div>
     <p class="section-lede" data-reveal>
-      Beta access is free while Skelf is early. When it comes out of beta, beta accounts move onto the paid ladder
-      and start paying. You will be asked before anything is charged.
-    </p>
-    <p class="fineprint" data-reveal>
-      What a beta switch gives you today is the same trace with no daily cap, and a direct line to us. The deeper
-      passes and the signer read are still being built, so they are not part of beta access yet.
+      Payment is a bank transfer and a person. Pay the UPI ID above, put the case reference in the note,
+      and email the reference to dhruv.rajagopalan1306@gmail.com. The case is run by hand, and the invoice carries the same reference.
     </p>
     <p class="fineprint swipe-note">Swipe the table sideways on a phone.</p>
   </section>
@@ -305,8 +240,8 @@
         <h2 class="band-h">Try it on a case before you pay for anything</h2>
         <p class="band-p">
           The trace is free and it is the whole free product. If the report is useful on a real
-          case, you will know whether you need the depth, and a paid tier is a request away while
-          Skelf is in beta.
+          case, you will know whether you need the depth, and a paid tier is one UPI transfer and
+          one email away.
         </p>
         <p class="case-line">
           Our Ethereum test case: <span class="mono">0x30dadfcbcf672a3be8fb67aacf001d56929ff7ea</span>

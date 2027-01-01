@@ -176,6 +176,34 @@ function outcomeForm(item) {
   fields.className = "case-outcome-fields";
   fields.append(verdict, attacker, cleared, notes, save, status);
   wrapper.append(fields);
+
+  // What was recorded before is what the form has to show. It used to open
+  // blank every time, so a judgement that had saved looked lost - which is the
+  // difference between recording a case and appearing to.
+  let loaded = false;
+  wrapper.addEventListener("toggle", async () => {
+    if (!wrapper.open || loaded) return;
+    loaded = true;
+    try {
+      const response = await fetch(`/api/cases/${encodeURIComponent(item.case_id)}`, {
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+      });
+      if (!response.ok) return;
+      const record = await response.json();
+      const outcome = record.outcome;
+      if (!outcome) return;
+      verdict.value = outcome.verdict || "inconclusive";
+      attacker.value = (outcome.attacker_wallets || []).join(", ");
+      cleared.value = (outcome.cleared_wallets || []).join(", ");
+      notes.value = outcome.notes || "";
+      status.textContent = outcome.recorded_at
+        ? `Recorded ${new Date(outcome.recorded_at).toLocaleString()}.`
+        : "";
+    } catch (error) {
+      // A case that cannot be read keeps the empty form rather than a wrong one.
+    }
+  });
   return wrapper;
 }
 

@@ -30,11 +30,18 @@ def test_export_loads_the_builder_on_the_click_and_downloads():
     assert "printReport(payload)" in body
 
 
-def test_the_gate_is_one_function_the_paid_tier_can_replace():
+def test_the_export_is_not_gated_by_a_tier():
+    """The pricing page lists export on the free tier and on every paid one.
+
+    A gate here made the page a promise the app broke: a free user read that PDF
+    and JSON export were included and was told to ask for one.
+    """
+
     js = (STATIC / "app.js").read_text()
-    assert "function exportAllowed()" in js
+    assert "function exportAllowed()" not in js
     body = js.split("function exportPdf(", 1)[1].split("\nfunction printReport(", 1)[0]
-    assert "if (!exportAllowed())" in body
+    assert "paid tiers" not in body
+    assert "free during beta" not in body
 
 
 def test_the_builder_renders_a_real_pdf():

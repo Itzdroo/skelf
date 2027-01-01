@@ -32,7 +32,7 @@
       <h2 class="account-title">Subscription</h2>
       <p class="account-lede">
         Which tier this account is on, and what the tiers are. Nothing on this page charges anything, and there is no
-        card checkout in the app: a paid tier is free during beta and requested, not bought. The free trace is the
+        card checkout in the app: a paid tier is paid by UPI and the case is run by hand. The free trace is the
         whole free product, and it is read once at any case size.
       </p>
 
@@ -44,7 +44,7 @@
           <strong id="standing-tier-name">Free</strong>
         </p>
         <p class="account-fineprint" id="standing-note" hidden>
-          No paid tier is attached to this account. A paid tier is free during beta: request one below, and there is
+          No paid tier is attached to this account. A paid tier is paid by UPI: request one below, and there is
           no card checkout in the app.
         </p>
         <p class="account-signed-out" id="standing-signed-out" hidden>
@@ -62,7 +62,7 @@
               <span class="tier-name">Free</span>
               <span class="tier-price">₹0</span>
             </div>
-            <p class="tier-terms">Pass one at any case size: the exit hop, the flow it can see, and a plain sentence naming what was not read and why. PDF and JSON export on every case. Three traces a day per account.</p>
+            <p class="tier-terms">Pass one at any case size: the exit hop, the flow it can see, and a plain sentence naming what was not read and why. Three traces a day per account. PDF and JSON export included.</p>
             <p class="tier-terms">No card, no account needed, no invoice. Sign in only to keep the case.</p>
             <p class="tier-here" data-here-for="free" hidden>You are here</p>
           </li>
@@ -71,8 +71,8 @@
               <span class="tier-name">Case Pass</span>
               <span class="tier-price">₹1,999 <span class="tier-unit">per deep case, or ₹4,999 for three</span></span>
             </div>
-            <p class="tier-terms">Passes one, two and three, the signer and deployer read, PDF and JSON export, the case saved for 90 days, one user. Plus GST.</p>
-            <p class="tier-pay">Free during beta: requested rather than bought, and no card is needed.</p>
+            <p class="tier-terms">One case, PDF and JSON export, the case saved for 90 days, one user.</p>
+            <p class="tier-pay">Paid by UPI, and the case is run by hand. No card checkout.</p>
             <button type="button" class="btn btn-ghost tier-request" data-request-tier="case-pass">Request beta access</button>
             <p class="tier-here" data-here-for="case-pass" hidden>You are here</p>
 
@@ -84,8 +84,8 @@
               <span class="tier-name">Investigator</span>
               <span class="tier-price">₹5,999 <span class="tier-unit">per month, or ₹59,990 a year</span></span>
             </div>
-            <p class="tier-terms">Everything in Case Pass, eight deep cases a month, unlimited saved cases, PDF and JSON export on every case. Plus GST.</p>
-            <p class="tier-pay">Free during beta: requested rather than bought, and no card is needed.</p>
+            <p class="tier-terms">Everything in Case Pass, eight deep cases a month, unlimited saved cases.</p>
+            <p class="tier-pay">Paid by UPI, and the case is run by hand. No card checkout.</p>
             <button type="button" class="btn btn-ghost tier-request" data-request-tier="investigator">Request beta access</button>
             <p class="tier-here" data-here-for="investigator" hidden>You are here</p>
           </li>
@@ -94,23 +94,23 @@
               <span class="tier-name">Firm</span>
               <span class="tier-price">₹14,999 <span class="tier-unit">per month, or ₹1,49,990 a year</span></span>
             </div>
-            <p class="tier-terms">Twenty-five deep cases a month, a GST invoice, and payment by PO or bank transfer. Plus GST.</p>
-            <p class="tier-pay">Free during beta: requested rather than bought, and no card is needed.</p>
+            <p class="tier-terms">Twenty-five deep cases a month, and payment by PO or bank transfer as well as UPI.</p>
+            <p class="tier-pay">Paid by UPI, and the case is run by hand. No card checkout.</p>
             <button type="button" class="btn btn-ghost tier-request" data-request-tier="firm">Request beta access</button>
             <p class="tier-here" data-here-for="firm" hidden>You are here</p>
           </li>
         </ol>
         <p class="account-fineprint">
-          The prices above are the site's published prices, word for word, and all of them are plus GST. A paid tier is free during beta: it is requested in the form below, and it costs nothing and takes no card. This page does not take a payment.
+          The prices above are the site's published prices, word for word, and nothing is added at invoicing. A paid tier is paid by UPI, and the case is run by hand. This page does not take a payment.
         </p>
       </section>
 
       <section class="account-panel" id="request-beta" aria-labelledby="request-heading">
         <h3 id="request-heading">Request beta access</h3>
         <p class="account-note">
-          A paid tier is free while Skelf is in beta: instead of paying, tell us who you are and what case you are
-          working on. Beta access is free while Skelf is early. When it comes out of beta, beta accounts move onto
-          the paid ladder and start paying. You will be asked before anything is charged.
+          A paid tier is paid by UPI. Tell us who you are and what case you are
+          working on. Access is granted by hand. Paid accounts pay by UPI on the
+          pricing page, and the case is run by hand.
         </p>
         <p class="account-note" id="request-status">Reading your session…</p>
         <form id="tier-switch-form" class="tier-switch-form" hidden>

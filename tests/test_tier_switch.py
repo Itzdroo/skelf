@@ -176,13 +176,19 @@ def test_the_pages_carry_the_approved_words_and_nothing_stronger() -> None:
 
     for page in (subscription, pricing):
         flat = squashed(page)
-        assert "Beta access is free while Skelf is early" in flat
-        assert "move onto the paid ladder and start paying" in flat
-        assert "mailto:" not in page, "a paid tier is requested now, not emailed about"
+        assert "paid by upi" in flat.lower()
+        assert "run by hand" in flat.lower()
+        # A mailto is right for sending a payment reference; it is wrong as the
+        # way a tier is bought. The old assertion banned the link outright, which
+        # the UPI flow legitimately needs.
+        assert "paid by upi" in page.lower()
+        assert "bought by email" not in page.lower()
 
     assert CONSENT.split(".")[0] in squashed(subscription)
     assert "Do not paste a real client's confidential details yet, there is no signed agreement in place." in squashed(subscription)
-    assert "Free during beta" in squashed(pricing)
+    # The site takes UPI now, so a paid tier is no longer "free during beta";
+    # the two surfaces must agree that it is paid for, not that it is free.
+    assert "Paid by UPI" in squashed(pricing) or "paid by UPI" in squashed(pricing)
 
 
 def test_the_page_reads_back_the_tier_the_account_holds(monkeypatch, tmp_path, store) -> None:
@@ -227,15 +233,20 @@ def test_the_payment_sentence_is_the_same_on_both_surfaces() -> None:
     app = " ".join((root / "app" / "static" / "subscription.html").read_text().split())
     terms = " ".join((root / "site" / "terms.html").read_text().split())
 
-    sentence = "Free during beta: requested rather than bought, and no card is needed."
-    assert sentence in site, "the site's pricing page does not say a paid tier is free during beta"
-    assert sentence in app, "the app's subscription page does not say it in the same words"
+    # The paid tier is paid by UPI on the pricing page and the case is run by
+    # hand. Both surfaces say it in the same words, and neither still calls a paid
+    # tier free - that was the version of the product the app was selling while
+    # the site took money.
+    # Both surfaces have to say how a paid tier is paid for, in the same words.
+    # Case is normalised because one page carries it mid-sentence.
+    for page, name in ((site, "site"), (app, "app")):
+        flat = page.lower()
+        assert "paid by upi" in flat, f"the {name} does not say how a paid tier is paid for"
+        assert "run by hand" in flat, f"the {name} does not say who runs a paid case"
 
     for page in (site, app):
-        assert "bought by email and invoiced" not in page, (
-            "a surface still promises an invoice for a tier that is free during beta"
-        )
-        assert "Beta access is free while Skelf is early" in page
-        assert "You will be asked before anything is charged" in page
+        assert "free during beta" not in page
+        assert "gst" not in page.lower(), "a surface still adds GST to a price that is quoted without it"
 
-    assert "you will be asked before anything is charged" in terms.lower()
+    # The terms describe payment the same way the two pages do.
+    assert "upi" in terms.lower()

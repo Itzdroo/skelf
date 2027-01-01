@@ -99,5 +99,9 @@ def test_the_page_says_it_takes_no_payment():
 
     text = " ".join((STATIC / "subscription.html").read_text().lower().split())
     assert "does not take a payment" in text
-    assert "free during beta" in text
-    assert "requested" in text
+    # The paid tier is paid for on the pricing page, by UPI, and the case is run
+    # by hand. The page used to say a paid tier was free during beta, which is a
+    # different product from the one the pricing page sells.
+    assert "paid by upi" in text
+    assert "free during beta" not in text
+    assert "gst" not in text
