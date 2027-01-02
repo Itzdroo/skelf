@@ -147,7 +147,10 @@ def test_the_candidate_list_is_not_called_ranked() -> None:
     """The list is nearest-first. Its tooltip called it a ranked list on every chain."""
 
     app = APP_JS.read_text()
-    assert 'metric.title = "Click to toggle the candidate list";' in app
+    # The card's title names what it counts, which changes when the list is
+    # merged, so it is built rather than a fixed string.
+    assert '"Click to toggle the candidate list"' in app
+    assert "Counts the merged list" in app
     assert "toggle ranked candidate list" not in app
 
 

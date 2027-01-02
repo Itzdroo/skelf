@@ -171,3 +171,62 @@ def test_a_tron_case_says_which_rows_count_the_coin_itself(tmp_path: Path) -> No
         pytest.skip(f"this check needs node: {error}")
     printed = " ".join(draw["text"] for draw in json.loads(out.stdout))
     assert "read for the traced wallet only" in printed
+
+
+def test_a_merged_row_does_not_leave_a_gap_in_the_numbering(tmp_path: Path) -> None:
+    """A numbered list that reads 1, 2, 4, 5 tells a reader a row went missing."""
+
+    payload = json.loads(PAYLOAD.read_text())
+    rows = payload["report"]["ranked_dispersal_candidates"]
+    duplicate = dict(rows[2])
+    duplicate["address"] = rows[2]["address"].upper().replace("0X", "0x")
+    payload["report"]["ranked_dispersal_candidates"] = rows + [duplicate]
+    path = tmp_path / "rank.json"
+    path.write_text(json.dumps(payload))
+
+    try:
+        out = subprocess.run(
+            ["node", str(PROBE), str(RENDERER), str(path)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError as error:
+        pytest.skip(f"this check needs node: {error}")
+    drawn = json.loads(out.stdout)
+
+    ranks = [
+        draw["text"]
+        for draw in drawn
+        if draw["x"] == COLUMNS["rank"] and draw["text"].isdigit()
+    ]
+    assert ranks == [str(n) for n in range(1, len(rows) + 1)]
+
+
+def test_the_action_counts_the_list_the_reader_is_given(tmp_path: Path) -> None:
+    """The merge happens after the sentence was written, so the number is taken
+    from the merged list."""
+
+    payload = json.loads(PAYLOAD.read_text())
+    rows = payload["report"]["ranked_dispersal_candidates"]
+    duplicate = dict(rows[0])
+    duplicate["address"] = rows[0]["address"].upper().replace("0X", "0x")
+    payload["report"]["ranked_dispersal_candidates"] = rows + [duplicate]
+    payload["report"]["recommended_actions"] = [
+        f"{len(rows) + 1} dispersal candidates are listed nearest first, by hops from the traced wallet."
+    ] + list(payload["report"]["recommended_actions"])
+    path = tmp_path / "count.json"
+    path.write_text(json.dumps(payload))
+
+    try:
+        out = subprocess.run(
+            ["node", str(PROBE), str(RENDERER), str(path)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError as error:
+        pytest.skip(f"this check needs node: {error}")
+    printed = " ".join(draw["text"] for draw in json.loads(out.stdout))
+    assert f"{len(rows)} dispersal candidates" in printed
+    assert f"{len(rows) + 1} dispersal candidates" not in printed

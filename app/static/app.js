@@ -778,8 +778,8 @@ function hideSaveCaseOffer() {
 // above it still said value order. The one-band caveat is composed the same way.
 const ORDERING_SENTENCE =
   "listed nearest first, by hops from the traced wallet and then by how many assets each wallet moved";
-function copyForRender(line) {
-  const text = String(line || "");
+function copyForRender(line, candidateCount) {
+  let text = String(line || "");
   // Every wording an older build wrote for this claim, with the sentence that
   // replaced it. Actions and highlights both print stored text, so both are
   // derived here: a saved case argued with itself in two places at once - the
@@ -795,6 +795,17 @@ function copyForRender(line) {
     [/The value list below is in value order/gi, "The list below is nearest first"],
     [/value order and risk order answer different questions/gi, "this list and the risk ranking answer different questions"],
   ].reduce((current, [claim, replacement]) => current.replace(claim, replacement), text);
+  // The count in that sentence is about the list, and the list can still change
+  // after the sentence was written: the merge below removes a duplicate row. So
+  // the number is taken from the list the document actually prints, which is the
+  // last thing that can change it. A sentence saying five above a table of four
+  // is the reader being told a row was dropped.
+  if (candidateCount != null) {
+    text = text.replace(/^(\d+) dispersal candidates?\b/i, (match, shown) =>
+      String(shown) === String(candidateCount) ? match : `${candidateCount} dispersal candidates`,
+    );
+  }
+  return text;
 }
 
 // One wallet, one row. A payload saved before the addresses were canonicalised
@@ -1643,9 +1654,18 @@ function renderReport(payload) {
 
     // Feature 2: Dispersal Candidate Count card is expandable
     if (key === "dispersal_candidate_count" && report.ranked_dispersal_candidates?.length) {
+      const listed = mergeCandidates(report.ranked_dispersal_candidates);
       metric.classList.add("interactive");
-      label.textContent = "Dispersal Candidates ▾";
-      metric.title = "Click to toggle the candidate list";
+      // The card counts the list the reader is given, not the list the payload
+      // stored: the merge can remove a row, and a card reading five above four
+      // rows is the reader being told a row went missing.
+      strong.textContent = String(listed.rows.length);
+      label.textContent = listed.combined
+        ? `Dispersal Candidates (${listed.rows.length} after the merge) ▾`
+        : "Dispersal Candidates ▾";
+      metric.title = listed.combined
+        ? `Counts the merged list: ${listed.combined} row(s) named the same wallet in a different casing`
+        : "Click to toggle the candidate list";
       metric.addEventListener("click", () => {
         state.candidateListExpanded = !state.candidateListExpanded;
         renderReport(payload);
@@ -1658,7 +1678,7 @@ function renderReport(payload) {
 
   const highlights = document.createElement("div");
   highlights.className = "report-lines";
-  highlights.replaceChildren(...(report.highlights || []).map(copyForRender).map((line) => {
+  highlights.replaceChildren(...(report.highlights || []).map((line) => copyForRender(line, mergedForCount)).map((line) => {
     const item = document.createElement("p");
     item.textContent = line;
     return item;
@@ -1666,13 +1686,23 @@ function renderReport(payload) {
 
   const actions = document.createElement("div");
   actions.className = "report-lines compact";
-  actions.replaceChildren(...(report.recommended_actions || []).map(copyForRender).map((line) => {
+  const mergedForCount = mergeCandidates(report.ranked_dispersal_candidates).rows.length;
+  actions.replaceChildren(...(report.recommended_actions || []).map((line) => copyForRender(line, mergedForCount)).map((line) => {
     const item = document.createElement("p");
     item.textContent = line;
     return item;
   }));
 
   reportPanel.replaceChildren(title, summary, metricGrid);
+  const pageMerge = mergeCandidates(report.ranked_dispersal_candidates || []);
+  if (pageMerge.combined) {
+    // Above the toggle, because a reader who never opens the list still needs to
+    // know why the card's number and the payload's differ.
+    const mergeNote = document.createElement("p");
+    mergeNote.className = "dispersal-note";
+    mergeNote.textContent = `The candidate list is merged: ${pageMerge.combined} row(s) named the same wallet in a different casing, so the table prints ${pageMerge.rows.length}.`;
+    reportPanel.append(mergeNote);
+  }
 
   // Feature 2: Expandable Candidate List container
   if (state.candidateListExpanded && report.ranked_dispersal_candidates?.length) {
@@ -3757,7 +3787,9 @@ function buildReportHtml(payload) {
     rankingBands.length >= 2 && new Set(rankingBands).size === 1
       ? `All ${rankingBands.length} ranked wallets in this case are in the ${rankingBands[0]} band, so the band does not separate them: read the findings first.`
       : "";
-  const actionsWithBandNote = (report.recommended_actions || []).map(copyForRender);
+  const actionsWithBandNote = (report.recommended_actions || []).map((line) =>
+    copyForRender(line, candidates.length),
+  );
   if (oneBandSentence && !actionsWithBandNote.some((line) => line.includes("the band does not separate them"))) {
     actionsWithBandNote.push(oneBandSentence);
   }
@@ -3899,7 +3931,7 @@ function buildReportHtml(payload) {
     <div class="metrics">${metricCells}</div>
 
     <h2>Highlights</h2>
-    ${list((report.highlights || []).map(copyForRender), "No highlights recorded.")}
+    ${list((report.highlights || []).map((line) => copyForRender(line, candidates.length)), "No highlights recorded.")}
 
     <h2>Recommended actions</h2>
     ${list(actionsWithBandNote, "No recommended actions recorded.")}
@@ -3983,7 +4015,9 @@ function exportPdf(payload) {
     .then((build) =>
       build(payload, {
         caveats: provenanceLines(payload),
-        actions: (payload.report?.recommended_actions || []).map(copyForRender),
+        actions: (payload.report?.recommended_actions || []).map((line) =>
+          copyForRender(line, mergeCandidates(payload.report?.ranked_dispersal_candidates || []).rows.length),
+        ),
       }),
     )
     .then((bytes) => {

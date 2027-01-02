@@ -181,6 +181,18 @@ class IngestionEngine:
             # they are added after it and named: a reader has to know which
             # movements were followed by amount match through a swap.
             result.native_events = list(result.native_events) + list(result.followed_native_events)
+            # The "native read found no movements" sentence was written before
+            # these existed, and on a case that converted through a contract it
+            # then sat two lines above a warning saying native movements were
+            # found. A document that says both is a document a reader stops
+            # trusting, so the earlier sentence is corrected rather than left to
+            # argue with the later one.
+            result.warnings = [
+                _native_none_corrected(warning, len(result.followed_native_events))
+                if NATIVE_NONE_PREFIX in warning
+                else warning
+                for warning in result.warnings
+            ]
             result.warnings.append(
                 f"{len(result.followed_native_events)} native movement(s) came from following the value through a "
                 "contract that converted the asset; they are the other side of that swap, not a wallet-to-wallet "
@@ -941,6 +953,25 @@ VALUE_FOLLOW_MAX_HOPS = 3
 
 NATIVE_TOKEN = "native"
 
+# The sentence the native read writes when it found nothing on its own. Kept as a
+# constant because a later stage has to find it again and correct it.
+NATIVE_NONE_PREFIX = "The native ETH read found no movements of the chain's own coin in blocks "
+
+
+def _native_none_corrected(warning: str, followed: int) -> str:
+    """The native read's "found nothing" sentence, made true beside a conversion.
+
+    The native walk genuinely found nothing; the movements came from following the
+    value through a contract that converted the asset. Both facts belong in one
+    sentence, because printed as two they contradict each other.
+    """
+
+    head = str(warning).split(";")[0].rstrip(". ")
+    return (
+        f"{head}. The {followed} native movement(s) in this case came from following the value through a "
+        "contract that converted the asset, not from that read; the token transfers above are the case."
+    )
+
 
 def _native_parts(row: dict[str, Any]) -> dict[str, Any] | None:
     """One native value movement as a transfer part, or None."""
@@ -1446,8 +1477,7 @@ def native_warning(*, status: str, raw_logs: int, requested_from: int, native_to
         # nodes and a ranked list. What is true is narrower - the native pass
         # added nothing to a case that is made of tokens.
         return (
-            f"The native ETH read found no movements of the chain's own coin in blocks "
-            f"{requested_from}-{native_to}; the token transfers above are the case."
+            f"{NATIVE_NONE_PREFIX}{requested_from}-{native_to}; the token transfers above are the case."
         )
     return (
         f"No token transfers and no native ETH movements involving this address in blocks "

@@ -48,9 +48,16 @@
     [/value order and risk order answer different questions/gi, "this list and the risk ranking answer different questions"],
   ];
 
-  function copyForRender(line) {
+  function copyForRender(line, candidateCount) {
     let rendered = String(line || "");
     for (const [claim, replacement] of OLD_CLAIMS) rendered = rendered.replace(claim, replacement);
+    // The count belongs to the list, and the merge removes rows after the
+    // sentence was written. Take it from the list this document prints.
+    if (candidateCount != null) {
+      rendered = rendered.replace(/^(\d+) dispersal candidates?\b/i, (match, shown) =>
+        String(shown) === String(candidateCount) ? match : `${candidateCount} dispersal candidates`,
+      );
+    }
     return rendered;
   }
 
@@ -226,11 +233,16 @@
       }
       y -= 12;
       const counted = countsFromFeatures(payload);
+      let position = 0;
       for (const row of candidates) {
         space(16);
+        // Numbered from the merged list, not from the stored rank: a merge
+        // removes a row and the stored ranks then read 1, 2, 4, 5, which tells
+        // a reader a row went missing.
+        position += 1;
         const own = counted.get(String(row.address || "").toLowerCase());
         const cells = [
-          String(row.rank || ""),
+          String(position),
           String(row.address || ""),
           String(own ? own.assets.size : row.asset_count ?? ""),
           String(own ? own.transfers : row.transfer_count ?? ""),
@@ -256,13 +268,15 @@
 
     // The sentences describing an order are handed in, already derived from
     // this list: a stored payload from an older build carries the old claim.
-    const actions = (options.actions || report.recommended_actions || []).map(copyForRender);
+    const actions = (options.actions || report.recommended_actions || []).map((line) =>
+      copyForRender(line, candidates.length),
+    );
     if (actions.length) {
       heading("Recommended actions");
       for (const action of actions) text(`- ${action}`, { indent: 8 });
     }
 
-    const highlights = (report.highlights || []).map(copyForRender);
+    const highlights = (report.highlights || []).map((line) => copyForRender(line, candidates.length));
     if (highlights.length) {
       heading("Highlights");
       for (const line of highlights) text(`- ${line}`, { indent: 8 });
