@@ -323,3 +323,58 @@ def test_the_evm_path_is_not_gated_by_the_tron_rule() -> None:
             raise AssertionError("the EVM path must not consult the TRON contract check")
 
     refuse_contract_root("ethereum", RefusingClient(), "0xdAC17F958D2ee523a2206206994597C13D831ec7")
+
+
+# -- block numbers are read, not derived ---------------------------------
+
+
+def _client(monkeypatch, *, answers: dict[str, int] | None = None, refuse: bool = False) -> TronClient:
+    """A client whose chain calls are stubs, keyed by transaction hash."""
+
+    client = TronClient(Settings(), api_url="https://stub.invalid")
+    answers = answers or {}
+
+    def fake_request(method, path, params=None, body=None, attempts=3):
+        if path == "/wallet/gettransactioninfobyid":
+            if refuse:
+                from app.core.exceptions import RpcQueryError
+
+                raise RpcQueryError("stub refuses", details={"path": path})
+            tx = (body or {}).get("value", "")
+            return {"blockNumber": answers.get(tx, 0)}
+        if path.startswith("/v1/accounts/"):
+            return {"data": []}
+        raise AssertionError(f"unexpected path {path}")
+
+    monkeypatch.setattr(client, "_request", fake_request)
+    monkeypatch.setattr(client, "timestamp_for_block", lambda block: 1_796_000_000_000)
+    monkeypatch.setattr(client, "_fetch_trc20", lambda address, lo, hi: [
+        {
+            "transaction_id": "72c9c9c6aa",
+            "block_timestamp": 1_796_000_000_000,
+            "from": VICTIM,
+            "to": HOP,
+            "type": "Transfer",
+            "value": "4792829",
+            "token_info": {"address": USDT_CONTRACT, "symbol": "USDT", "decimals": 6},
+        }
+    ])
+    return client
+
+
+def test_a_transfer_block_comes_from_the_transaction_not_the_grid(monkeypatch) -> None:
+    """The grid put the exit hop three blocks above the block it is in."""
+
+    client = _client(monkeypatch, answers={"72c9c9c6aa": 88_681_926})
+    monkeypatch.setattr(client, "_block_in_window", lambda *a, **k: 88_681_929)
+    logs = client._transfers_in_window(VICTIM, 88_681_900, 88_682_000)
+    assert logs and logs[0]["blockNumber"] == 88_681_926
+
+
+def test_a_refused_lookup_says_so_rather_than_pretending(monkeypatch) -> None:
+    client = _client(monkeypatch, refuse=True)
+    monkeypatch.setattr(client, "_block_in_window", lambda *a, **k: 88_681_929)
+    logs = client._transfers_in_window(VICTIM, 88_681_900, 88_682_000)
+    assert logs and logs[0]["blockNumber"] == 88_681_929
+    warnings = client.take_warnings()
+    assert any("could not have their block confirmed" in warning for warning in warnings), warnings

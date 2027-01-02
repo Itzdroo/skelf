@@ -149,6 +149,10 @@ class TronClient:
         self._transfer_cache: OrderedDict[tuple[str, int, int], list[dict[str, Any]]] = OrderedDict()
         self._transfer_cache_lock = threading.Lock()
         self._slot_offset: int | None = None
+        # transaction hash -> block number, asked of the chain. See
+        # block_for_transaction for why a derived number was not good enough.
+        self._tx_block_cache: dict[str, int] = {}
+        self._tx_block_failures = 0
         self._grid_checked = False
         self.warnings: list[str] = []
         self.truncations: list[Truncation] = []
@@ -283,6 +287,41 @@ class TronClient:
 
     # -- block grid ------------------------------------------------------
 
+    def block_for_transaction(self, tx_hash: str) -> int | None:
+        """The block a transaction is in, asked of the chain rather than derived.
+
+        A TRC-20 transfer row carries a timestamp and no block number, and the
+        3-second slot grid drifts whenever a witness misses its turn. Deriving the
+        block from the timestamp put the exit hop three blocks above the block the
+        transaction is actually in, on every hop of a trail: the case file then
+        named a block that a third party looks up and does not find, which is the
+        first field anyone checks.
+
+        ``gettransactioninfobyid`` answers with the block directly, so each row's
+        block is looked up once per transaction and cached. Returns None when the
+        chain does not answer, and the caller says so rather than printing a
+        derived number as if it were read.
+        """
+
+        if not tx_hash:
+            return None
+        cached = self._tx_block_cache.get(tx_hash)
+        if cached is not None:
+            return cached
+        try:
+            info = self._request(
+                "post", "/wallet/gettransactioninfobyid", body={"value": tx_hash}, attempts=1
+            )
+        except RpcQueryError:
+            self._tx_block_failures += 1
+            return None
+        block_number = int((info or {}).get("blockNumber", 0) or 0)
+        if not block_number:
+            self._tx_block_failures += 1
+            return None
+        self._tx_block_cache[tx_hash] = block_number
+        return block_number
+
     def block_from_timestamp(self, timestamp_ms: int) -> int:
         """Block number for a TRON block timestamp.
 
@@ -392,7 +431,16 @@ class TronClient:
             # cannot be dropped by a grid that has drifted.
             if timestamp < min_timestamp or timestamp > max_timestamp:
                 continue
-            block_number = self._block_in_window(timestamp, min_timestamp, max_timestamp, offsets)
+            tx_hash = str(row.get("transaction_id") or row.get("transactionHash") or "")
+            resolved = self.block_for_transaction(tx_hash)
+            # The derived number is kept only as the label for a row whose block
+            # the chain would not confirm, and the trace says how many of those
+            # there were rather than letting them read as read.
+            block_number = resolved if resolved is not None else self._block_in_window(
+                timestamp, min_timestamp, max_timestamp, offsets
+            )
+            if resolved is not None:
+                self._tx_block_cache[tx_hash] = resolved
             log = self._row_to_log(row, block_number)
             if log is not None:
                 logs.append(log)
@@ -439,6 +487,13 @@ class TronClient:
         """Warnings collected during a trace, handed to the caller once."""
 
         collected, self.warnings = self.warnings, []
+        if self._tx_block_failures:
+            collected.append(
+                f"{self._tx_block_failures} TRON transfer(s) could not have their block confirmed by the chain: "
+                "the block shown for those rows is derived from the timestamp and may be a few blocks out. "
+                "Every other block number in this report was read from the transaction itself."
+            )
+            self._tx_block_failures = 0
         return collected
 
     def take_truncations(self) -> list[Truncation]:
@@ -853,9 +908,15 @@ class TronClient:
             )
         return raw
 
-    def _request(self, method: str, path: str, params: dict[str, Any] | None = None, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    def _request(
+        self,
+        method: str,
+        path: str,
+        params: dict[str, Any] | None = None,
+        body: dict[str, Any] | None = None,
+        attempts: int = 3,
+    ) -> dict[str, Any]:
         url = path if path.startswith("http") else f"{self.api_url}{path}"
-        attempts = 3
         last_error: RpcQueryError | None = None
         attempt = 0
         while attempt < attempts:
