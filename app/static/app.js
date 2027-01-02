@@ -3868,9 +3868,12 @@ function buildReportHtml(payload) {
     oneBand
       ? `All ${rankingBands.length} ranked wallets in this case are in the ${oneBand} band, so the band does not separate them: read the findings first.`
       : "";
-  const actionsWithBandNote = (report.recommended_actions || []).map((line) =>
-    copyForRender(line, candidates.length, payload.coverage),
-  );
+  // The server composes the one-band sentence into the actions, so when the table
+  // carries it in its note row the action copy is dropped: one fact, stated where
+  // the band is read. The samples proved it - the printed page had it twice.
+  const actionsWithBandNote = (report.recommended_actions || [])
+    .map((line) => copyForRender(line, candidates.length, payload.coverage))
+    .filter((line) => !(oneBand && line.includes("the band does not separate them")));
   // Not pushed into the actions any more: the column header states the band and
   // carries the qualification in the same line, so repeating it at the foot of
   // the document is a second copy of one fact - the thing this file keeps
