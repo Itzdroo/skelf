@@ -121,6 +121,37 @@ def _asset_phrase(totals: dict[tuple[str, str], float], counts: dict[tuple[str, 
     return " and ".join(parts)
 
 
+def window_qualifier(coverage: Any | None, blocks: list[int]) -> str:
+    """The shortest true statement of how much of the window a total rests on.
+
+    A number in a case file is a claim about what was read, so it carries that in
+    its own sentence rather than in a coverage block a reader can skip: "7
+    recipients in the 6 blocks read (16905890-16905894)" cannot be repeated
+    without the reader also repeating how little was read.
+
+    The numbers come from the same coverage object the coverage block prints, so
+    the sentence and the block cannot drift apart. When part of the requested
+    window was not read, the sentence says both numbers rather than the smaller
+    one alone.
+    """
+
+    if not blocks:
+        return ""
+    first, last = min(blocks), max(blocks)
+    span = last - first + 1
+    read = int(getattr(coverage, "blocks_read_for_tokens", 0) or 0)
+    requested = int(getattr(coverage, "blocks_requested", 0) or 0)
+    # The locator is the blocks the events fell in, and it is printed only when
+    # that is the same thing as the count: "5 of 368 blocks read (20331573-
+    # 20331573)" pairs a five-block read with a one-block range and reads as a
+    # contradiction. When the two differ the coverage block carries the range.
+    where = f" ({first}-{last})" if (span == read or not read) else ""
+    if read and requested and read < requested:
+        return f"in the {read} of {requested} blocks read{where}"
+    count = read or span
+    return f"in the {count} block{'s' if count != 1 else ''} read{where}"
+
+
 def _wallet_movement(events: list[DecodedTransferEvent], wallet: str) -> str:
     """What this wallet received and sent on in the window, per asset."""
 
@@ -800,8 +831,10 @@ class UseCaseReportBuilder:
         unique_recipients = {address_key(event.to_address) for event in events}
         high_findings = [finding for finding in anomalies if finding.severity == "high"]
         narrative = self._reconstruction_narrative(graph, events, anomalies, "exploit dispersal from the traced wallet")
+        qualifier = window_qualifier(coverage, blocks)
         highlights = [
-            f"{len(unique_recipients)} unique recipient addresses observed.",
+            f"{len(unique_recipients)} unique recipient address{'es' if len(unique_recipients) != 1 else ''} observed"
+            f"{' ' + qualifier if qualifier else ''}.",
             f"{len(high_findings)} high-severity findings identified for escalation.",
             narrative,
         ]
