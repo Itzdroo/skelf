@@ -1676,6 +1676,10 @@ function renderReport(payload) {
     return metric;
   }));
 
+  // Declared before both blocks: the highlights use it too, and a const used
+  // above its declaration is a ReferenceError that takes the whole report off
+  // the page - which is exactly what shipped for two minutes.
+  const mergedForCount = mergeCandidates(report.ranked_dispersal_candidates).rows.length;
   const highlights = document.createElement("div");
   highlights.className = "report-lines";
   highlights.replaceChildren(...(report.highlights || []).map((line) => copyForRender(line, mergedForCount)).map((line) => {
@@ -1686,7 +1690,6 @@ function renderReport(payload) {
 
   const actions = document.createElement("div");
   actions.className = "report-lines compact";
-  const mergedForCount = mergeCandidates(report.ranked_dispersal_candidates).rows.length;
   actions.replaceChildren(...(report.recommended_actions || []).map((line) => copyForRender(line, mergedForCount)).map((line) => {
     const item = document.createElement("p");
     item.textContent = line;
