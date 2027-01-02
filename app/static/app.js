@@ -3639,11 +3639,15 @@ function buildReportHtml(payload) {
     .map((row) => String(row.band || "").trim().toLowerCase())
     .filter(Boolean);
   const oneBand = rankingBands.length >= 2 && new Set(rankingBands).size === 1 ? rankingBands[0] : "";
-  const bandHeader =
-    `Band (order only)` +
-    (oneBand
-      ? ` \u2014 all ${rankingBands.length} ranked wallets are in the ${oneBand} band, so this column does not separate them`
-      : "");
+  // The qualification goes in the table, above the rows, not in the column
+  // header: a header cell is one narrow column wide, and the clause wrapped the
+  // header to six lines in the printed document. A note row spans the table, so
+  // it is read where the band is read and it costs the layout nothing.
+  const oneBandRow = oneBand
+    ? `<tr class="band-note-row"><td></td><td colspan="5" class="why"><span class="why-label">Band (order only)</span>
+        All ${rankingBands.length} ranked wallets in this case are in the ${oneBand} band, so this column does not
+        separate them.</td></tr>`
+    : "";
 
   const rankingRows = rankingAvailable
     ? ml.ranking
@@ -3765,8 +3769,8 @@ function buildReportHtml(payload) {
 
   const rankingSection = rankingAvailable
     ? `<table class="rank ranking">
-      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>${bandHeader}</th><th>Transfers scored</th><th>History</th></tr></thead>
-      <tbody>${rankingRows}</tbody>
+      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band (order only)</th><th>Transfers scored</th><th>History</th></tr></thead>
+      <tbody>${oneBandRow}${rankingRows}</tbody>
     </table>${bandNote}${transfersFoot}${driverFoot}${tieFoot}${thinNote}${provisionalNote}`
     : `<p class="muted">${escapeHtml(
         transferCount === 0
