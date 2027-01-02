@@ -4034,8 +4034,21 @@ function buildReportHtml(payload) {
 // pdf-lib is fetched on the click and never on page load: a visitor who does not
 // export does not download it. The print view stays as the fallback for a browser
 // that refuses the download, so the worst case is the behaviour we already had.
-const PDF_LIB_SRC = "/static/vendor/pdf-lib.min.js";
-const CASE_FILE_SRC = "/static/case-file.js";
+// The build is stamped into the page and every static file the HTML loads
+// carries it, but these two are loaded from JavaScript and missed it: a
+// returning visitor kept yesterday's case-file builder from cache, so a fix to
+// the download was invisible to exactly the people who already hold cases.
+const ASSET_BUILD = (() => {
+  try {
+    const meta = document.querySelector && document.querySelector('meta[name="skelf-build"]');
+    return (meta && meta.content) || "";
+  } catch (error) {
+    return "";
+  }
+})();
+const versioned = (path) => (ASSET_BUILD ? `${path}?v=${encodeURIComponent(ASSET_BUILD)}` : path);
+const PDF_LIB_SRC = versioned("/static/vendor/pdf-lib.min.js");
+const CASE_FILE_SRC = versioned("/static/case-file.js");
 let caseFileLoading = null;
 
 // The paid tier wraps this. Export is one of the things paid buys, so the gate is

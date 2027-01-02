@@ -48,8 +48,32 @@
     [/value order and risk order answer different questions/gi, "this list and the risk ranking answer different questions"],
   ];
 
-  function copyForRender(line, candidateCount) {
+  // A total is a claim about what was read, so a stored total with no window is
+  // finished here from the payload's coverage, on the same rule the server and
+  // the page write. This renderer was the one that did not get it: the page
+  // read "7 unique recipient addresses observed in the 5 blocks read" while the
+  // PDF exported from the same payload read "7 unique recipient addresses
+  // observed." A line that already carries a window does not match, so nothing
+  // is said twice and the three surfaces cannot drift.
+  function copyForRender(line, candidateCount, coverage) {
     let rendered = String(line || "");
+    const total = /^(\d+) unique recipient address(?:es)? observed\.?$/i.exec(rendered.trim());
+    if (total && coverage) {
+      const read = Number(coverage.blocks_read_for_tokens) || 0;
+      const requested = Number(coverage.blocks_requested) || 0;
+      // The block range is not printed here: the payload carries no block
+      // numbers this renderer can trust, and the document header already names
+      // the window the case ran on.
+      const qualifier = !read
+        ? ""
+        : requested && read < requested
+          ? `in the ${read} of ${requested} blocks read`
+          : `in the ${read} block${read === 1 ? "" : "s"} read`;
+      if (qualifier) {
+        const count = Number(total[1]);
+        rendered = `${count} unique recipient address${count === 1 ? "" : "es"} observed ${qualifier}.`;
+      }
+    }
     for (const [claim, replacement] of OLD_CLAIMS) rendered = rendered.replace(claim, replacement);
     // The count belongs to the list, and the merge removes rows after the
     // sentence was written. Take it from the list this document prints.
@@ -269,14 +293,16 @@
     // The sentences describing an order are handed in, already derived from
     // this list: a stored payload from an older build carries the old claim.
     const actions = (options.actions || report.recommended_actions || []).map((line) =>
-      copyForRender(line, candidates.length),
+      copyForRender(line, candidates.length, payload.coverage),
     );
     if (actions.length) {
       heading("Recommended actions");
       for (const action of actions) text(`- ${action}`, { indent: 8 });
     }
 
-    const highlights = (report.highlights || []).map((line) => copyForRender(line, candidates.length));
+    const highlights = (report.highlights || []).map((line) =>
+      copyForRender(line, candidates.length, payload.coverage),
+    );
     if (highlights.length) {
       heading("Highlights");
       for (const line of highlights) text(`- ${line}`, { indent: 8 });

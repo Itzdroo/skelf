@@ -230,3 +230,36 @@ def test_the_action_counts_the_list_the_reader_is_given(tmp_path: Path) -> None:
     printed = " ".join(draw["text"] for draw in json.loads(out.stdout))
     assert f"{len(rows)} dispersal candidates" in printed
     assert f"{len(rows) + 1} dispersal candidates" not in printed
+
+
+def test_the_download_finishes_a_stored_total_with_its_window(tmp_path: Path) -> None:
+    """The download was the fourth renderer, and the one that missed the window.
+
+    On 52864d5 the page read "7 unique recipient addresses observed in the 5
+    blocks read" while the PDF exported from the same payload read "7 unique
+    recipient addresses observed." The page and the printed report derived it;
+    this renderer printed the stored line verbatim. The samples did not catch it
+    because they are regenerated server-side from fresh payloads, so they carry
+    the server's sentence and prove only that the server writes it.
+    """
+
+    payload = json.loads(PAYLOAD.read_text())
+    payload["coverage"]["blocks_read_for_tokens"] = 5
+    payload["coverage"]["blocks_requested"] = 6
+    payload["report"]["highlights"] = ["9 unique recipient addresses observed."] + list(
+        payload["report"]["highlights"]
+    )
+    path = tmp_path / "stale-total.json"
+    path.write_text(json.dumps(payload))
+
+    out = subprocess.run(
+        ["node", str(PROBE), str(RENDERER), str(path)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    printed = "\n".join(draw["text"] for draw in json.loads(out.stdout))
+    assert "9 unique recipient addresses observed." not in printed, (
+        "the download printed a stored total with no window"
+    )
+    assert "9 unique recipient addresses observed in the 5 of 6 blocks read." in printed
