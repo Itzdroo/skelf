@@ -204,7 +204,10 @@ def build_plain_summary(
             "than an amount, so there is no sum to report; the report lists what "
             f"{'that wallet' if reached == 1 else 'each of those wallets'} did with it."
         )
-    token = token_symbol or str(getattr(exit_hop, "token_symbol", "") or "the value")
+    # The hop's own asset, not the case's dominant one: the sentence is about what
+    # left the wallet, and the hop card beside it now names that asset. Taking the
+    # dominant token made one document name two different assets for one event.
+    token = str(getattr(exit_hop, "token_symbol", "") or "") or token_symbol or "the value"
     return (
         f"Money left the wallet as {token} and reached {reached} "
         f"{'wallet' if reached == 1 else 'wallets'} before this trace lost sight of it. The report lists what "

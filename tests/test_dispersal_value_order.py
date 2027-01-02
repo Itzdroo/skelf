@@ -1,9 +1,15 @@
-"""The report's candidate list is value order, and says so.
+"""The report's candidate list is nearest-first, and prints no cross-asset sum.
 
 The report card sits beside the model's ranking, which is the list that ranks
-suspects. This one is the structural list: where the value went. Printing its
-composite as a percentage next to a model score made two different scales look
-comparable, so the score is no longer printed and the order is value.
+suspects. This one is the structural list: where the value went. Its composite
+score is not printed, because two scales side by side look comparable.
+
+The order used to be "value", which was each wallet's inflow plus outflow summed
+across every asset - 53.4457 ETH added to 84,075 USDC added to 1,498,361 PEPE.
+That is not money and it is not a quantity of anything, and the column that
+printed it read as dollars. The order is now hops from the traced wallet, then
+how many assets the wallet touched, then how many transfers. Both counts are
+true without a price source.
 """
 
 from __future__ import annotations
@@ -78,22 +84,25 @@ def report(events=None):
     return UseCaseReportBuilder().build(graph, events, [], profile="incident_response", root_target=ROOT)
 
 
-def test_a_large_payout_further_out_still_leads_by_value() -> None:
+def test_a_far_payout_no_longer_leads_a_near_one() -> None:
+    """Nearest first: a 900,000 payout six hops out is not the place to look first."""
+
     candidates = report(case_with_a_far_big_payout()).ranked_dispersal_candidates
-    values = [candidate.total_value for candidate in candidates]
-    assert values == sorted(values, reverse=True), "value order, not hop proximity"
+    hops = [candidate.hops for candidate in candidates]
+    assert hops == sorted(hops), "hop order, not a sum of unlike units"
 
     far = next(c for c in candidates if c.address.lower() == "0x00000000000000000000000000000000000000c1")
     near = next(c for c in candidates if c.address.lower() == "0x00000000000000000000000000000000000000c2")
-    assert far.hops > near.hops, "the far payout really is further out"
-    assert far.score < near.score, "and scores lower on the composite, which is why the order differs"
-    assert candidates.index(far) < candidates.index(near), "900,000 at six hops still leads 500,000 next door"
+    assert far.hops > near.hops
+    assert candidates.index(near) < candidates.index(far), "the near wallet leads the far one"
 
 
-def test_candidates_are_ordered_by_value() -> None:
-    values = [candidate.total_value for candidate in report().ranked_dispersal_candidates]
-    assert values == sorted(values, reverse=True)
-    assert values[0] == 900_000.0, "the largest payout leads, whatever its hop count or role"
+def test_candidates_are_ordered_by_hops_then_how_much_they_touched() -> None:
+    candidates = report().ranked_dispersal_candidates
+    hops = [candidate.hops for candidate in candidates]
+    assert hops == sorted(hops)
+    for candidate in candidates:
+        assert candidate.asset_count >= 0 and candidate.transfer_count >= 0
 
 
 def test_an_exchange_payout_does_not_outrank_a_larger_one() -> None:

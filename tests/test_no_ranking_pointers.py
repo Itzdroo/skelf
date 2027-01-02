@@ -149,3 +149,31 @@ def test_the_candidate_list_is_not_called_ranked() -> None:
     app = APP_JS.read_text()
     assert 'metric.title = "Click to toggle the candidate list";' in app
     assert "toggle ranked candidate list" not in app
+
+
+def test_the_triage_table_prints_no_cross_asset_sum() -> None:
+    """A column of raw units added across assets reads as money and is not.
+
+    On the Relay case the case file showed "Value 1,749,176.29" for a wallet that
+    received 53.4457 ETH, 84,075 USDC and 1,498,361 PEPE. The column is gone; the
+    row counts assets and transfers instead, which is true without a price source.
+    """
+
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "app" / "static" / "case-file.js").read_text()
+    start = source.index("Wallets ranked for triage")
+    table = source[start : start + 2000]
+
+    assert 'label: "Value"' not in table
+    assert 'label: "Assets"' in table and 'label: "Transfers"' in table
+    assert "formatAmount(row.total_value)" not in table
+    assert "asset_count" in table and "transfer_count" in table
+
+
+def test_the_payload_carries_counts_rather_than_a_value_column() -> None:
+    from app.models.schemas import RankedDispersalCandidate
+
+    row = RankedDispersalCandidate(address="0xabc", rank=1, score=0.5, justification="x")
+    assert row.asset_count == 0 and row.transfer_count == 0
+    assert "asset_count" in row.model_dump() and "transfer_count" in row.model_dump()

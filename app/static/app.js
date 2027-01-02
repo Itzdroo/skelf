@@ -1635,7 +1635,7 @@ function renderReport(payload) {
     const note = document.createElement("p");
     note.className = "dispersal-note";
     note.textContent =
-      "Where the value went, in value order: what each wallet received or routed, how many hops from the traced wallet, and whether it touches an exchange or a bridge. This is a structural list, not a risk ranking.";
+      "Where the value went, nearest first: what each wallet received or routed, how many hops from the traced wallet, and whether it touches an exchange or a bridge. This is a structural list, not a risk ranking, and it does not sum across assets.";
     candidateContainer.append(note);
 
     report.ranked_dispersal_candidates.forEach((cand) => {

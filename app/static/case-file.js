@@ -103,10 +103,16 @@
         colour: muted,
       });
       y -= 4;
+      // No "Value" column. That number was this wallet's inflow plus outflow
+      // summed across every asset - 53.4457 ETH and 84,075 USDC added to
+      // 1,498,361 PEPE - which reads as dollars and is not a quantity of
+      // anything. There is no price source, so the columns say what is true
+      // without one: how many assets the wallet moved, and how many transfers.
       const columns = [
         { label: "#", width: 22 },
-        { label: "Wallet", width: 210 },
-        { label: "Value", width: 80 },
+        { label: "Wallet", width: 190 },
+        { label: "Assets", width: 45 },
+        { label: "Transfers", width: 55 },
         { label: "Hops", width: 40 },
       ];
       space(20);
@@ -121,7 +127,8 @@
         const cells = [
           String(row.rank || ""),
           String(row.address || ""),
-          formatAmount(row.total_value),
+          String(row.asset_count ?? ""),
+          String(row.transfer_count ?? ""),
           row.hops == null ? "" : String(row.hops),
         ];
         x = MARGIN;

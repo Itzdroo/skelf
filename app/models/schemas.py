@@ -303,7 +303,13 @@ class RankedDispersalCandidate(BaseModel):
     address: str
     rank: int = Field(ge=1)
     score: float = Field(ge=0.0, le=1.0)
+    # Units summed across every asset the wallet moved. It is not money, it is not
+    # a quantity of anything, and there is no price source to make it one, so it
+    # is kept for ordering only and never printed. The two counts below are what
+    # the case file shows instead: both are true without a price.
     total_value: float = Field(default=0.0, ge=0.0)
+    asset_count: int = Field(default=0, ge=0)
+    transfer_count: int = Field(default=0, ge=0)
     hops: int = Field(default=1, ge=1)
     is_exchange: bool = False
     # Set when a source names the wallet: a venue is not a suspect, and a

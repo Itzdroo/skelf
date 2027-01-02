@@ -890,7 +890,8 @@ class UseCaseReportBuilder:
                 "decoded_transfer_count": len(events),
                 "unique_transaction_count": len(tx_hashes),
                 "unique_token_count": len(token_counter),
-                "aggregate_display_value": round(total_value, 8),
+                # No aggregate value: a sum of raw units across assets is not a
+                # figure anybody can read, and nothing prints it.
                 "graph_node_count": graph.number_of_nodes(),
                 "graph_link_count": graph.number_of_edges(),
             },
@@ -1060,6 +1061,17 @@ class UseCaseReportBuilder:
                 top_up.add(w)
             candidate_pool |= top_up
 
+        # What each wallet moved, counted rather than summed: a case file can
+        # print these without a price source, which is why they replace the
+        # cross-asset total that used to head that column.
+        assets_by_wallet: dict[str, set[str]] = defaultdict(set)
+        transfers_by_wallet: dict[str, int] = defaultdict(int)
+        for event in events:
+            for endpoint in (event.from_address, event.to_address):
+                endpoint_key = address_key(endpoint)
+                assets_by_wallet[endpoint_key].add(address_key(event.contract_address))
+                transfers_by_wallet[endpoint_key] += 1
+
         scored_candidates = []
         for key in candidate_pool:
             w = node_for[key]
@@ -1109,6 +1121,8 @@ class UseCaseReportBuilder:
                 "address": w,
                 "score": composite_score,
                 "total_value": val,
+                "asset_count": len(assets_by_wallet.get(w_lower, ())),
+                "transfer_count": transfers_by_wallet.get(w_lower, 0),
                 "hops": hops,
                 "is_exchange": is_ex,
                 "justification_detail": justification_detail,
@@ -1117,12 +1131,14 @@ class UseCaseReportBuilder:
                 "top_up": w in top_up,
             })
 
-        # Value order, not risk order. This card sits next to the model's
-        # ranking, which is the list that ranks suspects; a second score printed
-        # beside it invited the reader to compare two different scales. The
+        # Nearest and broadest first, not "by value": a sum of unlike units is
+        # not an order, and the column that printed it read as dollars. The
         # composite score stays in the payload for anything that reads it, but
-        # the list a person sees is the structural one: who received the value.
-        scored_candidates.sort(key=lambda x: (x["total_value"], x["score"], -x["hops"]), reverse=True)
+        # the list a person sees is the structural one - how far the wallet is
+        # from the traced one, then how much of the case it touched.
+        scored_candidates.sort(
+            key=lambda x: (x["hops"], -x["asset_count"], -x["transfer_count"], x["address"].lower())
+        )
 
         results: list[RankedDispersalCandidate] = []
         for idx, c in enumerate(scored_candidates[:15], start=1):
@@ -1133,6 +1149,8 @@ class UseCaseReportBuilder:
                     rank=idx,
                     score=c["score"],
                     total_value=c["total_value"],
+                    asset_count=c["asset_count"],
+                    transfer_count=c["transfer_count"],
                     hops=c["hops"],
                     is_exchange=c["is_exchange"],
                     justification=rank_justification,
