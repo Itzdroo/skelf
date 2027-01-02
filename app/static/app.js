@@ -784,7 +784,7 @@ function copyForRender(line, candidateCount) {
   // replaced it. Actions and highlights both print stored text, so both are
   // derived here: a saved case argued with itself in two places at once - the
   // action above the list and the highlight above the table.
-  return [
+  text = [
     [/listed in value order, largest transfer first/gi, ORDERING_SENTENCE],
     [/listed largest first by the amount of the token this case followed/gi, ORDERING_SENTENCE],
     [/listed in value order/gi, ORDERING_SENTENCE],
