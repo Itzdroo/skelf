@@ -1749,7 +1749,7 @@ function renderReport(payload) {
 
   const actions = document.createElement("div");
   actions.className = "report-lines compact";
-  actions.replaceChildren(...(report.recommended_actions || []).map((line) => copyForRender(line, mergedForCount)).map((line) => {
+  actions.replaceChildren(...(report.recommended_actions || []).map((line) => copyForRender(line, mergedForCount, payload.coverage)).map((line) => {
     const item = document.createElement("p");
     item.textContent = line;
     return item;
@@ -3850,7 +3850,7 @@ function buildReportHtml(payload) {
       ? `All ${rankingBands.length} ranked wallets in this case are in the ${rankingBands[0]} band, so the band does not separate them: read the findings first.`
       : "";
   const actionsWithBandNote = (report.recommended_actions || []).map((line) =>
-    copyForRender(line, candidates.length),
+    copyForRender(line, candidates.length, payload.coverage),
   );
   if (oneBandSentence && !actionsWithBandNote.some((line) => line.includes("the band does not separate them"))) {
     actionsWithBandNote.push(oneBandSentence);
@@ -4091,7 +4091,11 @@ function exportPdf(payload) {
       build(payload, {
         caveats: provenanceLines(payload),
         actions: (payload.report?.recommended_actions || []).map((line) =>
-          copyForRender(line, mergeCandidates(payload.report?.ranked_dispersal_candidates || []).rows.length),
+          copyForRender(
+            line,
+            mergeCandidates(payload.report?.ranked_dispersal_candidates || []).rows.length,
+            payload.coverage,
+          ),
         ),
       }),
     )
