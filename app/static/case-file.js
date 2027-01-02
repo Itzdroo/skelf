@@ -98,7 +98,11 @@
     const candidates = report.ranked_dispersal_candidates || [];
     if (candidates.length) {
       heading("Wallets ranked for triage");
-      text("Ranked by where the money went, not by a probability. The score is a position in this case.", {
+      text(
+        "Nearest first: ordered by hops from the traced wallet, then by how many assets the wallet moved, " +
+          "then by how many transfers. Counts, not a value - there is no price source here, so the rows do not " +
+          "add different assets together.",
+        {
         size: SMALL,
         colour: muted,
       });

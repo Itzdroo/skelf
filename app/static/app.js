@@ -3643,9 +3643,9 @@ function buildReportHtml(payload) {
     return parts.filter(Boolean).join(" ");
   };
   const candidateSection = candidates.length
-    ? `<p class="muted">Where the value went, in value order: what each wallet received or routed, how many hops
-        from the traced wallet, and whether it touches an exchange or a bridge. This is a structural list, not a
-        risk ranking.</p>
+    ? `<p class="muted">Where the value went, nearest first: ordered by hops from the traced wallet, then by how
+        many assets the wallet moved. What each wallet received or routed, and whether it touches an exchange or a
+        bridge. This is a structural list, not a risk ranking, and it does not add different assets together.</p>
       <table class="rank">
         <thead><tr><th>Wallet</th><th>Hops</th><th>What it did</th></tr></thead>
         <tbody>${candidates

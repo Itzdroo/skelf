@@ -202,7 +202,7 @@ def exit_hop_highlight(
         lead = (
             f"The first asset out left the traced wallet to {hop.address} at block {hop.block_number} "
             f"({hop.amount:g} {coin}). It is one unit of a non-fungible token, not a sum of money. "
-            "The value list below is in value order, with hops counted from the traced wallet"
+            "The list below is nearest first, with hops counted from the traced wallet"
         )
     elif totals and totals["largest"]:
         # The hop is the structural fact; the number beside it is the largest
@@ -230,12 +230,12 @@ def exit_hop_highlight(
                 else ""
             )
             + f".{busiest} "
-            "The value list below is in value order, with hops counted from the traced wallet"
+            "The list below is nearest first, with hops counted from the traced wallet"
         )
     else:
         lead = (
             f"Funds first left the traced wallet to {hop.address} at block {hop.block_number} "
-            f"({hop.amount:g} {coin}). The value list below is in value order, "
+            f"({hop.amount:g} {coin}). The list below is nearest first, "
             "with hops counted from the traced wallet"
         )
     return f"{lead}, {where}" if ranking_available else f"{lead}. {where}"
