@@ -3664,7 +3664,10 @@ function buildReportHtml(payload) {
                 ? `${row.history_source}${row.history_fallback_from ? ` (fallback from ${row.history_fallback_from})` : ""}`
                 : "\u2014",
             )}</td>
-            <td class="why">${why}</td>
+          </tr>
+          <tr class="why-row">
+            <td></td>
+            <td colspan="5" class="why"><span class="why-label">What moved the score (log-odds)</span> ${why}</td>
           </tr>`;
         })
         .join("")
@@ -3747,7 +3750,7 @@ function buildReportHtml(payload) {
 
   const rankingSection = rankingAvailable
     ? `<table class="rank ranking">
-      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band (order only)</th><th>Transfers scored</th><th>History</th><th>What moved the score (log-odds)</th></tr></thead>
+      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band (order only)</th><th>Transfers scored</th><th>History</th></tr></thead>
       <tbody>${rankingRows}</tbody>
     </table>${bandNote}${transfersFoot}${driverFoot}${tieFoot}${thinNote}${provisionalNote}`
     : `<p class="muted">${escapeHtml(
@@ -3922,7 +3925,22 @@ function buildReportHtml(payload) {
       .why { color: #6f6a5f; }
       /* A four-decimal score and the line that says two rows print the same one
          need room of their own; at the natural column width the note wraps. */
-      .ranking th:nth-child(3), .ranking td:nth-child(3) { width: 96px; }
+      /* The narrow columns were collapsing to whatever the address left them:
+         Band measured 41px and wrapped "ranked higher" onto two lines, Transfers
+         scored 33px. Fixed layout with a width per column, and the column that
+         made the table worth reading is no longer a column at all - the
+         contributions run the full page width under their row, where a sentence
+         belongs, instead of wrapping into four lines in 209px. */
+      table.rank.ranking { table-layout: fixed; }
+      .ranking th:nth-child(1), .ranking td:nth-child(1) { width: 26px; }
+      .ranking th:nth-child(2), .ranking td:nth-child(2) { width: 236px; }
+      .ranking th:nth-child(3), .ranking td:nth-child(3) { width: 92px; }
+      .ranking th:nth-child(4), .ranking td:nth-child(4) { width: 84px; }
+      .ranking th:nth-child(5), .ranking td:nth-child(5) { width: 64px; }
+      .ranking th:nth-child(6), .ranking td:nth-child(6) { width: 92px; }
+      .ranking .why-row td { border-bottom: 1px solid #e6e0d5; padding-top: 0; }
+      .ranking .why-label { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 8px;
+        letter-spacing: 0.14em; text-transform: uppercase; color: #6f6a5f; }
       /* The address column takes what it needs and no more, so the last column
          keeps a readable width. Without this the contributions wrapped into six
          narrow lines per row and the table stopped being scannable - the address

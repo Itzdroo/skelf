@@ -263,3 +263,71 @@ def test_the_download_finishes_a_stored_total_with_its_window(tmp_path: Path) ->
         "the download printed a stored total with no window"
     )
     assert "9 unique recipient addresses observed in the 5 of 6 blocks read." in printed
+
+
+def _draws(payload: dict, tmp_path: Path) -> list[dict]:
+    path = tmp_path / "payload.json"
+    path.write_text(json.dumps(payload))
+    out = subprocess.run(
+        ["node", str(PROBE), str(RENDERER), str(path)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return json.loads(out.stdout)
+
+
+def test_a_42_character_address_leaves_every_value_under_its_own_header(tmp_path: Path) -> None:
+    """Position, not text: a string check passes while the row is wrong.
+
+    A 42-character address is the widest value in this table and the only one
+    that varies - a checksummed address mixes wide capitals with narrow digits,
+    so a character count said a row fitted while the drawn row did not. The
+    wallet column was 190 wide once and an address overflowed it into the Assets
+    value, which then sat under the Transfers header. This asserts where each
+    value lands, and that the address is printed whole rather than truncated.
+    """
+
+    payload = json.loads(PAYLOAD.read_text())
+    rows = payload["report"]["ranked_dispersal_candidates"]
+    rows[0]["address"] = "0x" + "A1b2C3d4E5f6" * 3 + "aBcDeF12"
+    rows[1]["address"] = "0x" + "1" * 40
+    payload["report"]["ranked_dispersal_candidates"] = rows
+
+    draws = _draws(payload, tmp_path)
+    headers = {draw["text"]: draw["x"] for draw in draws if draw["text"] in ("#", "Wallet", "Assets", "Transfers", "Hops")}
+    assert set(headers) == {"#", "Wallet", "Assets", "Transfers", "Hops"}
+
+    header_y = max(headers_row["y"] for headers_row in draws if headers_row["text"] == "Wallet")
+    edges = [
+        (headers["#"], headers["Wallet"]),
+        (headers["Wallet"], headers["Assets"]),
+        (headers["Assets"], headers["Transfers"]),
+        (headers["Transfers"], headers["Hops"]),
+    ]
+    # Only the triage rows: other tables and the prose in this document also
+    # start at the wallet column's left edge, and a paragraph is meant to span
+    # the page. A triage row is one with its number drawn under the # header.
+    row_ys = {
+        round(draw["y"], 2)
+        for draw in draws
+        if draw["y"] < header_y and abs(draw["x"] - headers["#"]) < 0.5 and draw["text"].isdigit()
+    }
+    assert row_ys, "no triage rows found"
+    checked = 0
+    for draw in draws:
+        if round(draw["y"], 2) not in row_ys:
+            continue
+        for left, right in edges:
+            if abs(draw["x"] - left) < 0.5:
+                checked += 1
+                assert draw["x"] + draw["width"] <= right + 0.5, (
+                    f"{draw['text'][:24]!r} runs {draw['x'] + draw['width'] - right:.1f}pt past its column "
+                    f"into the next one"
+                )
+    assert checked >= 8, "the value cells were not found"
+
+    for address in (rows[0]["address"], rows[1]["address"]):
+        printed = [draw["text"] for draw in draws if draw["text"].startswith(address[:12])]
+        assert printed, f"{address} was not printed"
+        assert all(text == address for text in printed), f"a 42-character address was truncated: {printed}"
