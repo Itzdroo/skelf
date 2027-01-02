@@ -808,8 +808,37 @@ function hideSaveCaseOffer() {
 // above it still said value order. The one-band caveat is composed the same way.
 const ORDERING_SENTENCE =
   "listed nearest first, by hops from the traced wallet and then by how many assets each wallet moved";
-function copyForRender(line, candidateCount) {
+function copyForRender(line, candidateCount, coverage) {
   let text = String(line || "");
+  // A total is a claim about what was read, so a stored total with no window is
+  // finished here from the payload's coverage, on the same rule the server
+  // writes: the count and the qualifier come from one object, so a case saved by
+  // an older build cannot print "9 unique recipient addresses observed" as
+  // though it had read the chain. A line the server already qualified does not
+  // match, so nothing is said twice and the two surfaces cannot drift. Both
+  // helpers live inside this function because the case-file build extracts
+  // renderer functions by name, and a module-level const is out of its scope -
+  // which is how the sample PDF failed to build the first time.
+  const unqualifiedTotal = /^(\d+) unique recipient address(?:es)? observed\.?$/i;
+  const qualifierForCoverage = (cover) => {
+    if (!cover) return "";
+    const read = Number(cover.blocks_read_for_tokens) || 0;
+    const requested = Number(cover.blocks_requested) || 0;
+    if (!read) return "";
+    // The block range is not printed here: the payload carries no block numbers
+    // of its own, and a range guessed from stored text is the kind of hand-typed
+    // figure this file exists to avoid. The coverage block carries it.
+    if (requested && read < requested) return `in the ${read} of ${requested} blocks read`;
+    return `in the ${read} block${read === 1 ? "" : "s"} read`;
+  };
+  const total = unqualifiedTotal.exec(text.trim());
+  if (total) {
+    const qualifier = qualifierForCoverage(coverage);
+    if (qualifier) {
+      const count = Number(total[1]);
+      text = `${count} unique recipient address${count === 1 ? "" : "es"} observed ${qualifier}.`;
+    }
+  }
   // Every wording an older build wrote for this claim, with the sentence that
   // replaced it. Actions and highlights both print stored text, so both are
   // derived here: a saved case argued with itself in two places at once - the
@@ -1712,7 +1741,7 @@ function renderReport(payload) {
   const mergedForCount = mergeCandidates(report.ranked_dispersal_candidates).rows.length;
   const highlights = document.createElement("div");
   highlights.className = "report-lines";
-  highlights.replaceChildren(...(report.highlights || []).map((line) => copyForRender(line, mergedForCount)).map((line) => {
+  highlights.replaceChildren(...(report.highlights || []).map((line) => copyForRender(line, mergedForCount, payload.coverage)).map((line) => {
     const item = document.createElement("p");
     item.textContent = line;
     return item;
@@ -3964,7 +3993,7 @@ function buildReportHtml(payload) {
     <div class="metrics">${metricCells}</div>
 
     <h2>Highlights</h2>
-    ${list((report.highlights || []).map((line) => copyForRender(line, candidates.length)), "No highlights recorded.")}
+    ${list((report.highlights || []).map((line) => copyForRender(line, candidates.length, payload.coverage)), "No highlights recorded.")}
 
     <h2>Recommended actions</h2>
     ${list(actionsWithBandNote, "No recommended actions recorded.")}
