@@ -2,6 +2,8 @@
 
 Measured 31 December 2026 against the shipped pipeline. Twelve cases, ten run, two kept with their refusal. One thing is scored per case: the rank of the wallet a public account names, inside the order Skelf produced for the same wallet and block window. Nothing is averaged, and every miss is in the table.
 
+**How these ran, stated before the table because it bounds what it shows.** Nine of the ten needed the instance limits raised by flag, which is the only way to read a real theft window; one of them, cream, is a five-block window and runs inside the demo's own cap. The deployment's `MAX_BLOCK_RANGE` is 5 blocks (the code default is 400) and it cuts a request only when the request is wider than the cap, so cream's five blocks are not cut and the other nine are refused before they start. **None of the other nine can be reproduced on skelf.onrender.com as it is deployed today.** The flags are listed under "How to reproduce"; the model, the depth and the widening budget were not raised.
+
 ## The table
 
 | Case | Shape | Window | Ran as the demo is shipped? | Where the published wallet appeared | Wallets ranked | Source |
@@ -107,7 +109,7 @@ That points at a product decision rather than a model one: run the theft window 
 - **The windows are published windows, not chosen ones.** Four were extended or sliced by whoever set the benchmark before any run (Bybit +278 blocks, Nomad a 50-block slice of 750, Penpie sized from the attacker's on-chain activity, Curve the drain block plus 100). None was adjusted after seeing a rank.
 - **No case here was trained on.** The model's positive class is the ScamSniffer blacklist; no scored wallet in this benchmark appears in it. That keeps the test clean, and it also means these are out-of-distribution wallets, which is the harder test and the fairer one.
 - **The providers are not the deployment's.** Token logs came from public archive RPC endpoints (Tenderly's public gateway, drpc), and history and native reads fell back to Routescan's Etherscan-compatible API, because eth.blockscout.com answers this host with a Cloudflare challenge. The deployment reads Blockscout first. The model card already records that a different history provider keeps ranking quality but changes which wallets make the top five, so a provider-level difference is possible on the two cases that produced a ranking.
-- **Every case is refused by the demo as shipped.** The 5-block range cap stops all ten before they start, so none of these results can be reproduced on skelf.onrender.com today.
+- **Nine of the ten are refused by the demo as shipped.** The deployment's `MAX_BLOCK_RANGE` is 5 blocks (the code default is 400), so it stops every window here except cream's, which is five blocks and therefore inside the cap - cream is the one row marked "yes" in the column above. The other nine ran only with the instance limits raised by flag, so a reviewer cannot reproduce them on skelf.onrender.com today. This is a deployment limit, not a property of the method.
 
 ## How to reproduce
 
