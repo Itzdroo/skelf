@@ -114,3 +114,31 @@ def test_a_saved_case_replays_the_window_it_ran_on(tmp_path: Path) -> None:
     assert result["form"]["from"] == str(payload["metadata"]["from_block"])
     assert resolved_to in result["statusText"]
     assert "window it was traced on" in result["statusText"]
+
+
+def test_a_saved_case_total_gets_its_window_from_its_own_coverage(tmp_path: Path) -> None:
+    """A case saved before the sentence carried a window still prints one.
+
+    The ordering claim was derived at render time because a stored payload kept
+    arguing with the page. The recipient total is the same shape of defect and
+    worse, because the total is the number a buyer repeats: every case saved
+    before the server wrote a qualifier carries a total with no window at all.
+    The page finishes it from the payload's own coverage, so the window is the
+    coverage object's numbers and the evidence is not rewritten.
+    """
+
+    payload = json.loads(ETH.read_text())
+    payload["coverage"]["blocks_read_for_tokens"] = 5
+    payload["coverage"]["blocks_requested"] = 6
+    payload["report"]["highlights"] = ["9 unique recipient addresses observed."] + list(
+        payload["report"].get("highlights") or []
+    )
+    path = tmp_path / "stale.json"
+    path.write_text(json.dumps(payload))
+
+    result = render(path)
+    assert result["threw"] is None, f"the page renderer threw: {result.get('message')}"
+    assert "9 unique recipient addresses observed." not in result["panelText"], (
+        "a stored total printed with no window on the page"
+    )
+    assert "9 unique recipient addresses observed in the 5 of 6 blocks read." in result["panelText"]
