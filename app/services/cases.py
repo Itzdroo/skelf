@@ -115,7 +115,7 @@ class CaseStore:
                 analysis_profile=row[4],
                 created_at=row[5],
                 notes=row[6] or None,
-                verdict=_verdict_of(row[7] if len(row) > 7 else ""),
+                outcome=_outcome_of(row[7] if len(row) > 7 else ""),
             )
             for row in rows
         ]
@@ -144,7 +144,6 @@ class CaseStore:
             request=AnalyzeRequest.model_validate_json(row[7]),
             payload=SankeyPayload.model_validate_json(row[8]),
             outcome=_outcome_of(row[9] if len(row) > 9 else ""),
-            verdict=_verdict_of(row[9] if len(row) > 9 else ""),
         )
 
     def record_outcome(self, case_id: str, owner_email: str, outcome: CaseOutcome) -> CaseOutcome | None:

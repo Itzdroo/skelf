@@ -858,18 +858,24 @@ class CaseSummary(BaseModel):
     analysis_profile: AnalysisProfile
     created_at: int = Field(ge=0)
     notes: str | None = None
-    # What the investigator concluded, when they have. The list shows it so a
-    # judgement that was recorded is visible without opening the case.
-    verdict: str | None = None
+    # What the investigator concluded, when they have. The list carries the whole
+    # outcome, not a copy of its verdict: the two used to be separate fields, and
+    # they disagreed for an evening - the list said solved while the record a
+    # reader opened said null. The verdict below is read off this object, so there
+    # is one judgement and the list cannot report a different one from the case.
+    outcome: "CaseOutcome | None" = None
+
+    @computed_field
+    @property
+    def verdict(self) -> str | None:
+        """The verdict the stored outcome carries, or None when none was recorded."""
+
+        return self.outcome.verdict if self.outcome is not None else None
 
 
 class CaseRecord(CaseSummary):
     request: AnalyzeRequest
     payload: SankeyPayload
-    #: The investigator's judgement, when they have recorded one. The list carries
-    #: the verdict and this carries the whole thing, and they disagreed for an
-    #: evening: the list said solved while the record a reader opens said null.
-    outcome: CaseOutcome | None = None
 
 class TimelineEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")

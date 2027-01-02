@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from app.models.schemas import AnalyzeRequest, CaseOutcome, SankeyPayload
+from app.models.schemas import AnalyzeRequest, CaseOutcome, CaseSummary, SankeyPayload
 from app.services.cases import CaseStore
 
 SAMPLE = Path(__file__).resolve().parents[1] / "app" / "data" / "sample_case.json"
@@ -119,3 +119,48 @@ def test_the_record_and_the_list_agree_about_the_outcome(tmp_path) -> None:
     assert record.outcome.attacker_wallets == ["TLz7tV8B4hAwYZ54ES1HQfRrdi8SFfxbA1"]
     assert record.outcome.cleared_wallets == ["0xabc"]
     assert record.outcome.notes == "native TRX leg, two payments"
+
+
+def test_the_list_carries_the_outcome_itself_not_a_copy_of_its_verdict(tmp_path) -> None:
+    """A verdict with no outcome object behind it is a second, drifting copy.
+
+    The list used to carry `verdict` as its own field, filled from the stored
+    outcome at read time, while the record carried the whole outcome. Two fields
+    holding one judgement disagreed for an evening. The verdict is now read off
+    the outcome the list carries, so a reader of the list sees the wallets the
+    investigator named, not only the word, and there is nothing left to drift.
+    """
+
+    db = tmp_path / "cases.sqlite3"
+    payload = SankeyPayload.model_validate(json.loads(SAMPLE.read_text()))
+    store = CaseStore(db)
+    created = store.create(name="Phemex", request=_request(), payload=payload, owner_email="alice@example.com")
+    store.record_outcome(
+        created.case_id,
+        "alice@example.com",
+        CaseOutcome(verdict="solved", attacker_wallets=["TLz7tV8B4hAwYZ54ES1HQfRrdi8SFfxbA1"], cleared_wallets=[]),
+    )
+
+    listed = store.list("alice@example.com")[0]
+    assert listed.outcome is not None, "the list dropped the outcome and kept only the word"
+    assert listed.outcome.attacker_wallets == ["TLz7tV8B4hAwYZ54ES1HQfRrdi8SFfxbA1"]
+    assert listed.verdict == listed.outcome.verdict
+
+    body = json.loads(listed.model_dump_json())
+    assert body["outcome"]["verdict"] == "solved"
+    assert body["verdict"] == "solved"
+
+
+def test_a_case_with_no_outcome_reports_no_verdict() -> None:
+    """The verdict is derived, so it cannot be set independently of the outcome."""
+
+    summary = CaseSummary(
+        case_id="c1",
+        name="unnamed",
+        chain="ethereum",
+        target="0xabc",
+        analysis_profile="incident_response",
+        created_at=0,
+    )
+    assert summary.outcome is None
+    assert summary.verdict is None
