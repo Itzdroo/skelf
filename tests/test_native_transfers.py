@@ -892,3 +892,4 @@ def test_a_refused_native_read_does_not_deny_the_transfers_it_found() -> None:
 
     quiet_both = native_warning(status=HISTORY_COMPLETE, raw_logs=0, requested_from=1, native_to=5)
     assert "No token transfers and no native ETH movements" in quiet_both
+
