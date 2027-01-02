@@ -377,4 +377,4 @@ def test_a_refused_lookup_says_so_rather_than_pretending(monkeypatch) -> None:
     logs = client._transfers_in_window(VICTIM, 88_681_900, 88_682_000)
     assert logs and logs[0]["blockNumber"] == 88_681_929
     warnings = client.take_warnings()
-    assert any("could not have their block confirmed" in warning for warning in warnings), warnings
+    assert any("derived from the timestamp" in warning for warning in warnings), warnings

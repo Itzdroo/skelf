@@ -128,6 +128,11 @@ class Settings(BaseModel):
     # Measured on the Euler exploiter's window: 110 blocks, thirteen transactions
     # against the root, no transfer log, 88,752 ETH out.
     native_transfers_enabled: bool = True
+    # TRC-20 rows carry a timestamp, not a block, and deriving it is a few
+    # blocks out when the slot grid drifts. Each block is a chain lookup, so
+    # the rows that get printed are read exactly and the rest are derived.
+    tron_block_lookups: int = Field(default=25, ge=0, le=400)
+    tron_block_lookups_by_value: int = Field(default=10, ge=0, le=400)
     # A window that moved tokens as well as the chain's own coin hides the coin
     # leg entirely: Bybit lost 401,346 ETH beside 90,375 stETH, the token read
     # found the stETH, and 78% of the value never appeared. Reading the traced

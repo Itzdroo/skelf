@@ -153,6 +153,7 @@ class TronClient:
         # block_for_transaction for why a derived number was not good enough.
         self._tx_block_cache: dict[str, int] = {}
         self._tx_block_failures = 0
+        self._tx_block_deferred = 0
         self._grid_checked = False
         self.warnings: list[str] = []
         self.truncations: list[Truncation] = []
@@ -422,6 +423,20 @@ class TronClient:
         rows = self._fetch_trc20(address, min_timestamp, max_timestamp)
         offsets = self._window_offsets(from_block, min_timestamp, to_block, max_timestamp)
         logs: list[dict[str, Any]] = []
+        # Reading every row's block from the chain is one call per transfer, and
+        # TronGrid throttles on credits: a 200-block window on a busy wallet came
+        # back 429 with the lookup on every row. The rows that get printed are the
+        # first ones out and the largest ones, so those are resolved exactly and
+        # the rest keep the derived number, which the warning at the end names.
+        first_by_time = sorted(rows, key=lambda row: int(row.get("block_timestamp", 0)))
+        by_value = sorted(rows, key=lambda row: _row_value(row), reverse=True)
+        resolve: set[str] = set()
+        for row in first_by_time[: self.settings.tron_block_lookups]:
+            resolve.add(str(row.get("transaction_id") or row.get("transactionHash") or ""))
+        for row in by_value[: self.settings.tron_block_lookups_by_value]:
+            resolve.add(str(row.get("transaction_id") or row.get("transactionHash") or ""))
+        resolve.discard("")
+        self._tx_block_deferred += max(0, len(rows) - len(resolve))
         for row in rows:
             timestamp = int(row["block_timestamp"])
             # TronGrid filters on the timestamps that were asked for; this is
@@ -432,7 +447,7 @@ class TronClient:
             if timestamp < min_timestamp or timestamp > max_timestamp:
                 continue
             tx_hash = str(row.get("transaction_id") or row.get("transactionHash") or "")
-            resolved = self.block_for_transaction(tx_hash)
+            resolved = self.block_for_transaction(tx_hash) if tx_hash in resolve else None
             # The derived number is kept only as the label for a row whose block
             # the chain would not confirm, and the trace says how many of those
             # there were rather than letting them read as read.
@@ -487,13 +502,16 @@ class TronClient:
         """Warnings collected during a trace, handed to the caller once."""
 
         collected, self.warnings = self.warnings, []
-        if self._tx_block_failures:
+        unresolved = self._tx_block_failures + self._tx_block_deferred
+        if unresolved:
             collected.append(
-                f"{self._tx_block_failures} TRON transfer(s) could not have their block confirmed by the chain: "
-                "the block shown for those rows is derived from the timestamp and may be a few blocks out. "
-                "Every other block number in this report was read from the transaction itself."
+                f"{unresolved} TRON transfer(s) show a block derived from the timestamp rather than read from the "
+                "chain, so those may be a few blocks out: every transfer's block is a lookup, and TronGrid throttles "
+                "on the credits that costs, so the first rows out of the window and the largest ones are read "
+                "exactly and the rest are derived. The exit hop and the trail are read."
             )
             self._tx_block_failures = 0
+            self._tx_block_deferred = 0
         return collected
 
     def take_truncations(self) -> list[Truncation]:
