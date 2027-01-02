@@ -3630,6 +3630,21 @@ function buildReportHtml(payload) {
       scoreCounts.set(key, (scoreCounts.get(key) || 0) + 1);
     });
   }
+  // The bands the ranking produced, and whether they separate anything. A band
+  // stated beside every row and qualified in a paragraph further down the
+  // document is the same defect as a total with no window: a reader who stops at
+  // the table has read the band and not the thing that says it means nothing. So
+  // the qualification goes in the header of the column that states the band.
+  const rankingBands = ((ml && ml.ranking) || [])
+    .map((row) => String(row.band || "").trim().toLowerCase())
+    .filter(Boolean);
+  const oneBand = rankingBands.length >= 2 && new Set(rankingBands).size === 1 ? rankingBands[0] : "";
+  const bandHeader =
+    `Band (order only)` +
+    (oneBand
+      ? ` \u2014 all ${rankingBands.length} ranked wallets are in the ${oneBand} band, so this column does not separate them`
+      : "");
+
   const rankingRows = rankingAvailable
     ? ml.ranking
         .map((row) => {
@@ -3750,7 +3765,7 @@ function buildReportHtml(payload) {
 
   const rankingSection = rankingAvailable
     ? `<table class="rank ranking">
-      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>Band (order only)</th><th>Transfers scored</th><th>History</th></tr></thead>
+      <thead><tr><th>Rank</th><th>Wallet</th><th>Score</th><th>${bandHeader}</th><th>Transfers scored</th><th>History</th></tr></thead>
       <tbody>${rankingRows}</tbody>
     </table>${bandNote}${transfersFoot}${driverFoot}${tieFoot}${thinNote}${provisionalNote}`
     : `<p class="muted">${escapeHtml(
@@ -3845,19 +3860,17 @@ function buildReportHtml(payload) {
   // A payload captured before that shipped does not carry it, so the document
   // composes the same sentence from the same bands rather than printing a
   // ranking whose band column separates nothing without saying so.
-  const rankingBands = ((ml && ml.ranking) || [])
-    .map((row) => String(row.band || "").trim().toLowerCase())
-    .filter(Boolean);
   const oneBandSentence =
-    rankingBands.length >= 2 && new Set(rankingBands).size === 1
-      ? `All ${rankingBands.length} ranked wallets in this case are in the ${rankingBands[0]} band, so the band does not separate them: read the findings first.`
+    oneBand
+      ? `All ${rankingBands.length} ranked wallets in this case are in the ${oneBand} band, so the band does not separate them: read the findings first.`
       : "";
   const actionsWithBandNote = (report.recommended_actions || []).map((line) =>
     copyForRender(line, candidates.length, payload.coverage),
   );
-  if (oneBandSentence && !actionsWithBandNote.some((line) => line.includes("the band does not separate them"))) {
-    actionsWithBandNote.push(oneBandSentence);
-  }
+  // Not pushed into the actions any more: the column header states the band and
+  // carries the qualification in the same line, so repeating it at the foot of
+  // the document is a second copy of one fact - the thing this file keeps
+  // removing. oneBandSentence stays for the payloads that already carry it.
 
   const roles = (report.protocol_roles || []).map(
     (role) =>
