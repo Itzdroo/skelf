@@ -83,11 +83,19 @@ def where_the_ranked_wallets_sit(
     if not match:
         return note
 
-    index_of = {str(node.get("id", "")).lower(): position for position, node in enumerate(nodes)}
+    # The payload's nodes and links arrive as models on a live run and as dicts
+    # when a stored payload is read back, so both shapes are read here. A dict-only
+    # reader raised AttributeError on every live analysis.
+    def field(obj, name, default=None):
+        if isinstance(obj, dict):
+            return obj.get(name, default)
+        return getattr(obj, name, default)
+
+    index_of = {str(field(node, "id", "")).lower(): position for position, node in enumerate(nodes)}
     incoming: dict[int, list[int]] = {}
     for link in links:
-        incoming.setdefault(int(link.get("target", -1)), []).append(int(link.get("source", -1)))
-    ids = [str(node.get("id", "")).lower() for node in nodes]
+        incoming.setdefault(int(field(link, "target", -1)), []).append(int(field(link, "source", -1)))
+    ids = [str(field(node, "id", "")).lower() for node in nodes]
     root_key = str(root).lower()
     hop_key = str(exit_hop).lower()
 

@@ -83,3 +83,34 @@ def test_the_documented_payload_no_longer_claims_they_are_all_downstream() -> No
     # The count is the graph's, and the sentence says so rather than implying the
     # payload knows about every payment.
     assert "The graph shows" in line
+
+
+def test_the_note_reader_accepts_the_models_a_live_run_carries() -> None:
+    """A live payload's nodes and links are models, not dicts.
+
+    The first version of this read them with .get() and every live analysis
+    answered 500 "the analysis stopped unexpectedly" - a defect the dict-shaped
+    fixture could not see, because the fixture is what a stored payload looks like.
+    """
+
+    from app.models.schemas import GraphLink, GraphNode
+
+    nodes = [
+        GraphNode(id="root", label="root", kind="wallet"),
+        GraphNode(id="hop", label="hop", kind="wallet"),
+        GraphNode(id="0xa", label="a", kind="wallet"),
+        GraphNode(id="tx:1", label="tx", kind="transaction"),
+    ]
+    links = [
+        GraphLink(source=0, target=3, kind="wallet_to_transaction", value=1.0, tx_hash="0x1", token="AAA"),
+        GraphLink(source=3, target=2, kind="transaction_to_wallet", value=1.0, tx_hash="0x1", token="AAA"),
+    ]
+    line = where_the_ranked_wallets_sit(
+        NOTE,
+        nodes=nodes,
+        links=links,
+        root="root",
+        exit_hop="hop",
+        ranking=[SimpleNamespace(address="0xa")],
+    )
+    assert "paid by the traced wallet directly" in line
