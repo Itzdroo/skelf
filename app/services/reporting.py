@@ -83,6 +83,24 @@ from app.models.schemas import (
 from app.services.plain_text import agree, count
 
 
+def _amount_text(amount: float) -> str:
+    """An amount, at four decimals unless that would print a movement as nothing.
+
+    Row 5 of a saved case read "0.0000 ETH received" for a transfer that moved
+    value: it counted as an asset and as a transfer, and the figure beside them
+    said zero. Below a hundredth of a unit the figure keeps six significant
+    digits instead, which shows that something moved without claiming a
+    precision the read does not have.
+    """
+
+    if amount and abs(amount) < 0.0001:
+        # No exponent: "4e-05" is not an amount a reader checks at a glance, and
+        # the rest of this module avoids it for the same reason.
+        text = f"{amount:.10f}".rstrip("0")
+        return text if not text.endswith(".") else f"{text}0"
+    return f"{amount:,.4f}"
+
+
 def _asset_phrase(totals: dict[tuple[str, str], float], counts: dict[tuple[str, str], int]) -> str:
     """One wallet's movements, named per asset rather than summed into one figure.
 
@@ -99,7 +117,7 @@ def _asset_phrase(totals: dict[tuple[str, str], float], counts: dict[tuple[str, 
             units = counts.get((symbol, standard), 0)
             parts.append(f"{units} {symbol} (ERC-721 units)")
         else:
-            parts.append(f"{amount:,.4f} {symbol}")
+            parts.append(f"{_amount_text(amount)} {symbol}")
     return " and ".join(parts)
 
 

@@ -223,7 +223,12 @@ def exit_hop_highlight(
         lead = (
             f"Funds first left the traced wallet for {hop.address} at block {hop.block_number}. Inside "
             f"this window that destination received {_asset_total(amount)} {symbol} from the traced wallet, "
-            f"the largest amount that left for it{tail}. Amounts are in each asset's own units"
+            # "the largest amount that left for it" named no measure, so a reader
+            # took the exit hop card's 53 ETH as the size of the hop and then read
+            # that the largest amount was 1.5 million PEPE - two numbers that
+            # measure different things, printed a few lines apart.
+            f"the largest amount that left for it, counted in {symbol}'s own units{tail}. "
+            "Amounts are in each asset's own units"
             + (
                 f"; {symbol} here is the chain's own coin rather than a token"
                 if native and symbol == hop.token_symbol
