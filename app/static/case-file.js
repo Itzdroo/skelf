@@ -35,7 +35,7 @@
     return String(Number(number.toPrecision(6)));
   }
 
-  async function build(payload, options) {
+  async function build(payload, options = {}) {
     const { PDFDocument, StandardFonts, rgb } = global.PDFLib;
     const doc = await PDFDocument.create();
     const body = await doc.embedFont(StandardFonts.Helvetica);
@@ -147,7 +147,9 @@
       }
     }
 
-    const actions = report.recommended_actions || [];
+    // The sentences describing an order are handed in, already derived from
+    // this list: a stored payload from an older build carries the old claim.
+    const actions = options.actions || report.recommended_actions || [];
     if (actions.length) {
       heading("Recommended actions");
       for (const action of actions) text(`- ${action}`, { indent: 8 });

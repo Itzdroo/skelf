@@ -770,6 +770,25 @@ function hideSaveCaseOffer() {
   if (offer) offer.hidden = true;
 }
 
+// A sentence that describes the order of the dispersal list is derived from the
+// list here, at render time, and never read back from a payload an older build
+// wrote. A case saved before the ordering changed carries the old claim, and the
+// page then argued with itself: the paragraph said nearest first while the action
+// above it still said value order. The one-band caveat is composed the same way.
+const ORDERING_SENTENCE =
+  "listed nearest first, by hops from the traced wallet and then by how many assets each wallet moved";
+function actionForRender(line) {
+  const text = String(line || "");
+  if (!/dispersal candidate/i.test(text)) return text;
+  // Every wording an older build wrote for this sentence, newest first. The list
+  // is inside the function so the render harness can lift the function alone.
+  return [
+    /listed in value order, largest transfer first/gi,
+    /listed largest first by the amount of the token this case followed/gi,
+    /listed in value order/gi,
+  ].reduce((current, claim) => current.replace(claim, ORDERING_SENTENCE), text);
+}
+
 function renderPayload(payload) {
   renderStats(payload);
   renderMlRisk(payload.ml_risk, payload.metadata || {});
@@ -1615,7 +1634,7 @@ function renderReport(payload) {
 
   const actions = document.createElement("div");
   actions.className = "report-lines compact";
-  actions.replaceChildren(...(report.recommended_actions || []).map((line) => {
+  actions.replaceChildren(...(report.recommended_actions || []).map(actionForRender).map((line) => {
     const item = document.createElement("p");
     item.textContent = line;
     return item;
@@ -3700,7 +3719,7 @@ function buildReportHtml(payload) {
     rankingBands.length >= 2 && new Set(rankingBands).size === 1
       ? `All ${rankingBands.length} ranked wallets in this case are in the ${rankingBands[0]} band, so the band does not separate them: read the findings first.`
       : "";
-  const actionsWithBandNote = (report.recommended_actions || []).slice();
+  const actionsWithBandNote = (report.recommended_actions || []).map(actionForRender);
   if (oneBandSentence && !actionsWithBandNote.some((line) => line.includes("the band does not separate them"))) {
     actionsWithBandNote.push(oneBandSentence);
   }
@@ -3923,7 +3942,12 @@ function exportPdf(payload) {
     // The caveats are built once, from the payload, and passed to the exporter:
     // the PDF's "What this trace does not prove" section is the same list the page
     // shows, rather than a second lookup that can find nothing.
-    .then((build) => build(payload, { caveats: provenanceLines(payload) }))
+    .then((build) =>
+      build(payload, {
+        caveats: provenanceLines(payload),
+        actions: (payload.report?.recommended_actions || []).map(actionForRender),
+      }),
+    )
     .then((bytes) => {
       const blob = new Blob([bytes], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);

@@ -81,9 +81,11 @@ function extract(name) {
 const names = [
   "countText", "agreeText", "tokenText", "looksPlaceholderToken", "escapeHtml",
   "titleCase", "formatAmount", "shortAddress", "shortBuild", "dedupeFindings", "nativeMark",
-  "provenanceLines", "buildReportHtml",
+  "provenanceLines", "actionForRender", "buildReportHtml",
 ];
 const constants = src.match(/const PROVISIONAL_SENTENCE =\\n([\\s\\S]*?);\\n/);
+const ordering = src.match(/const ORDERING_SENTENCE =\\n([\\s\\S]*?);\\n/);
+if (!ordering) throw new Error("ORDERING_SENTENCE not found");
 if (!constants) throw new Error("PROVISIONAL_SENTENCE not found");
 
 // The copy module is loaded first and given a global to attach to, because the
@@ -95,7 +97,9 @@ new Function("window", fs.readFileSync(appPath.replace(/app\\.js$/, "copy.js"), 
 
 const body = names.map(extract).join("\\n\\n");
 const build = new Function(
-  `const PROVISIONAL_SENTENCE =\\n${constants[1]};\\n` + body + "\\nreturn { buildReportHtml };"
+  `const PROVISIONAL_SENTENCE =\\n${constants[1]};\\nconst ORDERING_SENTENCE =\\n${ordering[1]};\\n` +
+    body +
+    "\\nreturn { buildReportHtml };"
 )().buildReportHtml;
 
 fs.writeFileSync(outPath, build(payload));
@@ -146,20 +150,32 @@ def main() -> None:
         build_one(CASES[name]["payload"], CASES[name]["output"])
 
 
-def build_one(payload_path: Path, out_path: Path) -> None:
+def render_html(payload_path: Path, out_path: Path) -> None:
+    """Write the case file's HTML, rendered by the page's own renderer.
+
+    Needs only node. The tests use this to read what a payload actually prints
+    without paying for a Chrome run.
+    """
     payload = json.loads(payload_path.read_text())
-    metadata = payload.get("metadata", {})
-    if not metadata.get("target"):
+    if not payload.get("metadata", {}).get("target"):
         raise SystemExit(f"{payload_path} does not look like an analysis payload")
 
     with tempfile.TemporaryDirectory() as workdir:
         harness = Path(workdir) / "render.js"
         harness.write_text(HARNESS)
-        html_path = Path(workdir) / "case-file.html"
         subprocess.run(
-            [_node(), str(harness), str(APP_JS), str(payload_path), str(html_path)],
+            [_node(), str(harness), str(APP_JS), str(payload_path), str(out_path)],
             check=True,
         )
+
+
+def build_one(payload_path: Path, out_path: Path) -> None:
+    payload = json.loads(payload_path.read_text())
+    metadata = payload.get("metadata", {})
+
+    with tempfile.TemporaryDirectory() as workdir:
+        html_path = Path(workdir) / "case-file.html"
+        render_html(payload_path, html_path)
         subprocess.run(
             [
                 _chrome(),
@@ -172,6 +188,14 @@ def build_one(payload_path: Path, out_path: Path) -> None:
             check=True,
             capture_output=True,
         )
+
+    # Each revision is published under a pinned name because the assets are
+    # served immutable, and every older name carries the current bytes so a
+    # document that was wrong once does not stay wrong for whoever holds the old
+    # link. Copying here keeps the pinned names in step with a rebuild; the list
+    # is whatever revision files exist, so the two cannot drift.
+    for pinned in sorted(out_path.parent.glob(f"{out_path.stem}-v*.pdf")):
+        shutil.copyfile(out_path, pinned)
 
     size = out_path.stat().st_size
     if size < 20_000:
