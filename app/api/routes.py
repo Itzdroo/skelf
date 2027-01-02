@@ -983,6 +983,42 @@ async def _analyze_with_deadline(analyzer: FlowAnalyzer, request: AnalyzeRequest
     raise HTTPException(status_code=500, detail={"message": "The analysis stopped unexpectedly.", "details": {}})
 
 
+#: The internal sentence the log reader raises when a provider refuses a range.
+LOG_RANGE_REFUSAL_MARKER = "could not return transfer logs for this block range"
+
+
+def log_range_refusal_message(details: dict[str, Any] | None, request: Any) -> str:
+    """What a buyer reads when the provider will not serve the window.
+
+    Three things, in this order: what happened, whose limit it was, and the one
+    thing that fixes it. It must not read as though the address or the case is
+    wrong. And when this deployment chose the window - a trace that asked for the
+    latest block gets one built from the head of the chain - the sentence says so,
+    because telling someone to narrow a window they did not pick is a small
+    dishonesty and they will notice.
+
+    No number is offered as the provider's cap: it varies by provider and by
+    account, and a made-up threshold is the kind of figure a reader repeats.
+    """
+
+    details = details or {}
+    start = details.get("from_block")
+    end = details.get("to_block")
+    span = f"blocks {start} to {end}" if start is not None and end is not None else "that block range"
+    message = (
+        f"The chain data provider would not return transfer logs for {span}: it limits how many blocks one "
+        "request may cover, and this window is wider than that limit. Narrow the From and To blocks and run it "
+        "again. Nothing about the address or the case is wrong; the provider will not serve a range that wide "
+        "in one request."
+    )
+    if str(getattr(request, "to_block", "")) == "latest":
+        message += (
+            f" The window was not yours to choose: this trace asked for the latest block, and the app built "
+            f"{span} from the head of the chain."
+        )
+    return message
+
+
 async def _run_analysis(
     analyzer: FlowAnalyzer,
     request: AnalyzeRequest,
@@ -1080,7 +1116,10 @@ async def _run_analysis(
             headers={"Retry-After": "900"},
         ) from exc
     except AnalyzerError as exc:
-        raise HTTPException(status_code=exc.status_code, detail={"message": exc.message, "details": exc.details}) from exc
+        message = exc.message
+        if LOG_RANGE_REFUSAL_MARKER in message:
+            message = log_range_refusal_message(exc.details, request)
+        raise HTTPException(status_code=exc.status_code, detail={"message": message, "details": exc.details}) from exc
     finally:
         # The slot comes back here on every path: success, an error, a
         # cancellation. The process it guarded is already gone by now, because
