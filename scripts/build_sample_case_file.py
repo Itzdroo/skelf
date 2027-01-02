@@ -81,7 +81,7 @@ function extract(name) {
 const names = [
   "countText", "agreeText", "tokenText", "looksPlaceholderToken", "escapeHtml",
   "titleCase", "formatAmount", "shortAddress", "shortBuild", "dedupeFindings", "nativeMark",
-  "provenanceLines", "actionForRender", "buildReportHtml",
+  "provenanceLines", "copyForRender", "buildReportHtml",
 ];
 const constants = src.match(/const PROVISIONAL_SENTENCE =\\n([\\s\\S]*?);\\n/);
 const ordering = src.match(/const ORDERING_SENTENCE =\\n([\\s\\S]*?);\\n/);

@@ -21,8 +21,9 @@ PAYLOAD = ROOT / "app" / "data" / "sample_case.json"
 
 OLD_ACTION = (
     "5 dispersal candidates are listed in value order, largest transfer first. "
-    "Read the risk ranking first."
+    "Read the risk ranking first: value order and risk order answer different questions."
 )
+OLD_HIGHLIGHT = "The value list below is in value order, with hops counted from the traced wallet."
 
 
 def _builder():
@@ -45,6 +46,7 @@ def rendered(tmp_path_factory: pytest.TempPathFactory) -> tuple[str, str]:
         actions = list(payload["report"]["recommended_actions"])
         actions.insert(0, OLD_ACTION)
         payload["report"]["recommended_actions"] = actions
+        payload["report"]["highlights"] = [OLD_HIGHLIGHT] + list(payload["report"].get("highlights") or [])
         stale_payload = workdir / "stale.json"
         stale_payload.write_text(json.dumps(payload))
         stale = workdir / "stale.html"
@@ -85,7 +87,7 @@ function extract(name) {
 const m = src.match(/const ORDERING_SENTENCE =\n([\s\S]*?);\n/);
 if (!m) throw new Error("ORDERING_SENTENCE not found");
 const fn = new Function(
-  `const ORDERING_SENTENCE =\n${m[1]};\n` + extract("actionForRender") + "\nreturn actionForRender;"
+  `const ORDERING_SENTENCE =\n${m[1]};\n` + extract("copyForRender") + "\nreturn copyForRender;"
 )();
 process.stdout.write(fn(line));
 """

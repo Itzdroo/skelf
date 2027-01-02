@@ -777,16 +777,22 @@ function hideSaveCaseOffer() {
 // above it still said value order. The one-band caveat is composed the same way.
 const ORDERING_SENTENCE =
   "listed nearest first, by hops from the traced wallet and then by how many assets each wallet moved";
-function actionForRender(line) {
+function copyForRender(line) {
   const text = String(line || "");
-  if (!/dispersal candidate/i.test(text)) return text;
-  // Every wording an older build wrote for this sentence, newest first. The list
-  // is inside the function so the render harness can lift the function alone.
+  // Every wording an older build wrote for this claim, with the sentence that
+  // replaced it. Actions and highlights both print stored text, so both are
+  // derived here: a saved case argued with itself in two places at once - the
+  // action above the list and the highlight above the table.
   return [
-    /listed in value order, largest transfer first/gi,
-    /listed largest first by the amount of the token this case followed/gi,
-    /listed in value order/gi,
-  ].reduce((current, claim) => current.replace(claim, ORDERING_SENTENCE), text);
+    [/listed in value order, largest transfer first/gi, ORDERING_SENTENCE],
+    [/listed largest first by the amount of the token this case followed/gi, ORDERING_SENTENCE],
+    [/listed in value order/gi, ORDERING_SENTENCE],
+    [
+      /The value list below is in value order, with hops counted from the traced wallet\./gi,
+      "The list below is nearest first, with hops counted from the traced wallet.",
+    ],
+    [/value order and risk order answer different questions/gi, "this list and the risk ranking answer different questions"],
+  ].reduce((current, [claim, replacement]) => current.replace(claim, replacement), text);
 }
 
 function renderPayload(payload) {
@@ -1626,7 +1632,7 @@ function renderReport(payload) {
 
   const highlights = document.createElement("div");
   highlights.className = "report-lines";
-  highlights.replaceChildren(...(report.highlights || []).map((line) => {
+  highlights.replaceChildren(...(report.highlights || []).map(copyForRender).map((line) => {
     const item = document.createElement("p");
     item.textContent = line;
     return item;
@@ -1634,7 +1640,7 @@ function renderReport(payload) {
 
   const actions = document.createElement("div");
   actions.className = "report-lines compact";
-  actions.replaceChildren(...(report.recommended_actions || []).map(actionForRender).map((line) => {
+  actions.replaceChildren(...(report.recommended_actions || []).map(copyForRender).map((line) => {
     const item = document.createElement("p");
     item.textContent = line;
     return item;
@@ -3719,7 +3725,7 @@ function buildReportHtml(payload) {
     rankingBands.length >= 2 && new Set(rankingBands).size === 1
       ? `All ${rankingBands.length} ranked wallets in this case are in the ${rankingBands[0]} band, so the band does not separate them: read the findings first.`
       : "";
-  const actionsWithBandNote = (report.recommended_actions || []).map(actionForRender);
+  const actionsWithBandNote = (report.recommended_actions || []).map(copyForRender);
   if (oneBandSentence && !actionsWithBandNote.some((line) => line.includes("the band does not separate them"))) {
     actionsWithBandNote.push(oneBandSentence);
   }
@@ -3861,7 +3867,7 @@ function buildReportHtml(payload) {
     <div class="metrics">${metricCells}</div>
 
     <h2>Highlights</h2>
-    ${list(report.highlights, "No highlights recorded.")}
+    ${list((report.highlights || []).map(copyForRender), "No highlights recorded.")}
 
     <h2>Recommended actions</h2>
     ${list(actionsWithBandNote, "No recommended actions recorded.")}
@@ -3945,7 +3951,7 @@ function exportPdf(payload) {
     .then((build) =>
       build(payload, {
         caveats: provenanceLines(payload),
-        actions: (payload.report?.recommended_actions || []).map(actionForRender),
+        actions: (payload.report?.recommended_actions || []).map(copyForRender),
       }),
     )
     .then((bytes) => {

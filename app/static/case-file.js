@@ -29,6 +29,61 @@
     return lines;
   }
 
+  // A sentence that describes an order is derived from the list it describes,
+  // never read back from a payload an older build wrote. A saved case is a
+  // snapshot of the build that made it, and a snapshot carries claims that are
+  // no longer true - this document printed both orderings on one page, in the
+  // table header and again in the actions and highlights underneath it.
+  const ORDERING_SENTENCE =
+    "listed nearest first, by hops from the traced wallet and then by how many assets each wallet moved";
+  const OLD_CLAIMS = [
+    [/listed in value order, largest transfer first/gi, ORDERING_SENTENCE],
+    [/listed largest first by the amount of the token this case followed/gi, ORDERING_SENTENCE],
+    [/listed in value order/gi, ORDERING_SENTENCE],
+    [
+      /The value list below is in value order, with hops counted from the traced wallet\./gi,
+      "The list below is nearest first, with hops counted from the traced wallet.",
+    ],
+    [/value order and risk order answer different questions/gi, "this list and the risk ranking answer different questions"],
+  ];
+
+  function copyForRender(line) {
+    let rendered = String(line || "");
+    for (const [claim, replacement] of OLD_CLAIMS) rendered = rendered.replace(claim, replacement);
+    return rendered;
+  }
+
+  // The row's own counts, taken from the features the payload carries for every
+  // wallet it read, rather than from the two fields that were added to the row
+  // later. A payload written before those fields existed carries a zero in both,
+  // and printing the stored zero told a reader that a wallet which moved nine
+  // NFTs had moved nothing.
+  function countsFromFeatures(payload) {
+    const counts = new Map();
+    for (const feature of payload.wallet_features || []) {
+      const key = String(feature.address || "").toLowerCase();
+      if (!key) continue;
+      const row = counts.get(key) || { assets: new Set(), transfers: 0 };
+      row.assets.add(String(feature.contract_address || feature.token_symbol || key));
+      row.transfers += Number(feature.event_count || 0);
+      counts.set(key, row);
+    }
+    return counts;
+  }
+
+  // A cell that cannot overflow its column. The address is the one value here
+  // that varies in width - a checksummed address mixes wide capitals with narrow
+  // digits - and measuring is the only way to know: a character count let a
+  // 42-character address push the Assets value under the Transfers heading.
+  function fit(value, font, size, width) {
+    let rendered = String(value == null ? "" : value);
+    if (font.widthOfTextAtSize(rendered, size) <= width) return rendered;
+    while (rendered.length > 1 && font.widthOfTextAtSize(`${rendered}...`, size) > width) {
+      rendered = rendered.slice(0, -1);
+    }
+    return `${rendered}...`;
+  }
+
   function formatAmount(value) {
     const number = Number(value) || 0;
     if (number >= 1000) return number.toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -126,18 +181,26 @@
         x += column.width;
       }
       y -= 12;
+      const counted = countsFromFeatures(payload);
       for (const row of candidates) {
         space(16);
+        const own = counted.get(String(row.address || "").toLowerCase());
         const cells = [
           String(row.rank || ""),
           String(row.address || ""),
-          String(row.asset_count ?? ""),
-          String(row.transfer_count ?? ""),
+          String(own ? own.assets.size : row.asset_count ?? ""),
+          String(own ? own.transfers : row.transfer_count ?? ""),
           row.hops == null ? "" : String(row.hops),
         ];
         x = MARGIN;
         cells.forEach((cell, index) => {
-          page.drawText(cell.slice(0, 44), { x, y, size: SMALL, font: body, color: ink });
+          page.drawText(fit(cell, body, SMALL, columns[index].width - 6), {
+            x,
+            y,
+            size: SMALL,
+            font: body,
+            color: ink,
+          });
           x += columns[index].width;
         });
         y -= 13;
@@ -149,13 +212,13 @@
 
     // The sentences describing an order are handed in, already derived from
     // this list: a stored payload from an older build carries the old claim.
-    const actions = options.actions || report.recommended_actions || [];
+    const actions = (options.actions || report.recommended_actions || []).map(copyForRender);
     if (actions.length) {
       heading("Recommended actions");
       for (const action of actions) text(`- ${action}`, { indent: 8 });
     }
 
-    const highlights = report.highlights || [];
+    const highlights = (report.highlights || []).map(copyForRender);
     if (highlights.length) {
       heading("Highlights");
       for (const line of highlights) text(`- ${line}`, { indent: 8 });
