@@ -10,7 +10,7 @@ from app.services.reporting import (
 
 
 def test_the_pointer_is_replaced_when_the_case_scored_nothing() -> None:
-    action = f"4 dispersal candidates are listed in value order. {RANKING_POINTER}"
+    action = f"4 dispersal candidates are listed nearest first. {RANKING_POINTER}"
     (fixed,) = point_away_from_a_missing_ranking([action])
     assert CASE_NOT_RANKED_POINTER in fixed
     assert "Read the risk ranking first" not in fixed

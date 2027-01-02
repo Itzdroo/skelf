@@ -8,7 +8,7 @@ from typing import Any
 # scored on this case" while the actions above told the reader to read the risk
 # ranking first, which is the sort of contradiction a reader screenshots.
 RANKING_POINTER = (
-    "Read the risk ranking first: value order and risk order answer different questions, and the wallet "
+    "Read the risk ranking first: this list and the risk ranking answer different questions, and the wallet "
     "to open first is the top of the risk ranking, not the top of this list."
 )
 NO_RANKING_ON_CHAIN_POINTER = "On this chain the report ranks nothing, so read the rule findings and the exit hop."
@@ -580,12 +580,14 @@ class UseCaseReportBuilder:
                 pointer = MODEL_NOT_INSTALLED_POINTER
             actions.append(
                 f"{count(len(ranked_candidates), 'dispersal candidate')} "
-                # The list mixes assets, so "value order" has no single meaning
-                # across it: 500 of one token above 3 of another says nothing
-                # about which wallet matters. The order is by amount of the token
-                # this case followed, and the sentence says so.
-                f"{agree(len(ranked_candidates), 'is', 'are')} listed largest first by the amount of the token "
-                f"this case followed, so the order is not comparable across different assets."
+                # The list used to be in "value order", which was each wallet's
+                # inflow plus outflow summed across every asset - a sum of unlike
+                # units, printed under a heading that read as money. The order is
+                # now hops from the traced wallet, then how many assets the wallet
+                # moved, and the sentence says which.
+                f"{agree(len(ranked_candidates), 'is', 'are')} listed nearest first, by hops from the traced "
+                f"wallet and then by how many assets each wallet moved, so nothing here adds different assets "
+                f"together."
                 f"{top_up_str} {pointer}"
             )
         actions.append("Export the report payload before widening the block range.")

@@ -100,7 +100,7 @@ def test_the_recommended_action_follows_the_ranking() -> None:
     assert "On this chain the report ranks nothing, so read the rule findings and the exit hop." in plain_action
     # The list mixes assets, so the sentence names the token it is ordered by
     # instead of claiming a value order across different assets.
-    assert "largest first by the amount of the token" in plain_action
+    assert "nearest first" in plain_action
     assert "not comparable across different assets" in plain_action
 
 
@@ -144,7 +144,7 @@ def test_the_panel_does_not_open_with_a_ranking_label_when_there_is_none() -> No
 
 
 def test_the_candidate_list_is_not_called_ranked() -> None:
-    """The list is value order. Its tooltip called it a ranked list on every chain."""
+    """The list is nearest-first. Its tooltip called it a ranked list on every chain."""
 
     app = APP_JS.read_text()
     assert 'metric.title = "Click to toggle the candidate list";' in app

@@ -146,7 +146,7 @@ def test_the_recommended_action_does_not_call_the_value_list_a_ranking() -> None
     value_actions = [line for line in actions if "dispersal candidate" in line]
     assert value_actions, "the value list still has an action pointing at it"
     line = value_actions[0]
-    assert "value order" in line
+    assert "nearest first" in line
     assert "risk ranking" in line
     assert "ranked dispersal candidate" not in line
     # One sentence that names the order and one that says where to start reading.
