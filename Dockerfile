@@ -32,7 +32,7 @@ RUN python -m pip install --no-cache-dir --upgrade pip \
 # secrets and fails the build when the secret is missing (required=true).
 # Without the secret the build stops here rather than shipping a service that
 # cannot rank a case.
-ARG SKELF_ML_COMMIT="df54236addeccc4c2a23e7ada20efc9f00d587f1"
+ARG SKELF_ML_COMMIT="6e302d129ed9af8516c3c088d54882d604c4a1d0"
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*

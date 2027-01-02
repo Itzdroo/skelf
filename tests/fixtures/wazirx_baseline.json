@@ -94,7 +94,7 @@
     ]
   ],
   "highlights": [
-    "Funds first left the traced wallet for 0x04b21735E93Fa3f8df70e2Da89e6922616891a88 at block 20331573. Inside this window that destination received 4.10465 GNO from the traced wallet, the largest amount that left for it. Amounts are in each asset's own units. The value list below is in value order, with hops counted from the traced wallet, so it is not the same list as the risk ranking, which is the one that says which wallet to read first.",
+    "Funds first left the traced wallet for 0x04b21735E93Fa3f8df70e2Da89e6922616891a88 at block 20331573. Inside this window that destination received 4.10465 GNO from the traced wallet, the largest amount that left for it. Amounts are in each asset's own units. The list below is nearest first, with hops counted from the traced wallet, so it is not the same list as the risk ranking, which is the one that says which wallet to read first.",
     "1 unique recipient addresses observed.",
     "0 high-severity findings identified for escalation.",
     "Reconstructed exploit dispersal from the traced wallet, within block 20331573, around 0x27fD43BABfbe83a81d14665b1a6fB8030A60C9b4.",

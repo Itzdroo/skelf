@@ -98,10 +98,10 @@ def test_the_recommended_action_follows_the_ranking() -> None:
     plain_action = next(line for line in report(ranking_available=False).recommended_actions if "dispersal candidate" in line)
     assert "risk ranking" not in plain_action
     assert "On this chain the report ranks nothing, so read the rule findings and the exit hop." in plain_action
-    # The list mixes assets, so the sentence names the token it is ordered by
-    # instead of claiming a value order across different assets.
+    # The list is nearest first, and the sentence says so rather than claiming a
+    # value order across assets it cannot compare.
     assert "nearest first" in plain_action
-    assert "not comparable across different assets" in plain_action
+    assert "adds different assets together" in plain_action
 
 
 def test_no_report_text_on_a_chain_without_a_ranking_points_at_one() -> None:
