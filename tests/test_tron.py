@@ -378,3 +378,44 @@ def test_a_refused_lookup_says_so_rather_than_pretending(monkeypatch) -> None:
     assert logs and logs[0]["blockNumber"] == 88_681_929
     warnings = client.take_warnings()
     assert any("derived from the timestamp" in warning for warning in warnings), warnings
+
+
+def test_one_resolved_block_answers_every_row_in_that_slot(monkeypatch) -> None:
+    """A lookup per row is what cost the TRON trace thirty seconds.
+
+    Many transfers share a 3-second block. Once one row in a slot is resolved,
+    every other row with that timestamp is answered from it, so the trace pays for
+    blocks rather than for rows.
+    """
+
+    client = TronClient(Settings(), api_url="https://stub.invalid")
+    calls: list[str] = []
+
+    def fake_request(method, path, params=None, body=None, attempts=3):
+        if path == "/wallet/gettransactioninfobyid":
+            calls.append((body or {}).get("value", ""))
+            return {"blockNumber": 88_681_926}
+        if path.startswith("/v1/accounts/"):
+            return {"data": []}
+        raise AssertionError(path)
+
+    rows = [
+        {
+            "transaction_id": f"tx{index}",
+            "block_timestamp": 1_796_000_000_000,
+            "from": VICTIM,
+            "to": HOP,
+            "type": "Transfer",
+            "value": "1000000",
+            "token_info": {"address": USDT_CONTRACT, "symbol": "USDT", "decimals": 6},
+        }
+        for index in range(6)
+    ]
+    monkeypatch.setattr(client, "_request", fake_request)
+    monkeypatch.setattr(client, "timestamp_for_block", lambda block: 1_796_000_000_000)
+    monkeypatch.setattr(client, "_fetch_trc20", lambda address, lo, hi: rows)
+
+    logs = client._transfers_in_window(VICTIM, 88_681_900, 88_682_000)
+    assert len(logs) == 6
+    assert {log["blockNumber"] for log in logs} == {88_681_926}
+    assert len(calls) == 1, f"one block, one lookup, got {len(calls)}"

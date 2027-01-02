@@ -152,6 +152,10 @@ class TronClient:
         # transaction hash -> block number, asked of the chain. See
         # block_for_transaction for why a derived number was not good enough.
         self._tx_block_cache: dict[str, int] = {}
+        # timestamp -> block, learned from the rows that were resolved. TRON
+        # blocks are 3 seconds apart and many transfers share one, so this turns
+        # a lookup per row into a lookup per distinct block in the window.
+        self._timestamp_block_cache: dict[int, int] = {}
         self._tx_block_failures = 0
         self._tx_block_deferred = 0
         self._grid_checked = False
@@ -447,7 +451,11 @@ class TronClient:
             if timestamp < min_timestamp or timestamp > max_timestamp:
                 continue
             tx_hash = str(row.get("transaction_id") or row.get("transactionHash") or "")
-            resolved = self.block_for_transaction(tx_hash) if tx_hash in resolve else None
+            resolved = self._timestamp_block_cache.get(timestamp)
+            if resolved is None and tx_hash in resolve:
+                resolved = self.block_for_transaction(tx_hash)
+                if resolved is not None:
+                    self._timestamp_block_cache[timestamp] = resolved
             # The derived number is kept only as the label for a row whose block
             # the chain would not confirm, and the trace says how many of those
             # there were rather than letting them read as read.
