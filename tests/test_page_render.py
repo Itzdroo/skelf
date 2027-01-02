@@ -70,3 +70,47 @@ def test_the_page_counts_the_merged_list_and_says_why(tmp_path: Path) -> None:
     assert f"{len(rows) + 1} dispersal candidates" not in text
     assert "merged" in text.lower()
     assert f"the table prints {len(rows)}" in text
+
+
+def test_a_saved_case_replays_the_window_it_ran_on(tmp_path: Path) -> None:
+    """A case stored with to_block "latest" must not re-read the tip.
+
+    "latest" meant "whatever the tip is now" when somebody pressed go. Replaying
+    it reads a different window under the same case name - or a range the provider
+    refuses outright, which is what a buyer pressing re-trace actually got.
+    """
+
+    payload = json.loads(ETH.read_text())
+    record = {
+        "case_id": "case-probe",
+        "request": {
+            "target": payload["metadata"]["target"],
+            "from_block": payload["metadata"]["from_block"],
+            "to_block": "latest",
+            "max_depth": 2,
+            "chain": "ethereum",
+            "analysis_profile": "incident_response",
+        },
+        "payload": payload,
+    }
+    path = tmp_path / "record.json"
+    path.write_text(json.dumps(record))
+
+    try:
+        out = subprocess.run(
+            ["node", str(PROBE), str(APP), "", str(path)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError as error:
+        pytest.skip(f"this check needs node: {error}")
+    result = json.loads(out.stdout)
+
+    assert result["threw"] is None, f"opening a saved case threw: {result.get('message')}"
+    assert result["textCount"] > 10, "the saved case rendered no report"
+    resolved_to = str(payload["metadata"]["to_block"])
+    assert result["form"]["to"] == resolved_to, "a re-run would ask for the tip, not the case"
+    assert result["form"]["from"] == str(payload["metadata"]["from_block"])
+    assert resolved_to in result["statusText"]
+    assert "window it was traced on" in result["statusText"]

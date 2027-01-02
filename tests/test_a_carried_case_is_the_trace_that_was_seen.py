@@ -147,3 +147,32 @@ def test_a_payload_from_another_window_is_refused(app_and_store) -> None:
     )
     assert response.status_code == 422, response.text
     assert "different starting block" in response.json()["detail"]["message"]
+
+
+def test_the_stored_request_keeps_the_window_the_case_ran_on(app_and_store) -> None:
+    """A case asked for with to_block "latest" stores the window it actually read.
+
+    "latest" meant "whatever the tip is now" when somebody pressed go. Replaying
+    the request as written re-reads the tip - a different window under the same
+    case name - or, once the window is wide enough, a range the provider refuses
+    outright. The window that produced the trace is the case.
+    """
+
+    app, _store, _analyzer, empty_payload = app_and_store
+    seen = empty_payload.model_copy(deep=True)
+    seen.metadata.from_block = 16_905_890
+    seen.metadata.to_block = 16_905_894
+
+    response = _client(app).post(
+        "/api/cases",
+        json={
+            "name": "Aged request",
+            "request": {"target": ADDR, "from_block": 16_905_890, "to_block": "latest"},
+            "payload": seen.model_dump(mode="json"),
+        },
+    )
+    assert response.status_code == 201, response.text
+
+    stored = _client(app).get(f"/api/cases/{response.json()['case_id']}").json()
+    assert stored["request"]["to_block"] == 16_905_894
+    assert stored["request"]["from_block"] == 16_905_890

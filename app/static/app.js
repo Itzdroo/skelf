@@ -654,12 +654,42 @@ async function openCase(caseId) {
   const record = await response.json();
   state.payload = record.payload;
   state.lastRequest = record.request;
+  // A case stored with to_block "latest" keeps that word in its request, and
+  // replaying it re-reads whatever the tip is now - a different window under the
+  // same name, or a range the provider refuses outright. The window the case
+  // actually ran on is in its payload, so a re-run reads that one and the page
+  // says which before anyone presses go.
+  const resolved = record.payload && record.payload.metadata ? record.payload.metadata : {};
+  if (resolved.from_block != null && resolved.to_block != null) {
+    state.lastRequest = {
+      ...record.request,
+      from_block: resolved.from_block,
+      to_block: resolved.to_block,
+    };
+  }
   state.expanded.clear();
   state.pinned.clear();
   state.selected = null;
   state.transform = null;
   exportReportButton.disabled = false;
-  setStatus("Saved case");
+  // The form is what a re-run actually reads, so the resolved window goes into
+  // the fields and not only into state: a reader pressing Analyze then replays
+  // this case instead of asking the provider for whatever the tip is now.
+  if (resolved.from_block != null && resolved.to_block != null) {
+    const targetField = document.querySelector("#target");
+    const fromField = document.querySelector("#from-block");
+    const toField = document.querySelector("#to-block");
+    const depthField = document.querySelector("#max-depth");
+    if (targetField) targetField.value = String(state.lastRequest.target || "");
+    if (fromField) fromField.value = String(resolved.from_block);
+    if (toField) toField.value = String(resolved.to_block);
+    if (depthField && state.lastRequest.max_depth != null) depthField.value = String(state.lastRequest.max_depth);
+  }
+  setStatus(
+    resolved.from_block != null && resolved.to_block != null
+      ? `Saved case - a re-run reads blocks ${resolved.from_block}-${resolved.to_block}, the window it was traced on`
+      : "Saved case",
+  );
   setFormMessage("");
   renderPayload(record.payload);
   hideSaveCaseOffer();

@@ -1198,9 +1198,20 @@ async def create_case(
         if body.payload is not None
         else await _run_analysis(analyzer, body.request)
     )
+    # The stored request keeps the window the case actually ran on, not the one it
+    # was asked for. "latest" meant "whatever the tip is now" when somebody pressed
+    # go; the case that resulted has a real window, and replaying the request as
+    # written would read a different one and call it the same case - or, once the
+    # window is wide enough, be refused by the provider outright.
+    resolved_request = body.request.model_copy(
+        update={
+            "from_block": int(payload.metadata.from_block),
+            "to_block": int(payload.metadata.to_block),
+        }
+    )
     record = analyzer.cases.create(
         name=body.name,
-        request=body.request,
+        request=resolved_request,
         payload=payload,
         owner_email=str(account["email"]),
         owner_provider=str(account.get("provider") or ""),

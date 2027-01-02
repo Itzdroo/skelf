@@ -8,7 +8,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const [appPath, payloadPath] = process.argv.slice(2);
+const [appPath, payloadPath, caseRecordPath] = process.argv.slice(2);
 
 function makeElement(tag) {
   const element = {
@@ -72,8 +72,8 @@ function makeElement(tag) {
     },
     addEventListener() {},
     removeEventListener() {},
-    querySelector() {
-      return null;
+    querySelector(selector) {
+      return elementForId(String(selector));
     },
     querySelectorAll() {
       return [];
@@ -127,13 +127,29 @@ const document = {
   head: makeElement("head"),
 };
 
+// The page is handed one fetch implementation, so a saved-case probe swaps what
+// it returns rather than replacing a global the page already captured.
+let recordForFetch = null;
+function probeFetch() {
+  if (recordForFetch) {
+    const body = recordForFetch;
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => body,
+      text: async () => JSON.stringify(body),
+    });
+  }
+  return Promise.reject(new Error("no network in the render probe"));
+}
+
 const window = {
   addEventListener: () => {},
   removeEventListener: () => {},
   matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
   localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
   location: { search: "", href: "https://skelf.test/", pathname: "/", hash: "" },
-  fetch: () => Promise.reject(new Error("no network in the render probe")),
+  fetch: probeFetch,
   setTimeout: (fn) => 0,
   clearTimeout: () => {},
   requestAnimationFrame: () => 0,
@@ -146,6 +162,33 @@ const window = {
   devicePixelRatio: 1,
 };
 
+// d3 draws the graph and has nothing to do with the report block. A permissive
+// proxy satisfies the builder's calls so a saved case can be opened and read;
+// nothing here asserts anything about the picture.
+const chainable = new Proxy(function () {}, {
+  get: (target, prop) => {
+    if (prop === "then") return undefined;
+    if (prop === "node") return () => makeElement("div");
+    return chainable;
+  },
+  apply: () => chainable,
+});
+const numeric = (values) => (Array.isArray(values) ? values.filter((v) => typeof v === "number") : []);
+const d3 = new Proxy(
+  {
+    max: (values) => (numeric(values).length ? Math.max(...numeric(values)) : 0),
+    min: (values) => (numeric(values).length ? Math.min(...numeric(values)) : 0),
+    sum: (values) => (Array.isArray(values) ? values.reduce((total, v) => total + (Number(v) || 0), 0) : 0),
+    extent: () => [0, 0],
+    range: (count) => Array.from({ length: Number(count) || 0 }, (_, index) => index),
+    schemeTableau10: [],
+    interpolateNumber: () => 0,
+    curveBundle: chainable,
+    curveMonotoneX: chainable,
+  },
+  { get: (target, prop) => (prop in target ? target[prop] : chainable) },
+);
+
 const source = fs.readFileSync(appPath, "utf8");
 const factory = new Function(
   "window",
@@ -157,7 +200,8 @@ const factory = new Function(
   "requestAnimationFrame",
   "cancelAnimationFrame",
   "getComputedStyle",
-  `${source}\n;return { renderPayload, renderReport };`,
+  "d3",
+  `${source}\n;return { renderPayload, renderReport, openCase };`,
 );
 
 let api;
@@ -172,13 +216,15 @@ try {
     window.requestAnimationFrame,
     window.cancelAnimationFrame,
     window.getComputedStyle,
+    d3,
   );
 } catch (error) {
   process.stdout.write(JSON.stringify({ threw: "load", message: String(error && error.message) }));
   process.exit(0);
 }
 
-const payload = JSON.parse(fs.readFileSync(payloadPath, "utf8"));
+const payload = payloadPath ? JSON.parse(fs.readFileSync(payloadPath, "utf8")) : null;
+const caseRecord = caseRecordPath ? JSON.parse(fs.readFileSync(caseRecordPath, "utf8")) : null;
 
 function collect(node, out) {
   if (!node) return out;
@@ -187,22 +233,38 @@ function collect(node, out) {
   return out;
 }
 
-try {
+async function run() {
+  if (caseRecord) {
+    // A saved case opened the way the page opens it: the record comes back from
+    // the API and the page decides what a re-run would read.
+    recordForFetch = caseRecord;
+    await api.openCase(caseRecord.case_id || "case-probe");
+    return;
+  }
   // renderReport, not renderPayload: the graph needs d3, and the report block is
   // the part a buyer reads and the part that broke.
   if (typeof api.renderReport === "function") api.renderReport(payload);
   else api.renderPayload(payload);
-} catch (error) {
-  process.stdout.write(JSON.stringify({ threw: "render", message: String(error && error.message), stack: String(error && error.stack).slice(0, 400) }));
-  process.exit(0);
 }
 
-const panel = elementForId("report-panel");
-const texts = collect(panel, []);
-process.stdout.write(
-  JSON.stringify({
-    threw: null,
-    panelText: texts.join(" | ").slice(0, 4000),
-    textCount: texts.length,
-  }),
-);
+run().then(() => {
+  const panel = elementForId("report-panel");
+  const texts = collect(panel, []);
+  const status = elementForId("status-pill");
+  process.stdout.write(
+    JSON.stringify({
+      threw: null,
+      panelText: texts.join(" | ").slice(0, 4000),
+      textCount: texts.length,
+      statusText: String(status.textContent || ""),
+      form: {
+        target: elementForId("target").value,
+        from: elementForId("from-block").value,
+        to: elementForId("to-block").value,
+      },
+    }),
+  );
+}).catch((error) => {
+  process.stdout.write(JSON.stringify({ threw: "render", message: String(error && error.message), stack: String(error && error.stack).slice(0, 400) }));
+  process.exit(0);
+});
