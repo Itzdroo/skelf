@@ -79,7 +79,7 @@
       </div>
       <div class="why-copy" data-reveal>
           <p>We receive the chain, the wallet address, the block range and the options you pick. That is the whole request.</p>
-          <p>While the trace runs, it is kept in two working copies on the server: the pages of chain data we fetched, keyed by address and block range, for up to 24 hours so that a repeat run is fast; and the finished result, for up to 15 minutes. Both live in files on that server's temporary disk and are deleted as they expire.</p>
+          <p>While the trace runs, it is kept in two working copies: the pages of chain data we fetched, keyed by address and block range, for up to 24 hours so that a repeat run is fast; and the finished result, for up to 15 minutes. Both are rows in our database rather than files on the server's disk, and both are deleted as they expire.</p>
           <p>If you save the case, what you save is written to your account: the case name, the wallet, the chain, the block range, any notes you add, and the report. That copy is not on a timer. It stays until you delete it, or until you close the account.</p>
           <p>If you are not signed in, nothing is saved: the result exists only in the working copy above.</p>
       </div>
