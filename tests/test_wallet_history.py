@@ -505,12 +505,14 @@ def test_a_cache_written_before_providers_had_a_name_still_reads(tmp_path: Path)
     cache = WalletHistoryCache(db)
     cached = cache.get("0xabc", "ethereum", 2)
     assert cached is not None
-    rows, source, status, retried = cached
+    rows, source, status, retried, note = cached
     assert rows == []
     assert source == BLOCKSCOUT_SOURCE
     # A row cached before the retry existed was read once, so zero is its count.
     assert retried == 0
     assert status == "complete"
+    # And a row cached before the read carried a sentence has none to carry.
+    assert note == ""
 
 
 # --- the Alchemy page budget and the provider-keyed cache -------------------

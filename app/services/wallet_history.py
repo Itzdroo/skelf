@@ -20,6 +20,7 @@ It is bounded on purpose, because every page is an API call:
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import sqlite3
@@ -121,6 +122,10 @@ class HistoryFetch:
     # one that came back first time and a different story about how they were
     # obtained. The count is kept so the story can be told.
     retried: int = 0
+    # A sentence about the read that the numbers do not carry: which source
+    # answered after the first one came back empty, or which sources agreed
+    # there was nothing to read. Empty on an ordinary read.
+    note: str = ""
 
 
 @dataclass(frozen=True)
@@ -138,6 +143,7 @@ class WalletHistory:
     status: str = HISTORY_COMPLETE
     fallback_from: str = ""
     retried: int = 0
+    note: str = ""
 
 
 class WalletHistoryCache:
@@ -199,6 +205,7 @@ class WalletHistoryCache:
             source text not null default '',
             status text not null default '',
             retried integer not null default 0,
+            note text not null default '',
             primary key (address, chain, provider, pages)
         )
         """
@@ -214,6 +221,7 @@ class WalletHistoryCache:
             source text not null default '',
             status text not null default '',
             retried integer not null default 0,
+            note text not null default '',
             primary key (address, chain, provider, pages)
         )
         """
@@ -226,6 +234,11 @@ class WalletHistoryCache:
             try:
                 with self._lock:
                     self._postgres().execute(self.POSTGRES_CREATE)
+                    # A table created before the note existed keeps its rows and
+                    # gains the column, the way the source and status columns did.
+                    self._postgres().execute(
+                        "alter table wallet_history add column if not exists note text not null default ''"
+                    )
             except Exception as exc:  # noqa: BLE001 - a cache that cannot start must not stop the app
                 logger.warning("wallet_history_cache_unavailable error=%s", type(exc).__name__)
             return
@@ -238,6 +251,8 @@ class WalletHistoryCache:
                 connection.execute("alter table wallet_history add column source text not null default ''")
             if "status" not in columns:
                 connection.execute("alter table wallet_history add column status text not null default ''")
+            if "note" not in columns:
+                connection.execute("alter table wallet_history add column note text not null default ''")
             if "retried" not in columns:
                 # A row cached before the retry existed was read once. Zero is
                 # the true count for it, not a missing value.
@@ -260,14 +275,14 @@ class WalletHistoryCache:
 
     def get(
         self, address: str, chain: str, pages: int, provider: str = BLOCKSCOUT_SOURCE
-    ) -> tuple[list[dict], str, str, int] | None:
-        """``(events, source, status, retried)``, or None when nothing usable is cached."""
+    ) -> tuple[list[dict], str, str, int, str] | None:
+        """``(events, source, status, retried, note)``, or None when nothing usable is cached."""
 
         if self.database_url:
             try:
                 with self._lock:
                     row = self._postgres().execute(
-                        "select events_json, fetched_at, source, status, retried from wallet_history "
+                        "select events_json, fetched_at, source, status, retried, note from wallet_history "
                         "where address = %s and chain = %s and provider = %s and pages = %s",
                         (address.lower(), chain, provider, pages),
                     ).fetchone()
@@ -277,13 +292,13 @@ class WalletHistoryCache:
         else:
             with self._connect() as connection:
                 row = connection.execute(
-                    "select events_json, fetched_at, source, status, retried from wallet_history "
+                    "select events_json, fetched_at, source, status, retried, note from wallet_history "
                     "where address = ? and chain = ? and provider = ? and pages = ?",
                     (address.lower(), chain, provider, pages),
                 ).fetchone()
         if row is None:
             return None
-        events_json, fetched_at, source, status, retried = row
+        events_json, fetched_at, source, status, retried, note = row
         if self.ttl_seconds and int(time.time()) - int(fetched_at) > self.ttl_seconds:
             return None
         return (
@@ -291,6 +306,7 @@ class WalletHistoryCache:
             source or BLOCKSCOUT_SOURCE,
             status or HISTORY_COMPLETE,
             int(retried or 0),
+            note or "",
         )
 
     def put(
@@ -303,6 +319,7 @@ class WalletHistoryCache:
         status: str = HISTORY_COMPLETE,
         provider: str | None = None,
         retried: int = 0,
+        note: str = "",
     ) -> None:
         row = (
             address.lower(),
@@ -314,17 +331,19 @@ class WalletHistoryCache:
             source,
             status,
             int(retried),
+            note,
         )
         if self.database_url:
             try:
                 with self._lock:
                     self._postgres().execute(
                         "insert into wallet_history "
-                        "(address, chain, provider, pages, events_json, fetched_at, source, status, retried) "
-                        "values (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                        "(address, chain, provider, pages, events_json, fetched_at, source, status, retried, note) "
+                        "values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
                         "on conflict (address, chain, provider, pages) do update set "
                         "events_json = excluded.events_json, fetched_at = excluded.fetched_at, "
-                        "source = excluded.source, status = excluded.status, retried = excluded.retried",
+                        "source = excluded.source, status = excluded.status, retried = excluded.retried, "
+                        "note = excluded.note",
                         row,
                     )
             except Exception as exc:  # noqa: BLE001 - an uncached read is slower, not broken
@@ -333,8 +352,8 @@ class WalletHistoryCache:
         with self._connect() as connection:
             connection.execute(
                 "insert or replace into wallet_history "
-                "(address, chain, provider, pages, events_json, fetched_at, source, status, retried) "
-                "values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "(address, chain, provider, pages, events_json, fetched_at, source, status, retried, note) "
+                "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 row,
             )
 
@@ -819,8 +838,13 @@ class WalletHistoryProvider:
         etherscan_pages: int | None = None,
         etherscan_chain_id: int = 1,
         timeout: float = 20.0,
+        root_address: str | None = None,
     ) -> None:
         self.cache = cache
+        # The one address whose empty answer costs the most: the case's own
+        # subject. Read for a single case rather than for the deployment, so it
+        # is set per request through ``with_root`` and never mutated in place.
+        self.root_address = (root_address or "").lower() or None
         self.budget = budget or HistoryBudget()
         self.fetcher = fetcher
         self.bases = dict(bases if bases is not None else BLOCKSCOUT_BASES)
@@ -877,6 +901,83 @@ class WalletHistoryProvider:
 
         return self.etherscan_pages if self.etherscan_pages is not None else self.budget.pages
 
+    def with_root(self, address: str | None) -> "WalletHistoryProvider":
+        """This provider, marked with the case's subject.
+
+        A copy rather than an attribute set on the shared instance: two cases
+        traced at once would otherwise mark each other's wallets as the root, and
+        the second one's extra read would be spent on the wrong address. The copy
+        shares the cache, which is the point - the read it makes is the read the
+        next trace finds.
+        """
+
+        clone = copy.copy(self)
+        clone.root_address = (address or "").lower() or None
+        return clone
+
+    def root_read_note(self, address: str, chain: str = "ethereum") -> str:
+        """What the last read of this address had to say about itself.
+
+        A cache hit answers from the row rather than the network, so the sentence
+        is the same one the case was traced with.
+        """
+
+        if not self.supports(chain):
+            return ""
+        fetched = self._cached_lookup(address, chain.lower())
+        return fetched.note if fetched is not None else ""
+
+    def _read_root_again(self, address: str, chain_key: str, primary: HistoryFetch) -> HistoryFetch:
+        """Ask the next source when the first answered "no transfers" about the root.
+
+        A refusal already falls through below; this is the other ending. An empty
+        answer that is not a refusal ends the chain, so a source with a gap in its
+        index reads as a wallet that never moved anything - and the root is the
+        one wallet a case cannot afford to read as quiet. Only the root pays this
+        extra call, and only when the first answer was empty.
+        """
+
+        asked = [BLOCKSCOUT_SOURCE]
+        for stand_in in self.fallback_sources(chain_key):
+            asked.append(stand_in)
+            if stand_in == ALCHEMY_SOURCE:
+                result = self.alchemy_fetcher(
+                    address, self.alchemy_depth(), rpc_url=self.alchemy_rpc_url, timeout=self.timeout
+                )
+            else:
+                result = self.etherscan_fetcher(
+                    address,
+                    self.etherscan_depth(),
+                    api_key=self.etherscan_api_key,
+                    base_url=self.etherscan_base_url,
+                    chain_id=self.etherscan_chain_id,
+                    timeout=self.timeout,
+                )
+            if result.status in (HISTORY_COMPLETE, HISTORY_PAGE_CAP) and result.rows:
+                return HistoryFetch(
+                    rows=result.rows,
+                    source=stand_in,
+                    status=result.status,
+                    fallback_from=BLOCKSCOUT_SOURCE,
+                    retried=primary.retried,
+                    note=(
+                        f"{BLOCKSCOUT_SOURCE} reported no transfers for the traced wallet; "
+                        f"{stand_in} returned {len(result.rows)}."
+                    ),
+                )
+        if len(asked) < 2:
+            return primary
+        return HistoryFetch(
+            rows=primary.rows,
+            source=primary.source,
+            status=primary.status,
+            fallback_from=primary.fallback_from,
+            retried=primary.retried,
+            note=(
+                f"{', '.join(asked[:-1])} and {asked[-1]} all reported no transfers for the traced wallet."
+            ),
+        )
+
     def _fetch(self, address: str, chain_key: str) -> HistoryFetch:
         """Blockscout first, then Alchemy, then Etherscan.
 
@@ -890,6 +991,8 @@ class WalletHistoryProvider:
 
         primary = self._blockscout_fetch(address, chain_key, status_if_ok=HISTORY_COMPLETE)
         if primary.status != HISTORY_READ_ERROR:
+            if self.root_address and address.lower() == self.root_address and not primary.rows:
+                return self._read_root_again(address, chain_key, primary)
             return primary
         if self.alchemy_ready(chain_key):
             fallback = self.alchemy_fetcher(
@@ -947,7 +1050,14 @@ class WalletHistoryProvider:
             sources.append(ETHERSCAN_SOURCE)
         return sources
 
-    def _cached_fetch(self, address: str, chain_key: str) -> HistoryFetch:
+    def _cached_lookup(self, address: str, chain_key: str) -> HistoryFetch | None:
+        """What the cache holds for this wallet, or None when it holds nothing.
+
+        Never fetches. A caller that only wants to know how a wallet was read -
+        rather than to read it - asks this, so a case that never widened the
+        root does not pay for a history nobody asked for.
+        """
+
         # Key the cache on the provider that was asked, not the one that
         # answered: a wallet widened through the fallback is still a wallet the
         # Alchemy path has read, and re-reading it would spend the same calls.
@@ -973,32 +1083,45 @@ class WalletHistoryProvider:
                     served_from_fallback = True
                     break
         if cached is None:
-            fetched = self._fetch(address, chain_key)
-            # A fallback read is cached under its own key, so the next trace
-            # after the outage re-reads the source instead of serving the
-            # stand-in for the whole TTL. The key names the source that answered:
-            # two stand-ins are not interchangeable, and a wallet read through
-            # Etherscan must not be served back as an Alchemy read.
-            key = f"{requested}+fallback:{fetched.source}" if fetched.fallback_from else requested
-            self.cache.put(
-                address,
-                chain_key,
-                depth,
-                fetched.rows,
-                fetched.source,
-                fetched.status,
-                provider=key,
-                retried=fetched.retried,
-            )
-            return fetched
-        rows, source, status, retried = cached
+            return None
+        rows, source, status, retried, note = cached
         return HistoryFetch(
             rows=rows,
             source=source,
             status=status,
             retried=retried,
             fallback_from=BLOCKSCOUT_SOURCE if served_from_fallback else "",
+            note=note,
         )
+
+    def _cached_fetch(self, address: str, chain_key: str) -> HistoryFetch:
+        cached = self._cached_lookup(address, chain_key)
+        if cached is not None:
+            return cached
+        requested = BLOCKSCOUT_SOURCE
+        depth = self.budget.pages
+        fetched = self._fetch(address, chain_key)
+        # A fallback read is cached under its own key, so the next trace
+        # after the outage re-reads the source instead of serving the
+        # stand-in for the whole TTL. The key names the source that answered:
+        # two stand-ins are not interchangeable, and a wallet read through
+        # Etherscan must not be served back as an Alchemy read.
+        key = f"{requested}+fallback:{fetched.source}" if fetched.fallback_from else requested
+        self.cache.put(
+            address,
+            chain_key,
+            depth,
+            fetched.rows,
+            fetched.source,
+            fetched.status,
+            provider=key,
+            retried=fetched.retried,
+            # The sentence travels with the row: a cache hit has to say what
+            # the read said, or the same case reads two ways depending on
+            # whether it was traced inside the TTL.
+            note=fetched.note,
+        )
+        return fetched
 
     def history_rows_with_source(self, address: str, chain: str = "ethereum") -> HistoryFetch:
         """The raw rows behind a read, for a dump.
@@ -1023,6 +1146,7 @@ class WalletHistoryProvider:
             status=fetched.status,
             fallback_from=fetched.fallback_from,
             retried=fetched.retried,
+            note=fetched.note,
         )
 
     def history(self, address: str, chain: str = "ethereum") -> list[DecodedTransferEvent]:

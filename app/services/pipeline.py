@@ -1183,7 +1183,10 @@ class FlowAnalyzer:
                 },
                 narrow_block_window=window_blocks,
                 chain=request.chain,
-                history_provider=self.wallet_history,
+                # Marked with this case's subject, on a copy: the extra read an
+                # empty root answer earns is spent on this case's address and no
+                # other, and two cases traced at once cannot mark each other's.
+                history_provider=self.wallet_history.with_root(request.target),
                 # Widening asks a second provider for the history of up to 25 wallets,
                 # two pages each. On a case that has already spent its budget that is
                 # another minute of the slot for a ranking nobody will see, so it is
@@ -1235,6 +1238,12 @@ class FlowAnalyzer:
                     payload.report.recommended_actions = point_away_from_an_indistinct_ranking(
                         payload.report.recommended_actions
                     )
+            # How the root's own history was read, when it was read at all. An
+            # empty answer from the first source is not evidence that the subject
+            # was quiet, and the sentence says which source answered instead.
+            root_note = self.wallet_history.root_read_note(request.target, request.chain)
+            if root_note:
+                report.highlights.insert(0, root_note)
             for line in reversed(attribution_highlights(payload.ml_risk, self.exchange_registry, request.chain)):
                 report.highlights.insert(0, line)
         # The paragraph is written from the exit hop, so it is written after the
