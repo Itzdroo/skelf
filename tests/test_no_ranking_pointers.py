@@ -163,12 +163,16 @@ def test_the_triage_table_prints_no_cross_asset_sum() -> None:
 
     source = (Path(__file__).resolve().parents[1] / "app" / "static" / "case-file.js").read_text()
     start = source.index("Wallets ranked for triage")
-    table = source[start : start + 2000]
+    table = source[start : start + 3200]
 
     assert 'label: "Value"' not in table
     assert 'label: "Assets"' in table and 'label: "Transfers"' in table
     assert "formatAmount(row.total_value)" not in table
-    assert "asset_count" in table and "transfer_count" in table
+    # The two counts are still what the table prints, but they are counted from
+    # the payload's own feature rows rather than read back from the row: a
+    # payload saved before those fields existed carries a zero in both, and the
+    # document printed the zero beside a detail line describing nine NFTs.
+    assert "countsFromFeatures(" in table and "own.assets.size" in table and "own.transfers" in table
 
 
 def test_the_payload_carries_counts_rather_than_a_value_column() -> None:

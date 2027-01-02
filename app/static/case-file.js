@@ -59,6 +59,41 @@
   // later. A payload written before those fields existed carries a zero in both,
   // and printing the stored zero told a reader that a wallet which moved nine
   // NFTs had moved nothing.
+  // One wallet, one row. A payload saved before the addresses were canonicalised
+  // can name the same wallet twice in two casings, and the document then shows a
+  // reader two suspects where the chain has one. The payload keeps both; the
+  // document prints one and says how many it combined.
+  function mergeCandidates(rows) {
+    const byAddress = new Map();
+    let combined = 0;
+    for (const row of rows) {
+      const key = String(row.address || "").toLowerCase();
+      if (byAddress.has(key)) {
+        combined += 1;
+        continue;
+      }
+      byAddress.set(key, row);
+    }
+    return { rows: [...byAddress.values()], combined };
+  }
+
+  // The coin's own movements are read for the traced wallet only, so on those
+  // chains one row counts them and the rest count tokens. A reader compares rows
+  // long before reaching the warnings, so the column's own sentence says it.
+  function nativeClause(payload) {
+    const chain = String((payload.metadata || {}).chain || "").toLowerCase();
+    // Only the chain this was checked on. Claiming it for every chain would be
+    // a sentence nobody measured, which is the defect this queue is about.
+    if (chain !== "tron") return "";
+    return " The chain's own coin (TRX) was read for the traced wallet only, so a row for another wallet counts token transfers.";
+  }
+
+  function combinedClause(combined) {
+    if (!combined) return "";
+    const subject = combined === 1 ? "One row was" : `${combined} rows were`;
+    return ` ${subject} combined with another that named the same wallet in a different casing.`;
+  }
+
   function countsFromFeatures(payload) {
     const counts = new Map();
     for (const feature of payload.wallet_features || []) {
@@ -151,13 +186,15 @@
       text(report.plain_summary);
     }
 
-    const candidates = report.ranked_dispersal_candidates || [];
+    const merged = mergeCandidates(report.ranked_dispersal_candidates || []);
+    const candidates = merged.rows;
     if (candidates.length) {
       heading("Wallets ranked for triage");
       text(
         "Nearest first: ordered by hops from the traced wallet, then by how many assets the wallet moved, " +
           "then by how many transfers. Counts, not a value - there is no price source here, so the rows do not " +
-          "add different assets together.",
+          "add different assets together." +
+          combinedClause(merged.combined) + nativeClause(payload),
         {
         size: SMALL,
         colour: muted,
@@ -168,9 +205,15 @@
       // 1,498,361 PEPE - which reads as dollars and is not a quantity of
       // anything. There is no price source, so the columns say what is true
       // without one: how many assets the wallet moved, and how many transfers.
+      // The wallet column is wide enough for the widest 42-character address at
+      // this size, so the full address is printed and no row needs an ellipsis
+      // that hides which wallet it is. It was 190, which a checksummed address -
+      // wide capitals mixed with narrow digits - could exceed while a lowercase
+      // one fitted, so the rows that broke the layout were exactly the ones a
+      // character count said were fine.
       const columns = [
         { label: "#", width: 22 },
-        { label: "Wallet", width: 190 },
+        { label: "Wallet", width: 240 },
         { label: "Assets", width: 45 },
         { label: "Transfers", width: 55 },
         { label: "Hops", width: 40 },

@@ -11,6 +11,7 @@ const state = {
   legendDismissed: false,
   sankeySummary: null,
   candidateListExpanded: false,
+  candidatesCombined: 0,
   selectedCandidate: null,
   svg: null,
   zoom: null,
@@ -794,6 +795,30 @@ function copyForRender(line) {
     [/The value list below is in value order/gi, "The list below is nearest first"],
     [/value order and risk order answer different questions/gi, "this list and the risk ranking answer different questions"],
   ].reduce((current, [claim, replacement]) => current.replace(claim, replacement), text);
+}
+
+// One wallet, one row. A payload saved before the addresses were canonicalised
+// can name the same wallet twice in two casings, and a reader then counts two
+// suspects where the chain has one. The payload keeps both; every view prints one
+// and says how many it combined.
+function mergeCandidates(rows) {
+  const byAddress = new Map();
+  let combined = 0;
+  for (const row of rows || []) {
+    const key = String(row.address || "").toLowerCase();
+    if (byAddress.has(key)) {
+      combined += 1;
+      continue;
+    }
+    byAddress.set(key, row);
+  }
+  return { rows: [...byAddress.values()], combined };
+}
+
+function combinedClause(combined) {
+  if (!combined) return "";
+  const subject = combined === 1 ? "One row was" : `${combined} rows were`;
+  return ` ${subject} combined with another that named the same wallet in a different casing.`;
 }
 
 function renderPayload(payload) {
@@ -1661,10 +1686,13 @@ function renderReport(payload) {
     const note = document.createElement("p");
     note.className = "dispersal-note";
     note.textContent =
-      "Where the value went, nearest first: what each wallet received or routed, how many hops from the traced wallet, and whether it touches an exchange or a bridge. This is a structural list, not a risk ranking, and it does not sum across assets.";
+      "Where the value went, nearest first: what each wallet received or routed, how many hops from the traced wallet, and whether it touches an exchange or a bridge. This is a structural list, not a risk ranking, and it does not sum across assets." +
+      combinedClause(state.candidatesCombined);
     candidateContainer.append(note);
 
-    report.ranked_dispersal_candidates.forEach((cand) => {
+    const mergedCandidates = mergeCandidates(report.ranked_dispersal_candidates);
+    state.candidatesCombined = mergedCandidates.combined;
+    mergedCandidates.rows.forEach((cand) => {
       const card = document.createElement("div");
       card.className = `candidate-card ${cand.is_exchange ? "exchange" : ""}`;
       card.innerHTML = `
@@ -3651,7 +3679,8 @@ function buildReportHtml(payload) {
   // list, so a case file that prints the ranking without it sends them to a list
   // that is not in the document. Same rows as the screen and the same statement
   // of what the list is: value order, no score, and not a risk ranking.
-  const candidates = report.ranked_dispersal_candidates || [];
+  const mergedCandidates = mergeCandidates(report.ranked_dispersal_candidates || []);
+  const candidates = mergedCandidates.rows;
   // One statement of the fact per row. The exchange flag is already in the
   // justification the server writes, so the row does not say it again, and a
   // row that carries a partial marker closes each sentence before the next.
@@ -3671,7 +3700,9 @@ function buildReportHtml(payload) {
   const candidateSection = candidates.length
     ? `<p class="muted">Where the value went, nearest first: ordered by hops from the traced wallet, then by how
         many assets the wallet moved. What each wallet received or routed, and whether it touches an exchange or a
-        bridge. This is a structural list, not a risk ranking, and it does not add different assets together.</p>
+        bridge. This is a structural list, not a risk ranking, and it does not add different assets together.${escapeHtml(
+          combinedClause(mergedCandidates.combined),
+        )}</p>
       <table class="rank">
         <thead><tr><th>Wallet</th><th>Hops</th><th>What it did</th></tr></thead>
         <tbody>${candidates

@@ -27,7 +27,7 @@ RENDERER = ROOT / "app" / "static" / "case-file.js"
 PAYLOAD = ROOT / "app" / "data" / "sample_case.json"
 
 # Where the candidate table puts each column, from the renderer's own layout.
-COLUMNS = {"rank": 54.0, "wallet": 76.0, "assets": 266.0, "transfers": 311.0, "hops": 366.0}
+COLUMNS = {"rank": 54.0, "wallet": 76.0, "assets": 316.0, "transfers": 361.0, "hops": 416.0}
 COLUMN_ORDER = ["rank", "wallet", "assets", "transfers", "hops"]
 
 OLD_ACTION = (
@@ -119,3 +119,55 @@ def test_no_cell_reaches_into_the_column_beside_it(rendered) -> None:
             continue
         limit = starts[index + 1]
         assert draw["x"] + draw["width"] <= limit, f"{draw['text']!r} overflows into the next column"
+
+
+def test_a_wallet_named_twice_prints_once_and_says_so(tmp_path: Path) -> None:
+    """Two casings of one address are one wallet, and the document says which."""
+
+    payload = json.loads(PAYLOAD.read_text())
+    rows = payload["report"]["ranked_dispersal_candidates"]
+    duplicate = dict(rows[0])
+    duplicate["address"] = rows[0]["address"].upper().replace("0X", "0x")
+    duplicate["rank"] = len(rows) + 1
+    payload["report"]["ranked_dispersal_candidates"] = rows + [duplicate]
+    path = tmp_path / "duplicate.json"
+    path.write_text(json.dumps(payload))
+
+    try:
+        out = subprocess.run(
+            ["node", str(PROBE), str(RENDERER), str(path)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError as error:
+        pytest.skip(f"this check needs node: {error}")
+    drawn = json.loads(out.stdout)
+
+    addresses = [
+        draw["text"].lower()
+        for draw in drawn
+        if draw["x"] == COLUMNS["wallet"] and draw["text"].startswith("0x")
+    ]
+    assert len(addresses) == len(set(addresses)), "the same wallet is printed twice"
+    printed = "\n".join(draw["text"] for draw in drawn)
+    assert "combined with another that named the same wallet" in printed
+
+
+def test_a_tron_case_says_which_rows_count_the_coin_itself(tmp_path: Path) -> None:
+    """The coin is read for the traced wallet only, and the column says so."""
+
+    payload = json.loads((ROOT / "app" / "data" / "sample_case_tron.json").read_text())
+    path = tmp_path / "tron.json"
+    path.write_text(json.dumps(payload))
+    try:
+        out = subprocess.run(
+            ["node", str(PROBE), str(RENDERER), str(path)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError as error:
+        pytest.skip(f"this check needs node: {error}")
+    printed = " ".join(draw["text"] for draw in json.loads(out.stdout))
+    assert "read for the traced wallet only" in printed
