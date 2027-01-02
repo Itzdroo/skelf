@@ -24,7 +24,17 @@ def test_ordinary_amounts_keep_four_decimals() -> None:
     assert _amount_text(11251.0) == "11,251.0000"
 
 
-def test_the_largest_amount_says_what_it_is_counted_in() -> None:
+def test_the_lead_says_which_asset_its_number_is_counted_in() -> None:
+    """No amount in this sentence is presented as a value, and none is called largest.
+
+    "The largest amount that left for it" was chosen by raw number across assets,
+    so a case whose drain was 53 ETH led with 1,498,360.96 PEPE. The sentence now
+    names the asset the hop is in, counts the others without comparing them, and
+    says which units each number is in.
+    """
+
     source = (__import__("pathlib").Path(__file__).resolve().parents[1] / "app" / "services" / "pipeline.py").read_text()
-    assert "the largest amount that left for it, counted in {symbol}'s own units" in source
-    assert "the largest amount that left for it{tail}" not in source
+    assert "counted in {symbol}'s own units" in source
+    assert "The biggest by unit count is" in source
+    assert "which is a count of " in source and "and not a value" in source
+    assert "the largest amount that left for it" not in source

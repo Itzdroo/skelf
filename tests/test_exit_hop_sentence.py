@@ -34,35 +34,44 @@ def hop(amount: float = 4.10465, symbol: str = "GNO") -> SimpleNamespace:
     )
 
 
-def test_the_hop_is_named_by_address_and_block_not_by_its_first_amount() -> None:
+def test_the_hop_is_named_by_address_and_block_and_leads_with_the_drain() -> None:
     # WazirX: the first transfer out was 4.1 GNO and the drain was 5.43 trillion
     # SHIB. A sentence leading with the GNO made a $235M theft read as a rounding
-    # error, and the number a buyer checks first has to be the drain.
+    # error, so the drain figure leads. It leads as a count of units in one asset,
+    # not as a value: this payload has no price, and 5.43 trillion SHIB beside
+    # 15,298 ETH is two units, not two amounts of money.
     events = [
         event(ROOT, HOP, 4.10465, "GNO", 20331573),
         event(ROOT, HOP, 15_298.16, "ETH", 20331578),
         event(ROOT, HOP, 5_433_752_465_343.22, "SHIB", 20331600),
     ]
-    line = exit_hop_highlight(hop(), events=events, target=ROOT, dominant="SHIB")
+    line = exit_hop_highlight(hop(symbol="SHIB"), events=events, target=ROOT, dominant="SHIB")
     assert line.startswith(f"Funds first left the traced wallet for {HOP} at block 20331573.")
-    # The one figure a buyer checks against the public record comes first.
-    assert "received 5,433,752,465,343 SHIB from the traced wallet" in line
-    assert "the largest amount that left for it" in line
-    assert ", and 2 other assets" in line
-    # The lead must not be the smallest transfer, and it must not be a dust list.
+    assert "received 3 assets from the traced wallet" in line
+    # The figure a buyer checks against the public record comes first.
+    assert "The biggest by unit count is 5,433,752,465,343 SHIB" in line
+    # And the sentence defines the comparison in the same breath, before a reader
+    # can take it as money.
+    assert "which is a count of SHIB and not a value" in line
+    assert "not comparable with the other 2" in line
+    # The old phrasing that compared assets is gone, and the lead is not the
+    # smallest transfer.
+    assert "the largest amount that left for it" not in line
     assert "(4.10465 GNO)" not in line
-    assert "PAXG" not in line
 
-
-def test_the_largest_amount_leads_and_the_busiest_asset_is_named_after_it() -> None:
-    # Two different facts, and the sentence says both: which asset carried the
-    # most, and which one the window is mostly made of.
+def test_the_other_assets_are_counted_and_the_lead_says_what_it_measures() -> None:
+    # Three small transfers in AAA and one large one in BBB. The lead is the
+    # largest number in its own units - BBB - and the sentence says that is a
+    # count of units, not a value, and that it is not comparable with the others.
+    # Nothing in it claims BBB is worth more than AAA.
     events = [event(ROOT, HOP, 1.0, "AAA", 10, index=i) for i in range(3)]
     events.append(event(ROOT, HOP, 999_999.0, "BBB", 11))
     line = exit_hop_highlight(hop(1.0, "AAA"), events=events, target=ROOT)
-    assert "received 999,999 BBB" in line, "the largest amount leads"
-    assert "The most transferred was AAA, in 3 transfers" in line
-
+    assert "received 2 assets from the traced wallet" in line
+    assert "The biggest by unit count is 999,999 BBB" in line
+    assert "not a value" in line
+    assert "not comparable with the other 1" in line
+    assert "worth" not in line.lower()
 
 def test_transfers_that_did_not_leave_the_root_for_this_hop_are_not_counted() -> None:
     events = [

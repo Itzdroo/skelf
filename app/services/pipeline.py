@@ -153,6 +153,10 @@ def _hop_totals(events, *, target: str, destination: str) -> dict:
     return {
         "assets": len(totals),
         "transfers": int(sum(values[1] for values in totals.values())),
+        # Every asset, in its own units. The sentence names the one the hop is in
+        # and says how many others there were; it never picks a largest across
+        # them, because two assets are two units and this payload has no price.
+        "by_asset": {symbol: (values[0], int(values[1])) for symbol, values in totals.items()},
         "largest": (largest[0], largest[1][0], int(largest[1][1])),
         "most_transferred": (most[0], most[1][0], int(most[1][1])),
     }
@@ -210,33 +214,37 @@ def exit_hop_highlight(
         # many other assets there were. Listing the assets alphabetically made a
         # two-hundred-million-dollar theft read as a column of dust, and put the
         # one figure a buyer checks inside "and 194 other assets".
+        # The lead names the largest raw amount, and says in the same breath what
+        # that means. "The largest amount that left for it" compared two units and
+        # told a reader a 53 ETH hop was 1.5 million of something; dropping the
+        # figure instead lost the number a buyer checks against the public record,
+        # which on WazirX is the 5.43 trillion SHIB drain rather than the 4.1 GNO
+        # that left first. So the superlative stays and is pinned to what it
+        # measures: a count of units in one asset, not a value, and not comparable
+        # with the others.
         symbol, amount, count = totals["largest"]
         others = totals["assets"] - 1
-        tail = f", and {others} other asset{'s' if others != 1 else ''}" if others else ""
-        most_symbol, most_amount, most_count = totals["most_transferred"]
-        busiest = ""
-        if most_symbol != symbol and most_count > 1:
-            busiest = (
-                f" The most transferred was {most_symbol}, in {most_count} transfers"
-                f" ({_asset_total(most_amount)} {most_symbol} in all)."
-            )
-        lead = (
-            f"Funds first left the traced wallet for {hop.address} at block {hop.block_number}. Inside "
-            f"this window that destination received {_asset_total(amount)} {symbol} from the traced wallet, "
-            # "the largest amount that left for it" named no measure, so a reader
-            # took the exit hop card's 53 ETH as the size of the hop and then read
-            # that the largest amount was 1.5 million PEPE - two numbers that
-            # measure different things, printed a few lines apart.
-            f"the largest amount that left for it, counted in {symbol}'s own units{tail}. "
-            "Amounts are in each asset's own units"
-            + (
-                f"; {symbol} here is the chain's own coin rather than a token"
-                if native and symbol == hop.token_symbol
-                else ""
-            )
-            + f".{busiest} "
-            "The list below is nearest first, with hops counted from the traced wallet"
-        )
+        if not others:
+            # One asset left for this destination, so there is nothing to compare
+            # it with and the sentence is unchanged: the amount, in its own units.
+            parts = [
+                f"Funds first left the traced wallet for {hop.address} at block {hop.block_number}.",
+                f"Inside this window that destination received {_asset_total(amount)} {symbol} from the "
+                f"traced wallet, counted in {symbol}'s own units.",
+                "Amounts are in each asset's own units.",
+            ]
+        else:
+            parts = [
+                f"Funds first left the traced wallet for {hop.address} at block {hop.block_number}.",
+                f"Inside this window that destination received {totals['assets']} assets from the traced "
+                "wallet.",
+                f"The biggest by unit count is {_asset_total(amount)} {symbol}, which is a count of "
+                f"{symbol} and not a value, and it is not comparable with the other {others}.",
+            ]
+        if native and symbol == hop.token_symbol:
+            parts.append(f"{symbol} here is the chain's own coin rather than a token.")
+        parts.append("The list below is nearest first, with hops counted from the traced wallet")
+        lead = " ".join(parts)
     else:
         lead = (
             f"Funds first left the traced wallet to {hop.address} at block {hop.block_number} "
