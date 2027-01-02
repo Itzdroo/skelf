@@ -40,10 +40,11 @@
     [/listed in value order, largest transfer first/gi, ORDERING_SENTENCE],
     [/listed largest first by the amount of the token this case followed/gi, ORDERING_SENTENCE],
     [/listed in value order/gi, ORDERING_SENTENCE],
-    [
-      /The value list below is in value order, with hops counted from the traced wallet\./gi,
-      "The list below is nearest first, with hops counted from the traced wallet.",
-    ],
+    // The live saved case carries this sentence with a clause after it, not a
+    // full stop, so the pattern must not require one: matching only the exact
+    // sentence left the old claim printed on a page whose paragraph above it
+    // already said nearest first.
+    [/The value list below is in value order/gi, "The list below is nearest first"],
     [/value order and risk order answer different questions/gi, "this list and the risk ranking answer different questions"],
   ];
 

@@ -34,7 +34,9 @@ OLD_ACTION = (
     "5 dispersal candidates are listed in value order, largest transfer first. "
     "Read the risk ranking first: value order and risk order answer different questions."
 )
-OLD_HIGHLIGHT = "The value list below is in value order, with hops counted from the traced wallet."
+OLD_HIGHLIGHT = (
+    'The first asset out left the traced wallet to 0x02EfC390c8c60e978e991B15D71EBAA34783f090 at block 16905894 (1 BSIDE). It is one unit of a non-fungible token, not a sum of money. The value list below is in value order, with hops counted from the traced wallet, so it is not the same list as the risk ranking, which is the one that says which wallet to read first.'
+)
 
 
 def stale_payload(tmp_path: Path) -> Path:
