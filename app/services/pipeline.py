@@ -65,6 +65,7 @@ from app.services.reporting import (
     UseCaseReportBuilder,
     point_away_from_a_missing_ranking,
     point_away_from_an_indistinct_ranking,
+    where_the_ranked_wallets_sit,
     one_band_sentence,
 )
 from app.services.serializer import D3PayloadSerializer
@@ -1251,6 +1252,20 @@ class FlowAnalyzer:
                     payload.report.recommended_actions = point_away_from_an_indistinct_ranking(
                         payload.report.recommended_actions
                     )
+            # "N wallets ranked downstream of the exit hop" is the ranking
+            # service's sentence, and on the documented Ethereum case it was
+            # false: four of the five were paid by the traced wallet directly and
+            # the exit hop passed a fraction on. Rewritten here from the graph the
+            # payload carries, so the note describes the payload it is attached to.
+            if payload.ml_risk and payload.ml_risk.ranking and payload.ml_risk.note:
+                payload.ml_risk.note = where_the_ranked_wallets_sit(
+                    payload.ml_risk.note,
+                    nodes=payload.nodes,
+                    links=payload.links,
+                    root=request.target,
+                    exit_hop=str(payload.ml_risk.exit_hop.address) if payload.ml_risk.exit_hop else "",
+                    ranking=payload.ml_risk.ranking,
+                )
             # How the root's own history was read, when it was read at all. An
             # empty answer from the first source is not evidence that the subject
             # was quiet, and the sentence says which source answered instead.

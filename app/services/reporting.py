@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from collections import Counter, defaultdict
 from typing import Any
 
@@ -48,6 +50,96 @@ def one_band_sentence(bands: list[str]) -> str | None:
         f"All {count} ranked wallets in this case are in the {band} band, so the band does not separate them: "
         "read the findings first."
     )
+
+
+def where_the_ranked_wallets_sit(
+    note: str,
+    *,
+    nodes: list,
+    links: list,
+    root: str,
+    exit_hop: str,
+    ranking: list,
+) -> str:
+    """Say where the ranked wallets actually sit, when "downstream" is not true.
+
+    The ranking service writes "N wallets ranked downstream of the exit hop." On
+    the documented Ethereum case that was false: four of the five ranked wallets
+    were paid by the traced wallet directly, in one transaction, and the exit hop
+    received one of the fifteen units and passed a fraction on. A reader takes
+    "downstream" to mean the money ran through the exit hop, when the exit hop is
+    a minor sibling and the hub and router were paid directly.
+
+    So the sentence is rewritten from the graph the payload carries: how many of
+    the ranked wallets the traced wallet paid itself, and how many the exit hop
+    paid. A wallet the drawn graph shows no payment into is counted as neither -
+    the graph draws less than the case, so absence is not evidence of no payment.
+    """
+
+    if not note or not ranking:
+        return note
+    claimed = re.compile(r"\b(\d+) wallets ranked downstream of the exit hop\.")
+    match = claimed.search(note)
+    if not match:
+        return note
+
+    index_of = {str(node.get("id", "")).lower(): position for position, node in enumerate(nodes)}
+    incoming: dict[int, list[int]] = {}
+    for link in links:
+        incoming.setdefault(int(link.get("target", -1)), []).append(int(link.get("source", -1)))
+    ids = [str(node.get("id", "")).lower() for node in nodes]
+    root_key = str(root).lower()
+    hop_key = str(exit_hop).lower()
+
+    def payer_keys(position: int) -> set[str]:
+        """Who paid this node: the traced wallet, the exit hop, or a transaction."""
+
+        keys: set[str] = set()
+        for source in incoming.get(position, []):
+            key = ids[source] if 0 <= source < len(ids) else ""
+            if key in {root_key, hop_key}:
+                keys.add(key)
+                continue
+            # A transaction node: its own incoming edges are the payers.
+            for grand in incoming.get(source, []):
+                grand_key = ids[grand] if 0 <= grand < len(ids) else ""
+                if grand_key in {root_key, hop_key}:
+                    keys.add(grand_key)
+        return keys
+
+    direct = 0
+    through_hop = 0
+    for row in ranking:
+        address = str(getattr(row, "address", "") or "").lower()
+        position = index_of.get(address)
+        if position is None:
+            continue
+        payers = payer_keys(position)
+        if root_key in payers:
+            direct += 1
+        if hop_key in payers:
+            through_hop += 1
+
+    total = len(ranking)
+    if not direct:
+        # Nothing contradicts the claim, so it stands.
+        return note
+
+    # Counted from the drawn graph, and the sentence says so: the graph draws less
+    # than the case, so a wallet it shows no payment into is not a wallet with no
+    # payment, and a bare count would claim more than the payload supports.
+    if through_hop:
+        replacement = (
+            f"{total} wallets ranked. The graph shows {direct} of them paid by the traced wallet directly "
+            f"and {through_hop} by the exit hop, so this is not a list of wallets the money reached through "
+            "the exit hop."
+        )
+    else:
+        replacement = (
+            f"{total} wallets ranked. The graph shows {direct} of them paid by the traced wallet directly, "
+            "not through the exit hop."
+        )
+    return claimed.sub(replacement, note, count=1)
 
 
 def point_away_from_an_indistinct_ranking(actions: list[str]) -> list[str]:
